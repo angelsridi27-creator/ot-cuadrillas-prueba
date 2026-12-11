@@ -9,7 +9,7 @@ import {
   doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection, query, where,
   writeBatch, serverTimestamp, deleteField, deleteDoc
 } from 'firebase/firestore';
-import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS } from './config.js';
+import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA } from './config.js';
 
 const SIN_SCRIPT = 'En el entorno de prueba no se puede: pasa por el Apps Script, que escribe en las planillas y en la base reales.';
 import { COLORES_DEFECTO, categoriaOT, textoInicialOT, compararPiquetes, hoyISO, horaLocal, fechaAR, formatoNroOT, ESTADO_PRIVADO, textoPiquete } from './logica.js';
@@ -483,4 +483,60 @@ export function anularRemito(id, motivo) { return llamarRemitos({ op: 'anular', 
 /** Marca un remito como firmado (por ahora a mano; en la etapa 3, al subir el escaneo). */
 export function marcarRemitoFirmado(id, quien) {
   return updateDoc(doc(db, 'remitos', id), { estado: 'firmado', firmadoPor: quien, firmadoEn: new Date().toISOString() });
+}
+
+// ---------------- Datos de demostración (solo entorno de prueba) ----------------
+// data/demo.json tiene datos ficticios: { colección: { id: datos } } (inv e inv_hist incluidos).
+// Nunca corre contra la base real: además de este control, la base real no tiene reglas que lo permitan.
+
+const COLECCIONES_DEMO = ['reclamos', 'ots', 'poda_tramos', 'poda_revisar', 'lineas', 'config', 'portal', 'termo_hist',
+  'veh_hist', 'inv', 'inv_hist', 'remitos', 'remitos_hist'];
+
+function soloPrueba() {
+  if (!ES_PRUEBA || firebaseConfig.projectId !== 'ot-cuadrillas-prueba') throw new Error('Esto solo funciona en el entorno de prueba.');
+}
+
+async function escribirEnLotes(ops, avance) {
+  for (let i = 0; i < ops.length; i += 400) {
+    const lote = writeBatch(db);
+    ops.slice(i, i + 400).forEach(f => f(lote));
+    await lote.commit();
+    if (avance) avance(Math.min(i + 400, ops.length), ops.length);
+  }
+}
+
+/** Carga los datos de demostración (pisa los documentos con el mismo id). Devuelve cuántos escribió. */
+export async function cargarDemo(avance) {
+  soloPrueba();
+  const resp = await fetch(new URL('../data/demo.json', import.meta.url));
+  if (!resp.ok) throw new Error('No se pudo leer data/demo.json.');
+  const demo = await resp.json();
+  const ops = [];
+  for (const [col, docs] of Object.entries(demo)) {
+    for (const [id, datos] of Object.entries(docs)) ops.push(l => l.set(doc(db, col, id), { ...datos, demo: true }));
+  }
+  await escribirEnLotes(ops, avance);
+  return ops.length;
+}
+
+/** Vacía la base de prueba: borra todo lo de las colecciones de datos y los usuarios de demostración. */
+export async function vaciarDemo(avance) {
+  soloPrueba();
+  const ops = [];
+  for (const col of COLECCIONES_DEMO) {
+    const snap = await getDocs(collection(db, col));
+    snap.docs.forEach(d => ops.push(l => l.delete(d.ref)));
+  }
+  const usuarios = await getDocs(collection(db, 'usuarios'));
+  usuarios.docs.filter(d => d.data().demo).forEach(d => ops.push(l => l.delete(d.ref)));
+  await escribirEnLotes(ops, avance);
+  return ops.length;
+}
+
+/** Cuántos documentos hay en cada colección de datos (para mostrar el estado de la base de prueba). */
+export async function contarDemo() {
+  soloPrueba();
+  const out = {};
+  for (const col of COLECCIONES_DEMO.concat('usuarios')) out[col] = (await getDocs(collection(db, col))).size;
+  return out;
 }

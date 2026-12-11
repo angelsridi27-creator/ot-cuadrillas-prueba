@@ -529,7 +529,8 @@ function vistaSupervisor(seccion, id = '') {
       ...(puede('remitosHist') ? [['remitos', 'Remitos históricos']] : [])] },
     { id: 'config', titulo: 'Configuración', items: [
       ...(puede('usuarios') ? [['usuarios', 'Usuarios']] : []), ...(puede('colores') ? [['colores', 'Colores']] : []),
-      ...(puede('opciones') ? [['opciones', 'Opciones']] : [])] }
+      ...(puede('opciones') ? [['opciones', 'Opciones']] : []),
+      ...(ES_PRUEBA && esDueno() ? [['demo', 'Datos de demostración']] : [])] }
   ].filter(g => g.solo || g.items.length);
   const enlace = it => it.sub
     ? `<details class="menu-sub" ${it.items.some(([k]) => k === seccion) ? 'open' : ''}><summary>${it.titulo}</summary><div class="menu-items">${it.items.map(enlace).join('')}</div></details>`
@@ -585,6 +586,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'colores') return supColores();
   if (seccion === 'privada') return S.config.tachadoPodaPrivada ? supPrivada() : supOpciones();
   if (seccion === 'opciones') return supOpciones();
+  if (seccion === 'demo') return ES_PRUEBA && esDueno() ? supDemo() : navegar('#/sup/' + primeraSeccion());
   if (seccion === 'peligrosa') return supPeligrosa();
   if (seccion === 'mapa') return supMapa();
   if (seccion === 'termo') return supTermo(id);
@@ -615,7 +617,8 @@ const DESC_SECCION = {
   remitosp: 'Los remitos emitidos desde el portal: sin firmar, firmados y anulados.',
   usuarios: 'Altas, roles y permisos de cada usuario.',
   colores: 'Colores de los estados en las OT y el mapa.',
-  opciones: 'Ajustes generales del portal.'
+  opciones: 'Ajustes generales del portal.',
+  demo: 'Cargar o vaciar los datos ficticios de la base de prueba.'
 };
 function supGrupo(g) {
   const tarjeta = ([k, t], etiqueta = '') => {
@@ -1460,6 +1463,47 @@ function fichaRemito(id) {
   </div>`);
 }
 
+// ---------- Datos de demostración (solo entorno de prueba) ----------
+async function supDemo() {
+  panelMain(`<div class="panel-cab"><div><h1>Datos de demostración</h1>
+      <p class="gris">Solo existe en el entorno de prueba. Escribe en la base <b>ot-cuadrillas-prueba</b>, nunca en la real.</p></div></div>
+    <section class="tarjeta">
+      <p>Carga un juego de datos <b>ficticio</b> para probar todas las pantallas: cuadrillas y OT en distintos estados, reclamos en el mapa,
+        termografía, vehículos con la ITV en distintas situaciones, una muestra de herramientas, pértigas y pañol, y algunos remitos.
+        Los nombres de personas, patentes y teléfonos son inventados.</p>
+      <p class="chico gris">Volver a cargar pisa los datos de demostración con los originales. Vaciar borra todo lo que haya en la base de prueba
+        (incluido lo que hayas creado probando), menos tu usuario y los usuarios que no sean de demostración.</p>
+      <div class="fila-esp" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primario" data-accion="demo-cargar">Cargar datos de demostración</button>
+        <button class="btn btn-peligro" data-accion="demo-vaciar">Vaciar la base de prueba</button>
+      </div>
+      <p class="chico" data-demo-estado>Contando lo que hay en la base…</p>
+    </section>`);
+  pintarEstadoDemo();
+}
+async function pintarEstadoDemo(texto) {
+  const el = document.querySelector('[data-demo-estado]'); if (!el) return;
+  if (texto) { el.textContent = texto; return; }
+  try {
+    const n = await db.contarDemo();
+    const total = Object.values(n).reduce((a, b) => a + b, 0);
+    el.textContent = total ? 'En la base hay: ' + Object.entries(n).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(' · ') : 'La base de prueba está vacía.';
+  } catch (err) { el.textContent = 'No se pudo leer la base de prueba: ' + err.message; }
+}
+async function accionDemo(cargar, boton) {
+  if (!confirm(cargar ? '¿Cargar los datos de demostración en la base de prueba?' : '¿Vaciar la base de prueba? Se borra todo lo que hay, menos los usuarios reales.')) return;
+  document.querySelectorAll('[data-accion^=demo-]').forEach(b => { b.disabled = true; });
+  const original = boton.textContent;
+  boton.textContent = cargar ? 'Cargando…' : 'Vaciando…';
+  try {
+    const n = await (cargar ? db.cargarDemo : db.vaciarDemo)((h, t) => pintarEstadoDemo(`${cargar ? 'Cargando' : 'Borrando'}… ${h} de ${t}`));
+    toast(cargar ? `Datos de demostración cargados (${n} documentos)` : `Base de prueba vaciada (${n} documentos)`, 'ok');
+  } catch (err) { toast(err.message, 'error'); }
+  document.querySelectorAll('[data-accion^=demo-]').forEach(b => { b.disabled = false; });
+  boton.textContent = original;
+  pintarEstadoDemo();
+}
+
 // ---------- A cargo de ----------
 function supCargo(ubic) {
   panelMain('<p class="nota">Cargando…</p>');
@@ -1935,6 +1979,7 @@ app.addEventListener('click', async e => {
   if (!el) return;
   const acc = el.dataset.accion;
   if (acc === 'nada') { e.stopPropagation(); return; }
+  if (acc === 'demo-cargar' || acc === 'demo-vaciar') { accionDemo(acc === 'demo-cargar', el); return; }
   if (acc === 'tema') {
     try { localStorage.setItem('tema', temaActual() === 'oscuro' ? 'claro' : 'oscuro'); } catch (_) { /* sin almacenamiento */ }
     aplicarTema(); return;

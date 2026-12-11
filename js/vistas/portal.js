@@ -1,0 +1,302 @@
+// Puntos calientes, vehículos y mapa de reclamos.
+import * as db from '../db.js';
+import * as mapaMod from '../mapa.js';
+import { fechaAR, PRIORIDAD_TERMO, diasDesde, textoAntiguedad, pendientesTermo, CATEGORIA_VEHICULO, estadoItv } from '../logica.js';
+import { URL_APP_PODA } from '../config.js';
+import { S, esc, puede } from '../nucleo.js';
+import { panelMain } from './gestion.js';
+
+// ================= Portal: puntos calientes, vehículos y mapa de reclamos =================
+
+const fechaActualizado = d => {
+  const t = d && d.actualizado && (d.actualizado.toDate ? d.actualizado.toDate() : new Date(d.actualizado));
+  return t && !isNaN(t) ? t.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+};
+const linkHoja = (planilla, gid) => planilla ? `https://docs.google.com/spreadsheets/d/${planilla}/edit${gid != null ? '#gid=' + gid : ''}` : '';
+const chip = (txt, color, fondo) => `<span class="chip-portal" style="--c:${color};--f:${fondo}">${esc(txt)}</span>`;
+const sinDatosPortal = (que) => `<div class="vacio"><strong>Todavía no hay datos de ${que}</strong><span>Los trae el Apps Script de la planilla APP_Poda (PortalDatos.gs) cada 3 horas. Si recién lo instalaste, ejecutá portalActivar() una vez.</span></div>`;
+
+// ---------------- Puntos calientes (termografía) ----------------
+
+function supTermo(id) {
+  panelMain('<p class="nota">Cargando…</p>');
+  S.subs.push(db.escucharPortal('termografia', d => { S.termo = d; id ? fichaTermo(id) : pintarTermo(); },
+    err => panelMain(`<p class="error">${esc(err.message)}</p>`)));
+}
+
+function pintarTermo() {
+  if (!document.getElementById('panel-main')) return;
+  const d = S.termo;
+  if (!d) return panelMain(sinDatosPortal('termografía'));
+  const f = S.termoFiltro || (S.termoFiltro = { q: '', pri: '', tipo: '', resp: '', orden: 'prioridad' });
+  const todos = pendientesTermo(d);
+  const cuenta = k => todos.filter(x => (x.p.p || '') === k).length;
+  const resps = [...new Set(d.activos.map(a => a.resp).filter(Boolean))].sort();
+  let lista = todos.filter(x => (!f.pri || (x.p.p || '') === f.pri) && (!f.tipo || x.a.tipo === f.tipo) && (!f.resp || x.a.resp === f.resp)
+    && (!f.q || (x.a.nombre + ' ' + x.p.r + ' ' + x.p.a).toLowerCase().includes(f.q.toLowerCase())));
+  const ord = { prioridad: (a, b) => PRIORIDAD_TERMO[b.p.p || ''].orden - PRIORIDAD_TERMO[a.p.p || ''].orden || (b.dias ?? -1) - (a.dias ?? -1),
+    antiguo: (a, b) => (b.dias ?? -1) - (a.dias ?? -1), dt: (a, b) => (b.p.dt ?? -99) - (a.p.dt ?? -99),
+    nombre: (a, b) => a.a.nombre.localeCompare(b.a.nombre, 'es') };
+  lista.sort(ord[f.orden] || ord.prioridad);
+  const tarjeta = (k) => { const pr = PRIORIDAD_TERMO[k]; return `<button class="kpi-portal ${f.pri === k ? 'activo' : ''}" data-accion="termo-pri" data-valor="${k}" style="--c:${pr.color};--f:${pr.fondo}"><span>${pr.nombre}</span><strong>${cuenta(k)}</strong></button>`; };
+  panelMain(`
+    <div class="panel-cab"><div><h1>Puntos calientes</h1>
+      <p class="gris">Reclamos de termografía pendientes en líneas y E.T., según la planilla RAT - Termografía.${fechaActualizado(d) ? '<br><span class="chico">Actualizado ' + fechaActualizado(d) + '</span>' : ''}</p></div></div>
+    <div class="kpis-portal">${['inmediato', 'programado', 'preventivo'].map(tarjeta).join('')}${cuenta('') ? tarjeta('') : ''}</div>
+    <div class="av-controles">
+      <input type="search" data-filtro-termo="q" placeholder="Buscar línea, E.T. o reclamo" value="${esc(f.q)}">
+      <select data-filtro-termo="tipo"><option value="">Líneas y E.T.</option><option value="linea" ${f.tipo === 'linea' ? 'selected' : ''}>Solo líneas</option><option value="et" ${f.tipo === 'et' ? 'selected' : ''}>Solo E.T.</option></select>
+      <select data-filtro-termo="resp"><option value="">Todas las zonas</option>${resps.map(r => `<option ${f.resp === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+      <select data-filtro-termo="orden">
+        <option value="prioridad" ${f.orden === 'prioridad' ? 'selected' : ''}>Más urgentes primero</option>
+        <option value="antiguo" ${f.orden === 'antiguo' ? 'selected' : ''}>Más antiguos primero</option>
+        <option value="dt" ${f.orden === 'dt' ? 'selected' : ''}>Mayor ΔT primero</option>
+        <option value="nombre" ${f.orden === 'nombre' ? 'selected' : ''}>Por nombre</option>
+      </select>
+    </div>
+    ${lista.length ? `<div class="lista-portal">${lista.map(({ a, p, dias }) => {
+      const pr = PRIORIDAD_TERMO[p.p || ''];
+      return `<a class="fila-portal" href="#/sup/termo/${esc(a.id)}">
+        ${chip(pr.corto, pr.color, pr.fondo)}
+        <div class="fila-portal-txt"><strong>${esc(a.nombre)}</strong>
+          <span>${a.tipo === 'linea' && p.a ? 'Apoyo/vano ' + esc(p.a) + ' · ' : ''}${esc(p.r)}</span>
+          <span class="chico gris">${[a.resp, p.inf].filter(Boolean).map(esc).join(' · ')}</span></div>
+        <div class="fila-portal-num"><strong>${p.dt != null ? 'ΔT ' + String(p.dt).replace('.', ',') + '°' : ''}</strong>
+          <span class="chico ${dias != null && dias > 180 ? 'texto-rojo' : 'gris'}">${p.f ? fechaAR(p.f) : 's/fecha'}<br>${textoAntiguedad(dias)}</span></div>
+      </a>`; }).join('')}</div>`
+    : `<div class="vacio"><strong>${todos.length ? 'Ningún punto caliente coincide con los filtros' : 'No hay puntos calientes pendientes'}</strong></div>`}`);
+}
+
+async function fichaTermo(id) {
+  if (!document.getElementById('panel-main')) return;
+  const d = S.termo;
+  const a = d && d.activos.find(x => x.id === id);
+  if (S.termoHist && S.termoHist.id === id) return pintarFichaTermo(a, S.termoHist.datos);
+  panelMain('<p class="nota">Cargando el historial…</p>');
+  try {
+    const h = await db.leerHistorial('termo_hist', id);
+    S.termoHist = { id, datos: h };
+    pintarFichaTermo(a, h);
+  } catch (err) { panelMain(`<p class="error">${esc(err.message)}</p>`); }
+}
+
+function pintarFichaTermo(a, h) {
+  if (!a && !h) return panelMain('<div class="vacio"><strong>No se encontró esa línea o E.T.</strong></div>');
+  const nombre = (a && a.nombre) || h.nombre;
+  const filas = ((h && h.filas) || []).slice().reverse();
+  const pend = filas.filter(x => x.pend);
+  const viejo = pend.map(x => diasDesde(x.f)).filter(x => x != null).sort((x, y) => y - x)[0];
+  const ult = a && a.ultima;
+  panelMain(`
+    <a class="volver-portal" href="#/sup/termo">‹ Puntos calientes</a>
+    <div class="panel-cab"><div><span class="etiqueta">${(a ? a.tipo : h.tipo) === 'et' ? 'Estación transformadora' : 'Línea'}</span><h1>${esc(nombre)}</h1>
+      ${a && (a.mat || a.km || a.resp) ? `<p class="gris">${[a.mat && 'Material ' + a.mat, a.km && a.km + ' km', a.resp && 'Zona ' + a.resp].filter(Boolean).map(esc).join(' · ')}</p>` : ''}</div>
+      ${d0(S.termo) ? `<a class="btn btn-secundario" href="${linkHoja(S.termo.planilla, a ? a.gid : h.gid)}" target="_blank" rel="noopener">Abrir hoja en la planilla ↗</a>` : ''}</div>
+    <div class="kpis-portal">
+      <div class="kpi-portal kpi-fijo"><span>Última inspección</span><strong>${ult ? fechaAR(ult) : 's/fecha'}</strong></div>
+      <div class="kpi-portal kpi-fijo"><span>Pendientes</span><strong>${pend.length}</strong></div>
+      <div class="kpi-portal kpi-fijo"><span>Pendiente más antiguo</span><strong class="${viejo > 180 ? 'texto-rojo' : ''}">${viejo != null ? textoAntiguedad(viejo).replace('hace ', '') : '—'}</strong></div>
+    </div>
+    <section class="tarjeta"><h2 class="sub-portal">Historial de relevamientos</h2>
+      ${filas.length ? `<ol class="linea-tiempo">${filas.map(x => {
+        const pr = PRIORIDAD_TERMO[x.p || ''];
+        const estado = x.sn ? '' : x.pend ? chip(pr.corto + ' · pendiente', pr.color, pr.fondo) : chip((x.e || 'Resuelto') + (x.fr ? ' ' + (/^\d{4}-/.test(x.fr) ? fechaAR(x.fr) : x.fr) : ''), '#1E7B4F', '#E3F3EA');
+        return `<li class="${x.sn ? 'lt-sn' : ''}"><div class="lt-cab"><strong>${x.f && /^\d{4}-/.test(x.f) ? fechaAR(x.f) : esc(x.f || 's/fecha')}</strong>${estado}</div>
+          <div>${x.sn ? 'Sin novedad' : `${x.a ? 'Apoyo/vano ' + esc(x.a) + ' · ' : ''}${esc(x.r)}${x.tr != null && x.tp != null ? ` · ${String(x.tr).replace('.', ',')}° / ${String(x.tp).replace('.', ',')}° (ΔT ${String(x.dt).replace('.', ',')}°)` : ''}`}</div>
+          ${x.inf ? `<div class="chico gris">${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.inf)} ↗</a>` : esc(x.inf)}</div>` : ''}</li>`; }).join('')}</ol>`
+      : '<p class="nota">Sin relevamientos cargados.</p>'}
+    </section>`);
+}
+const d0 = x => !!(x && x.planilla);
+
+// ---------------- Vehículos ----------------
+
+function supVehiculos(id) {
+  panelMain('<p class="nota">Cargando…</p>');
+  S.subs.push(db.escucharPortal('vehiculos', d => { S.veh = d; id ? fichaVehiculo(id) : pintarVehiculos(); },
+    err => panelMain(`<p class="error">${esc(err.message)}</p>`)));
+}
+
+function pintarVehiculos() {
+  if (!document.getElementById('panel-main')) return;
+  const d = S.veh;
+  if (!d) return panelMain(sinDatosPortal('vehículos'));
+  const f = S.vehFiltro || (S.vehFiltro = { q: '', cat: '', tipo: '', grupo: '', rto: '', bajas: false });
+  const flota = d.flota.map(v => ({ ...v, r: estadoItv(v) }));
+  const activos = flota.filter(v => v.cat !== 'baja');
+  const cuenta = c => flota.filter(v => v.cat === c).length;
+  const tipos = [...new Set(flota.map(v => v.tipo).filter(Boolean))].sort();
+  const grupos = [...new Set(flota.map(v => v.grupo).filter(Boolean))];
+  const rtoMal = activos.filter(v => v.r.cat === 'vencida' || v.r.cat === 'no_apto').length;
+  const rtoPronto = activos.filter(v => v.r.cat === 'por_vencer').length;
+  let lista = flota.filter(v => (f.bajas || f.cat === 'baja' || v.cat !== 'baja') && (!f.cat || v.cat === f.cat) && (!f.tipo || v.tipo === f.tipo)
+    && (!f.grupo || v.grupo === f.grupo)
+    && (!f.rto || (f.rto === 'mal' ? (v.r.cat === 'vencida' || v.r.cat === 'no_apto') : v.r.cat === f.rto))
+    && (!f.q || [v.interno, v.patente, v.modelo, v.asignada, v.ubicacion].join(' ').toLowerCase().includes(f.q.toLowerCase())));
+  const kpi = (clave, valor, nombre, color, fondo, accion = 'veh-cat') => `<button class="kpi-portal ${(accion === 'veh-cat' ? f.cat : f.rto) === clave ? 'activo' : ''}" data-accion="${accion}" data-valor="${clave}" style="--c:${color};--f:${fondo}"><span>${nombre}</span><strong>${valor}</strong></button>`;
+  const C = CATEGORIA_VEHICULO;
+  panelMain(`
+    <div class="panel-cab"><div><h1>Vehículos</h1>
+      <p class="gris">Estado de la flota según la planilla LISTADO DE VEHÍCULO RAT NUEVO.${fechaActualizado(d) ? '<br><span class="chico">Actualizado ' + fechaActualizado(d) + '</span>' : ''}</p></div>
+      <a class="btn btn-secundario" href="${linkHoja(d.planilla)}" target="_blank" rel="noopener">Abrir planilla ↗</a></div>
+    <div class="kpis-portal">
+      ${kpi('operativo', cuenta('operativo'), C.operativo.nombre, C.operativo.color, C.operativo.fondo)}
+      ${kpi('no_operativo', cuenta('no_operativo'), C.no_operativo.nombre, C.no_operativo.color, C.no_operativo.fondo)}
+      ${kpi('turno', cuenta('turno'), C.turno.nombre, C.turno.color, C.turno.fondo)}
+      ${kpi('mal', rtoMal, 'ITV vencida o no apto', '#C62828', '#FDECEC', 'veh-rto')}
+      ${kpi('por_vencer', rtoPronto, 'ITV vence en 30 días', '#B45309', '#FFF3DC', 'veh-rto')}
+    </div>
+    <div class="av-controles">
+      <input type="search" data-filtro-veh="q" placeholder="Buscar interno, patente, modelo o asignado" value="${esc(f.q)}">
+      <select data-filtro-veh="tipo"><option value="">Todos los tipos</option>${tipos.map(t => `<option ${f.tipo === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+      <select data-filtro-veh="grupo"><option value="">Todos los sectores</option>${grupos.map(t => `<option ${f.grupo === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+      <label class="casilla-chica"><input type="checkbox" data-filtro-veh="bajas" ${f.bajas ? 'checked' : ''}> Mostrar bajas (${cuenta('baja')})</label>
+    </div>
+    ${lista.length ? `<div class="tabla-caja"><table class="tabla tabla-veh"><thead><tr><th>Interno</th><th>Vehículo</th><th>Asignado / ubicación</th><th>Estado</th><th>ITV</th><th>Última intervención</th></tr></thead>
+      <tbody>${lista.map(v => { const c = C[v.cat] || C.sin_dato; return `<tr class="fila-click" data-accion="veh-abrir" data-id="${esc(v.id)}">
+        <td class="negrita mono">${esc(v.interno)}<br><span class="chico gris">${esc(v.patente)}</span></td>
+        <td>${esc(v.tipo)}<br><span class="chico gris">${esc([v.modelo, v.anio].filter(Boolean).join(' · '))}${v.equipo ? ' · ' + esc(v.equipo) : ''}</span></td>
+        <td>${esc(v.asignada || '—')}<br><span class="chico gris">${esc(v.ubicacion)}</span></td>
+        <td>${chip(v.estado || c.nombre, c.color, c.fondo)}</td>
+        <td>${chip(v.r.texto, v.r.color, v.r.fondo)}${v.r.vto ? `<br><span class="chico gris">${fechaAR(v.r.vto)}</span>` : ''}</td>
+        <td class="chico">${v.ultimaInterv ? esc(v.ultimaInterv.motivo) + '<br><span class="gris">' + (/^\d{4}-/.test(v.ultimaInterv.es) ? 'Entregado ' + fechaAR(v.ultimaInterv.es) : /^\d{4}-/.test(v.ultimaInterv.fs) ? 'Fuera de servicio desde ' + fechaAR(v.ultimaInterv.fs) : '') + '</span>' : '<span class="gris">—</span>'}</td>
+      </tr>`; }).join('')}</tbody></table></div>`
+    : '<div class="vacio"><strong>Ningún vehículo coincide con los filtros</strong></div>'}`);
+}
+
+async function fichaVehiculo(id) {
+  if (!document.getElementById('panel-main')) return;
+  const v = S.veh && S.veh.flota.find(x => x.id === id);
+  if (S.vehHist && S.vehHist.id === id) return pintarFichaVehiculo(v, S.vehHist.datos);
+  panelMain('<p class="nota">Cargando el historial…</p>');
+  try {
+    const h = await db.leerHistorial('veh_hist', id);
+    S.vehHist = { id, datos: h };
+    pintarFichaVehiculo(v, h);
+  } catch (err) { panelMain(`<p class="error">${esc(err.message)}</p>`); }
+}
+
+function pintarFichaVehiculo(v, h) {
+  if (!v) return panelMain('<a class="volver-portal" href="#/sup/vehiculos">‹ Vehículos</a><div class="vacio"><strong>No se encontró ese vehículo</strong></div>');
+  const c = CATEGORIA_VEHICULO[v.cat] || CATEGORIA_VEHICULO.sin_dato;
+  const r = estadoItv(v);
+  const filas = ((h && h.filas) || []).slice().reverse();
+  const anio = String(new Date().getFullYear());
+  const diasAnio = filas.filter(x => String(x.fs || x.es).startsWith(anio)).reduce((s, x) => s + (x.dias || 0), 0);
+  const diasTot = filas.reduce((s, x) => s + (x.dias || 0), 0);
+  const dato = (t, x) => x ? `<div><span class="chico gris">${t}</span><strong>${esc(x)}</strong></div>` : '';
+  panelMain(`
+    <a class="volver-portal" href="#/sup/vehiculos">‹ Vehículos</a>
+    <div class="panel-cab"><div><span class="etiqueta">${esc(v.tipo)}</span><h1>${esc(v.interno)} · ${esc(v.patente)}</h1>
+      <p>${chip(v.estado || c.nombre, c.color, c.fondo)} ${chip('ITV: ' + r.texto, r.color, r.fondo)}</p></div>
+      ${S.veh.planilla ? `<a class="btn btn-secundario" href="${linkHoja(S.veh.planilla, v.gid)}" target="_blank" rel="noopener">Abrir hoja del vehículo ↗</a>` : ''}</div>
+    <section class="tarjeta datos-veh">
+      ${dato('Modelo', [v.marca, v.modelo].filter(Boolean).join(' '))}${dato('Año', v.anio)}${dato('Km / horas', v.km)}
+      ${dato('Asignado', v.asignada)}${dato('Ubicación', v.ubicacion)}${dato('Sector', v.grupo)}
+      ${dato('Equipo', [v.equipo, v.eqMarca, v.capacidad].filter(Boolean).join(' · '))}${dato('Vence la ITV', v.itvVto ? fechaAR(v.itvVto) : (r.cat === 'no_apto' ? 'Sin fecha cargada en la planilla' : ''))}${dato('Formulario', v.form)}
+    </section>
+    <div class="kpis-portal">
+      <div class="kpi-portal kpi-fijo"><span>Intervenciones</span><strong>${filas.length}</strong></div>
+      <div class="kpi-portal kpi-fijo"><span>Días fuera de servicio en ${anio}</span><strong>${diasAnio}</strong></div>
+      <div class="kpi-portal kpi-fijo"><span>Días fuera de servicio en total</span><strong>${diasTot}</strong></div>
+    </div>
+    <section class="tarjeta"><h2 class="sub-portal">Historial de reparaciones</h2>
+      ${filas.length ? `<ol class="linea-tiempo">${filas.map(x => `<li>
+        <div class="lt-cab"><strong>${esc(x.motivo || 'Intervención')}</strong>${x.dias != null ? chip(x.dias + ' días F/S', '#5F6B66', '#EEF1EF') : ''}</div>
+        <div class="chico">${[x.turno && /^\d{4}-/.test(x.turno) ? 'Turno ' + fechaAR(x.turno) : '', x.fs && /^\d{4}-/.test(x.fs) ? 'Fuera de servicio ' + fechaAR(x.fs) : '', x.es && /^\d{4}-/.test(x.es) ? 'Entregado ' + fechaAR(x.es) : 'Sin fecha de entrega'].filter(Boolean).join(' · ')}</div>
+        <div class="chico gris">${[x.taller, x.remito && x.remito !== '-' ? 'Remito ' + x.remito : '', 'Intervención ' + x.n].filter(Boolean).map(esc).join(' · ')}</div>
+      </li>`).join('')}</ol>` : '<p class="nota">Este vehículo no tiene historial de reparaciones cargado.</p>'}
+    </section>`);
+}
+
+// ---------------- Mapa de reclamos ----------------
+
+function supMapa() {
+  const f = S.mapaFiltro || (S.mapaFiltro = { poda: true, termo: true, sev: { 3: true, 2: true, 1: true }, calles: false });
+  panelMain(`
+    <div class="panel-cab"><div><h1>Mapa de reclamos</h1>
+      <p class="gris">Líneas y estaciones de Córdoba con sus reclamos. Tocá una línea, una E.T. o un punto para ver el detalle.</p></div></div>
+    <div class="mapa-filtros">
+      ${Object.entries(mapaMod.TIPOS).map(([k, t]) => `<label class="casilla-chica"><input type="checkbox" data-mapa-tipo="${k}" ${f[k] ? 'checked' : ''}> <i class="mapa-icono mapa-${t.forma}"></i>${t.nombre}</label>`).join('')}
+      <span class="mapa-sep"></span>
+      ${[3, 2, 1].map(s => `<label class="casilla-chica"><input type="checkbox" data-mapa-sev="${s}" ${f.sev[s] ? 'checked' : ''}> <i class="mapa-color" style="background:${mapaMod.SEVERIDAD[s].color}"></i>${mapaMod.SEVERIDAD[s].nombre}</label>`).join('')}
+      <span class="mapa-sep"></span>
+      <label class="casilla-chica"><input type="checkbox" data-mapa-calles ${f.calles ? 'checked' : ''}> Calles</label>
+    </div>
+    <div class="mapa-cuerpo"><div id="mapa-reclamos" class="mapa-reclamos"><p class="nota">Cargando el mapa…</p></div><aside id="mapa-panel" class="mapa-panel"></aside></div>
+    <p class="chico gris">Severidad: ${[3, 2, 1].map(s => `<b style="color:${mapaMod.SEVERIDAD[s].color}">${mapaMod.SEVERIDAD[s].nombre}</b> ${mapaMod.SEVERIDAD[s].detalle}`).join(' · ')}. Los reclamos se ubican en el piquete exacto cuando está en RelevamientoCBA; si no, figuran en la lista de su línea.</p>`);
+  const fuentes = { tramos: null, termo: null, piquetes: null };
+  let ctl = null, geo = null;
+  const recalcular = () => {
+    if (!geo || !ctl || fuentes.tramos == null) return;
+    const todos = mapaMod.ubicar(mapaMod.reclamosDe({ tramos: fuentes.tramos, termo: fuentes.termo }), geo, (fuentes.piquetes && fuentes.piquetes.lista) || []);
+    S.mapaTodos = todos;
+    S.mapaVisibles = todos.filter(r => f[r.tipo] && f.sev[r.sev]);
+    ctl.actualizar(S.mapaVisibles);
+    if (!S.mapaSel) panelMapaResumen();
+  };
+  S.mapaRecalcular = recalcular;
+  S.mapaSel = null;
+  mapaMod.cargarRecursos().then(g => {
+    geo = g;
+    const cont = document.getElementById('mapa-reclamos');
+    if (!cont) return;
+    cont.innerHTML = '';
+    ctl = mapaMod.crearMapa(cont, geo, { onSeleccion: sel => { S.mapaSel = sel; sel ? panelMapaSeleccion(sel) : panelMapaResumen(); } });
+    S.mapaCtl = ctl;
+    ctl.calles(f.calles);
+    S.subs.push(() => { try { ctl.destruir(); } catch (_) { /* ya no está */ } S.mapaCtl = null; });
+    recalcular();
+  }).catch(err => { const c = document.getElementById('mapa-reclamos'); if (c) c.innerHTML = `<p class="error">${esc(err.message)}</p>`; });
+  const fallo = err => console.warn('mapa', err);
+  S.subs.push(db.escucharPodaTramos(t => { fuentes.tramos = puede('peligrosa') || puede('avance') || puede('mapa') ? t : []; recalcular(); }, err => { fuentes.tramos = []; fallo(err); recalcular(); }));
+  S.subs.push(db.escucharPortal('termografia', d => { fuentes.termo = d; recalcular(); }, fallo));
+  S.subs.push(db.escucharPortal('piquetes', d => { fuentes.piquetes = d; recalcular(); }, fallo));
+}
+
+function reclamoHtml(r) {
+  const sv = mapaMod.SEVERIDAD[r.sev];
+  const accion = r.tipo === 'termo' && r.extra.activoId
+    ? `<a href="#/sup/termo/${esc(r.extra.activoId)}">Ver ficha ›</a>`
+    : r.tipo === 'poda' && puede('appPoda') ? `<a href="${URL_APP_PODA}#/t/${encodeURIComponent(r.extra.tramoId)}/peligrosa" target="_blank" rel="noopener">Ver en la app de poda ↗</a>` : '';
+  return `<li class="mapa-rec" style="--c:${sv.color}">
+    <div class="mapa-rec-cab"><i class="mapa-icono mapa-${mapaMod.TIPOS[r.tipo].forma}" style="--c:${sv.color}"></i><strong>${esc(r.titulo)}</strong></div>
+    <span class="chico">${esc(r.detalle)}${r.fecha ? ' · ' + fechaAR(r.fecha) : ''}</span>
+    <span class="chico gris">${r.pos ? 'Ubicado por ' + esc(r.como) : 'Sin ubicación exacta (el piquete no está en RelevamientoCBA)'}</span>
+    ${accion ? `<span class="chico">${accion}</span>` : ''}</li>`;
+}
+
+function panelMapaSeleccion(sel) {
+  const p = document.getElementById('mapa-panel');
+  if (!p) return;
+  const porTipo = Object.keys(mapaMod.TIPOS).map(k => [k, sel.reclamos.filter(r => r.tipo === k).sort((a, b) => b.sev - a.sev)]).filter(([, l]) => l.length);
+  p.innerHTML = `
+    <button class="enlace" data-accion="mapa-cerrar">‹ Volver al resumen</button>
+    <span class="etiqueta">${sel.tipo === 'linea' ? 'Línea' + (sel.kv ? ' ' + sel.kv + ' kV' : '') : 'Estación transformadora'}</span>
+    <h2 class="sub-portal">${esc(sel.nombre)}</h2>
+    ${porTipo.length ? porTipo.map(([k, l]) => `<h3 class="mapa-h3">${mapaMod.TIPOS[k].nombre} · ${l.length}</h3><ul class="mapa-lista">${l.map(reclamoHtml).join('')}</ul>`).join('')
+      : '<p class="nota">Sin reclamos con los filtros elegidos.</p>'}`;
+}
+
+function panelMapaResumen() {
+  const p = document.getElementById('mapa-panel');
+  if (!p) return;
+  const vis = S.mapaVisibles || [];
+  const geo = S.mapaCtl ? true : false;
+  if (!geo) { p.innerHTML = ''; return; }
+  const ubic = vis.filter(r => r.pos).length;
+  const sinLinea = vis.filter(r => r.et ? r.etIdx < 0 : !(r.lineas && r.lineas.length));
+  const porLinea = new Map();
+  vis.forEach(r => { const k = r.et || r.linea; if (!porLinea.has(k)) porLinea.set(k, { nombre: k, l: [], sel: r.et ? (r.etIdx >= 0 ? { tipo: 'et', idx: r.etIdx } : null) : (r.lineas && r.lineas.length ? { tipo: 'linea', idx: r.lineas[0] } : null) }); porLinea.get(k).l.push(r); });
+  const top = [...porLinea.values()].filter(x => x.sel).sort((a, b) => Math.max(...b.l.map(r => r.sev)) - Math.max(...a.l.map(r => r.sev)) || b.l.length - a.l.length).slice(0, 12);
+  S.mapaTop = top;
+  p.innerHTML = `
+    <h2 class="sub-portal">Resumen</h2>
+    <div class="mapa-resumen">${Object.entries(mapaMod.TIPOS).map(([k, t]) => `<div><span class="chico gris">${t.nombre}</span><strong>${vis.filter(r => r.tipo === k).length}</strong></div>`).join('')}
+      <div><span class="chico gris">En el punto exacto</span><strong>${ubic}</strong></div></div>
+    <h3 class="mapa-h3">Líneas y E.T. con reclamos</h3>
+    ${top.length ? `<ul class="mapa-top">${top.map((x, i) => { const s = Math.max(...x.l.map(r => r.sev)); return `<li><button class="enlace-fila" data-accion="mapa-ir" data-i="${i}"><i class="mapa-color" style="background:${mapaMod.SEVERIDAD[s].color}"></i><span>${esc(x.nombre)}</span><b>${x.l.length}</b></button></li>`; }).join('')}</ul>` : '<p class="nota">Sin reclamos con los filtros elegidos.</p>'}
+    ${sinLinea.length ? `<details class="mapa-sin"><summary>${sinLinea.length} reclamo${sinLinea.length === 1 ? '' : 's'} de líneas que no están en el mapa</summary><ul class="mapa-lista">${sinLinea.map(r => `<li class="chico"><strong>${esc(r.et || r.linea)}</strong><br>${esc(r.titulo)}</li>`).join('')}</ul></details>` : ''}`;
+}
+
+export { chip, supTermo, supVehiculos, supMapa, fechaActualizado, linkHoja, pintarTermo, pintarVehiculos };

@@ -1,0 +1,226 @@
+// Panel del supervisor: menú, enrutado de secciones y pantallas de grupo.
+import * as db from '../db.js';
+import { fechaAR, textoPiquete, avancePorLinea } from '../logica.js';
+import { URL_APP_PODA, URL_TABLERO_LICENCIAS, TITULO_APP, FIRMA, ES_PRUEBA } from '../config.js';
+import { S, temaActual, contenidoBotonTema, esc, esDueno, puede, planillasVisibles, permisoDeSeccion, primeraSeccion, render, icono } from '../nucleo.js';
+import { supTermo, supVehiculos, supMapa } from './portal.js';
+import { globoRec, supRecordatorios } from './recordatorios.js';
+import { supInventario, supCargo, supAfuera, supPertigas, supPanol, supRemitosHist } from './herramientas.js';
+import { globoRem, asegurarRemitos, supRemitoNuevo, supRemitos } from './remitos.js';
+import { supDemo } from './demo.js';
+import { supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
+import { navegar } from '../main.js';
+
+// ---------------- Vistas: supervisor ----------------
+
+function vistaSupervisor(seccion, id = '') {
+  asegurarRemitos();
+  // Entrada por defecto (OT emitidas) sin permiso: se va a la primera sección que sí tenga
+  if (seccion === 'ots' && !puede('ots') && primeraSeccion() !== 'sin-acceso') return navegar('#/sup/' + primeraSeccion());
+  // Menú agrupado: Cuadrillas y Configuración se despliegan; el resto queda suelto
+  const grupos = [
+    { id: 'recordatorios', solo: ['recordatorios', `Recordatorios${globoRec()}`], items: [] },
+    { id: 'cuadrillas', titulo: 'Cuadrillas', items: [
+      ...(puede('ots') ? [['ots', 'OT emitidas']] : []), ...(puede('emitir') ? [['emitir', 'Emitir OT']] : []),
+      ...(S.config.tachadoPodaPrivada && puede('privada') ? [['privada', `Poda privada${S.nRevisar ? ' · ' + S.nRevisar : ''}`]] : []),
+      ...(puede('mis') ? [['#/mis', 'Vista cuadrilla']] : [])] },
+    { id: 'planillas', titulo: 'Planillas', items: [
+      ...planillasVisibles().map(p => [p.url, `${esc(p.nombre || 'Planilla')} ↗`]),
+      ...(puede('planillasAdmin') ? [['planillas', S.config.planillas && S.config.planillas.length ? 'Administrar planillas' : '+ Agregar planillas']] : [])] },
+    { id: 'reclamos', titulo: 'Reclamos', items: [
+      ...(puede('mapa') ? [['mapa', 'Mapa de reclamos']] : []),
+      ...(puede('peligrosa') || puede('avance') ? [{ sub: 'poda', titulo: 'Poda peligrosa', items: [
+        ...(puede('peligrosa') ? [['peligrosa', 'Vanos peligrosos']] : []),
+        ...(puede('avance') ? [['avance', 'Porcentaje de avance']] : [])] }] : []),
+      ...(puede('termo') ? [['termo', 'Puntos calientes']] : [])] },
+    ...(puede('vehiculos') ? [{ id: 'vehiculos', solo: ['vehiculos', 'Vehículos'], items: [] }] : []),
+    { id: 'herramientas', titulo: 'Herramientas y pañol', items: [
+      ...(puede('inventario') ? [['inv', 'Inventario'], ['cargo', 'A cargo de…'], ['afuera', 'Afuera y a reparar']] : []),
+      ...(puede('pertigas') ? [['pertigas', 'Pértigas']] : []), ...(puede('panol') ? [['panol', 'Pañol']] : []),
+      ...(puede('remitos') ? [['remito', 'Emitir remito'], ['remitosp', `Remitos${globoRem()}`]] : []),
+      ...(puede('remitosHist') ? [['remitos', 'Remitos históricos']] : [])] },
+    { id: 'config', titulo: 'Configuración', items: [
+      ...(puede('usuarios') ? [['usuarios', 'Usuarios']] : []), ...(puede('colores') ? [['colores', 'Colores']] : []),
+      ...(puede('opciones') ? [['opciones', 'Opciones']] : []),
+      ...(ES_PRUEBA && esDueno() ? [['demo', 'Datos de demostración']] : [])] }
+  ].filter(g => g.solo || g.items.length);
+  const enlace = it => it.sub
+    ? `<details class="menu-sub" ${it.items.some(([k]) => k === seccion) ? 'open' : ''}><summary>${it.titulo}</summary><div class="menu-items">${it.items.map(enlace).join('')}</div></details>`
+    : enlaceSimple(it);
+  const enlaceSimple = ([k, t]) => /^https?:/i.test(k)
+    ? `<a href="${esc(k)}" target="_blank" rel="noopener">${t}</a>`
+    : k.startsWith('#')
+    ? `<a href="${k}">${t}</a>`
+    : `<a href="#/sup/${k}" ${k === seccion ? 'aria-current="page"' : ''}>${t}</a>`;
+  const abierto = g => (seccion === 'g-' + g.id && !matchMedia('(max-width: 760px)').matches) || g.items.some(it => it.sub ? it.items.some(([k]) => k === seccion) : it[0] === seccion); // se abre solo el grupo de la sección actual
+  render(`
+  <div class="panel">
+    <nav class="panel-nav" aria-label="Secciones">
+      <div class="panel-marca"><span class="marca-chica">EPEC · RAT</span><strong>${TITULO_APP}</strong><span class="firma-nav">${FIRMA}</span></div>
+      ${grupos.map(g => g.solo ? enlaceSimple(g.solo) : `
+        <details class="menu-grupo" data-grupo="${g.id}" ${abierto(g) ? 'open' : ''}>
+          <summary>${g.titulo}${g.id === 'herramientas' && puede('remitos') ? globoRem() : ''}</summary>
+          <div class="menu-items">${g.items.map(enlace).join('')}</div>
+        </details>`).join('')}
+      ${puede('appPoda') ? `<a href="${URL_APP_PODA}" target="_blank" rel="noopener">App de poda ↗</a>` : ''}
+      ${puede('licencias') ? `<a href="${URL_TABLERO_LICENCIAS}" target="_blank" rel="noopener">Tablero de licencias ↗</a>` : ''}
+      <button class="panel-tema" data-accion="tema" aria-label="${temaActual() === 'oscuro' ? 'Pasar a modo claro' : 'Pasar a modo oscuro'}">${contenidoBotonTema(false)}</button>
+      <button class="panel-salir" data-accion="salir">${icono.salir} Salir</button>
+    </nav>
+    <main class="panel-main" id="panel-main"><p class="nota">Cargando…</p></main>
+  </div>`);
+  // Tocar un grupo del menú abre su pantalla con todas sus opciones en tarjetas
+  document.querySelectorAll('.menu-grupo > summary').forEach(sm => sm.addEventListener('click', e => {
+    const gid = sm.parentElement.dataset.grupo;
+    if (seccion === 'g-' + gid) return; // ya estás en esa pantalla: solo abre/cierra el menú
+    e.preventDefault(); navegar('#/sup/g-' + gid);
+  }));
+  if (seccion.startsWith('g-')) {
+    const g = grupos.find(x => 'g-' + x.id === seccion && !x.solo);
+    return g ? supGrupo(g) : navegar('#/sup/' + primeraSeccion());
+  }
+  if (seccion === 'sin-acceso' || !puede(permisoDeSeccion(seccion))) {
+    return panelMain(`<div class="vacio"><strong>Sin acceso</strong><span>${seccion === 'sin-acceso'
+      ? 'Tu usuario todavía no tiene ninguna sección del panel habilitada.'
+      : 'Tu usuario no tiene acceso a esta sección.'} Pedile al administrador que lo revise.</span></div>`);
+  }
+  if (seccion === 'recordatorios') return supRecordatorios();
+  if (seccion === 'inv') return supInventario(id);
+  if (seccion === 'cargo') return supCargo(id);
+  if (seccion === 'afuera') return supAfuera();
+  if (seccion === 'pertigas') return supPertigas();
+  if (seccion === 'panol') return supPanol();
+  if (seccion === 'remitos') return supRemitosHist();
+  if (seccion === 'remito') return supRemitoNuevo();
+  if (seccion === 'remitosp') return supRemitos(id);
+  if (seccion === 'emitir') return supEmitir();
+  if (seccion === 'usuarios') return supUsuarios();
+  if (seccion === 'colores') return supColores();
+  if (seccion === 'privada') return S.config.tachadoPodaPrivada ? supPrivada() : supOpciones();
+  if (seccion === 'opciones') return supOpciones();
+  if (seccion === 'demo') return ES_PRUEBA && esDueno() ? supDemo() : navegar('#/sup/' + primeraSeccion());
+  if (seccion === 'peligrosa') return supPeligrosa();
+  if (seccion === 'mapa') return supMapa();
+  if (seccion === 'termo') return supTermo(id);
+  if (seccion === 'vehiculos') return supVehiculos(id);
+  if (seccion === 'avance') return supAvance();
+  if (seccion === 'planillas') return supPlanillas();
+  return supOts();
+}
+
+// Pantalla de un grupo del menú: sus opciones como tarjetas grandes
+const DESC_SECCION = {
+  ots: 'Las OT emitidas, su avance y lo que tacharon las cuadrillas.',
+  emitir: 'Armar una OT nueva a partir de los reclamos pendientes.',
+  privada: 'Reclamos de poda que pueden coincidir con un vano certificado.',
+  '#/mis': 'Ver el portal como lo ve una cuadrilla en el celular.',
+  planillas: 'Agregar, ordenar y dar permisos a los links de planillas.',
+  mapa: 'Todos los reclamos en el mapa, con filtros por línea y estado.',
+  peligrosa: 'Vanos con poda peligrosa por línea.',
+  avance: 'Porcentaje de avance de la poda por línea.',
+  termo: 'Puntos calientes de las termografías y su estado.',
+  inv: 'Todas las herramientas, con su ficha, estado e historial.',
+  cargo: 'Qué herramientas tiene cada persona, depósito o taller.',
+  afuera: 'Herramientas fuera de RAT y las que esperan reparación.',
+  pertigas: 'Vencimiento de los ensayos de las pértigas.',
+  panol: 'Stock de insumos y herrajes, y los últimos movimientos.',
+  remitos: 'Los remitos viejos de la planilla, con buscador.',
+  remito: 'Remito nuevo: herramientas, pañol o lo que sea, con su PDF.',
+  remitosp: 'Los remitos emitidos desde el portal: sin firmar, firmados y anulados.',
+  usuarios: 'Altas, roles y permisos de cada usuario.',
+  colores: 'Colores de los estados en las OT y el mapa.',
+  opciones: 'Ajustes generales del portal.',
+  demo: 'Cargar o vaciar los datos ficticios de la base de prueba.'
+};
+function supGrupo(g) {
+  const tarjeta = ([k, t], etiqueta = '') => {
+    const externo = /^https?:/i.test(k);
+    const href = externo || k.startsWith('#') ? k : '#/sup/' + k;
+    const desc = externo ? 'Abre la planilla en otra pestaña.' : (DESC_SECCION[k] || '');
+    return `<a class="hub-tarjeta" href="${esc(href)}" ${externo ? 'target="_blank" rel="noopener"' : ''}>
+      ${etiqueta ? `<span class="etiqueta">${esc(etiqueta)}</span>` : ''}
+      <strong>${externo ? t.replace(/\s*↗$/, "") : t}</strong>${desc ? `<span class="gris">${desc}</span>` : ''}
+      <span class="hub-flecha" aria-hidden="true">${externo ? '↗' : '→'}</span></a>`;
+  };
+  panelMain(`
+    <div class="panel-cab"><div><h1>${esc(g.titulo)}</h1><p class="gris">Elegí una opción.</p></div></div>
+    <div class="hub-grilla">${g.items.map(it => it.sub ? it.items.map(x => tarjeta(x, it.titulo)).join('') : tarjeta(it)).join('')}</div>`);
+}
+
+// Reclamos de poda que pueden coincidir con un vano certificado, pero no con seguridad
+function supPrivada() {
+  const pintar = lista => {
+    S.revisar = lista;
+    panelMain(`
+      <div class="panel-cab"><div><h1>Poda privada · Para revisar</h1>
+        <p class="gris">Reclamos de poda que pueden corresponder a un vano que ya certificó un inspector. Si es el mismo trabajo, elegí el vano: el reclamo se cierra como "${esc(ESTADO_PRIVADO_UI)}" y se tacha en negro en la OT.</p></div></div>
+      ${lista.length ? '' : '<div class="vacio"><strong>No hay nada para revisar</strong><span>Los reclamos que coinciden con seguridad con un vano certificado se tachan solos.</span></div>'}
+      ${lista.map(r => `
+        <section class="tarjeta revisar">
+          <div class="fila-esp arriba"><div><span class="etiqueta">${esc(r.lineaReclamo)}</span><strong class="tarjeta-titulo">Piquete ${esc(textoPiquete(r.piquete))}</strong></div>
+            ${r.otNro ? `<span class="etiqueta-ot">En OT ${esc(r.otNro)}</span>` : ''}</div>
+          ${r.observacion ? `<p class="hoja-texto chico">${esc(r.observacion)}</p>` : ''}
+          <p class="gris chico">Relevado el ${esc(r.fechaReclamo)} · ${esc(r.motivo)}</p>
+          <div class="candidatos">
+            ${(r.candidatos || []).map((c, i) => `<button class="btn btn-secundario" data-accion="confirmar-privado" data-rid="${esc(r.id)}" data-i="${i}">
+              Es el vano <b>${esc(c.vano)}</b> · certificado ${fechaAR(c.fecha)}${c.empresa ? ' · ' + esc(c.empresa) : ''}</button>`).join('')}
+          </div>
+          <button class="btn btn-chico btn-peligro" data-accion="descartar-privado" data-rid="${esc(r.id)}">No corresponde (lo hace la cuadrilla)</button>
+        </section>`).join('')}`);
+  };
+  panelMain('<p class="nota">Cargando…</p>');
+  S.subs.push(db.escucharRevisar(pintar, err => panelMain(`<p class="error">${esc(err.message)}</p>`)));
+}
+const ESTADO_PRIVADO_UI = 'Realizado (privado)';
+
+// Porcentaje de avance de la certificación de poda, línea por línea (de la app de poda)
+function supAvance() {
+  panelMain('<p class="nota">Cargando…</p>');
+  S.subs.push(db.escucharPodaTramos(pintarAvance, err => panelMain(`<p class="error">${esc(err.message)}</p>`)));
+}
+
+function pintarAvance(tramos) {
+  if (!document.getElementById('panel-main')) return;
+  const orden = S.avanceOrden || 'pct';
+  {
+    S.avanceTramos = tramos;
+    const q = (S.avanceBuscar || '').toLowerCase();
+    let lista = avancePorLinea(tramos);
+    const tot = lista.reduce((a, l) => ({ total: a.total + l.total, cert: a.cert + l.cert }), { total: 0, cert: 0 });
+    const pctTot = tot.total ? Math.round(tot.cert / tot.total * 100) : 0;
+    if (q) lista = lista.filter(l => (l.linea + ' ' + l.zonas.join(' ')).toLowerCase().includes(q));
+    lista.sort(orden === 'nombre' ? (a, b) => a.linea.localeCompare(b.linea, 'es')
+      : orden === 'zona' ? (a, b) => (a.zonas[0] || '').localeCompare(b.zonas[0] || '', 'es') || a.linea.localeCompare(b.linea, 'es')
+      : (a, b) => a.pct - b.pct || b.total - a.total);
+    // solo lo certificado; el resto de la barra queda gris
+    const barra = l => `<div class="av-barra" role="img" aria-label="${l.pct}% certificado"><span style="width:${l.cert / l.total * 100}%;background:#1D4ED8"></span></div>`;
+    panelMain(`
+      <div class="panel-cab"><div><h1>Porcentaje de avance</h1>
+        <p class="gris">Vanos certificados sobre el total de vanos de poda de cada línea, según la app de poda. Se actualiza en vivo.</p></div></div>
+      <section class="tarjeta av-total">
+        <div class="fila-esp"><strong>Total · ${tot.cert} de ${tot.total} vanos certificados</strong><span class="av-pct">${pctTot}%</span></div>
+        <div class="av-barra"><span style="width:${pctTot}%;background:#1D4ED8"></span></div>
+      </section>
+      <div class="av-controles">
+        <input type="search" data-avance-buscar placeholder="Buscar línea o zona" value="${esc(S.avanceBuscar || '')}">
+        <label>Ordenar por <select data-avance-orden>
+          <option value="pct" ${orden === 'pct' ? 'selected' : ''}>Menor avance primero</option>
+          <option value="nombre" ${orden === 'nombre' ? 'selected' : ''}>Nombre de la línea</option>
+          <option value="zona" ${orden === 'zona' ? 'selected' : ''}>Zona</option>
+        </select></label>
+      </div>
+      ${lista.length ? `<div class="tabla-caja"><table class="tabla av-tabla">
+        <thead><tr><th>Línea</th><th>Zona</th><th>Tramos</th><th class="num">Certificados</th><th class="av-col-barra">Avance</th><th class="num">%</th></tr></thead>
+        <tbody>${lista.map(l => `<tr>
+          <td class="negrita">${esc(l.linea)}</td>
+          <td>${esc(l.zonas.join(', '))}</td>
+          <td class="chico">${esc(l.tramos.join(', '))}</td>
+          <td class="num">${l.cert} / ${l.total}</td>
+          <td class="av-col-barra">${barra(l)}${l.ultima ? `<span class="chico gris">Último cambio ${fechaAR(l.ultima)}</span>` : ''}</td>
+          <td class="num av-pct ${l.pct === 100 ? 'av-completa' : ''}">${l.pct}%</td>
+        </tr>`).join('')}</tbody></table></div>`
+      : `<div class="vacio"><strong>${q ? 'Ninguna línea coincide con la búsqueda' : 'No hay vanos de poda cargados'}</strong></div>`}`);
+  }
+}
+
+export { pintarAvance, vistaSupervisor };

@@ -1,0 +1,333 @@
+// Pruebas de la lógica del portal (js/logica.js): cálculos que, si fallan, muestran un dato equivocado sin que nadie lo note.
+// Se corren con:  npm test   (o  node --test tests/*.test.js)
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../js/logica.js';
+
+describe('OT: categorías y textos', () => {
+  test('la categoría del relevamiento va a la fila correcta de la OT', () => {
+    assert.equal(L.categoriaOT('Poda'), 'PODA');
+    assert.equal(L.categoriaOT('poda peligrosa'), 'PODA');
+    assert.equal(L.categoriaOT('Nido'), 'NIDO');
+    assert.equal(L.categoriaOT('Aisladores'), 'AISLADORES');
+    assert.equal(L.categoriaOT('HDG'), 'HILO DE GUARDIA');
+    assert.equal(L.categoriaOT('PAT'), 'PUESTA A TIERRA');
+    assert.equal(L.categoriaOT('Punto caliente'), 'OTROS');
+    assert.equal(L.categoriaOT(''), 'OTROS');
+  });
+  test('en "Otros" se antepone la categoría original, sin repetirla', () => {
+    assert.equal(L.textoInicialOT('Punto caliente', 'grampa'), 'Punto caliente: grampa');
+    assert.equal(L.textoInicialOT('Punto caliente', 'Punto caliente en grampa'), 'Punto caliente en grampa');
+    assert.equal(L.textoInicialOT('Fenómeno Meteorológico (Viento)', 'rama caída'), 'Viento: rama caída');
+    assert.equal(L.textoInicialOT('Poda', 'rama cerca'), 'rama cerca');
+  });
+  test('los reclamos que solo marcan ubicación o dicen "sin observaciones" no van a la OT', () => {
+    assert.equal(L.excluidoDeOT({ observacion: 'Sin observaciones.' }), true);
+    assert.equal(L.excluidoDeOT({ observacion: 'Ubicación salida desde MSU' }), true);
+    assert.equal(L.excluidoDeOT({ observacion: 'ubicacion' }), true);
+    assert.equal(L.excluidoDeOT({ observacion: 'Poda cerca de conductor' }), false);
+  });
+  test('fechas del relevamiento y texto del relevador', () => {
+    assert.equal(L.fechaRelevISO('9/6/2026'), '2026-06-09');
+    assert.equal(L.fechaRelevISO('20/10/26'), '2026-10-20');
+    assert.equal(L.fechaRelevISO('cualquier cosa'), '');
+    assert.equal(L.textoRelevamiento([
+      { responsable: 'Juarez P.', fecha: '20/10/2026' },
+      { responsable: 'Rodas J.', fecha: '3/2/2026' }
+    ]), 'Juarez P. (20/10/2026)');
+    assert.equal(L.textoRelevamiento([]), '');
+  });
+  test('código de línea: primero el de la planilla, después el último usado', () => {
+    const config = { codigosOT: { [L.claveLinea('Malagueño - Alta Gracia')]: '0055' }, codigosLinea: { 'Otra': '0018' } };
+    assert.equal(L.claveLinea('Malagueño - Alta Gracia'), 'MALAGUENOALTAGRACIA');
+    assert.equal(L.codigoDeLinea(config, 'Malagueño - Alta Gracia'), '0055');
+    assert.equal(L.codigoDeLinea(config, 'Otra'), '0018');
+    assert.equal(L.codigoDeLinea(config, 'Nueva'), '');
+  });
+  test('orden natural de piquetes', () => {
+    const p = ['166-167RT', '19/20', 'sin número', '8/10rt', '19/21'];
+    assert.deepEqual([...p].sort(L.compararPiquetes), ['8/10rt', '19/20', '19/21', '166-167RT', 'sin número']);
+  });
+  test('número de OT NNNN-MM-AA', () => {
+    assert.equal(L.formatoNroOT(55, new Date('2026-08-15T15:00:00Z')), '0055-08-26');
+    assert.equal(L.secuenciaDeNro('0055-08-26'), 55);
+    assert.equal(L.secuenciaDeNro('basura'), 0);
+  });
+  test('las categorías se agrupan en el orden del formulario', () => {
+    const g = L.agruparPorCategoria([{ categoria: 'Nido' }, { categoria: 'Poda' }, { fila: 'OTROS' }, { categoria: 'raro' }]);
+    assert.deepEqual(g.map(x => x.nombre), L.CATEGORIAS_OT);
+    assert.equal(g[0].items.length, 1);
+    assert.equal(g.find(x => x.nombre === 'OTROS').items.length, 2);
+  });
+});
+
+describe('OT: fechas de ejecución (jornadas)', () => {
+  test('fechas con menos de 3 días libres son el mismo período', () => {
+    const j = L.jornadasDeOT({ a: { fecha: '2026-11-24' }, b: { fecha: '2026-11-25' }, c: { fecha: '2026-11-28' }, d: { fecha: '2026-12-10' } });
+    assert.equal(j.length, 2);
+    assert.deepEqual(j[0].fechas, ['2026-11-24', '2026-11-25', '2026-11-28']);
+    assert.equal(j[0].texto, '24-25 y 28/11/2026');
+    assert.equal(j[1].texto, '10/12/2026');
+    assert.equal(j[0].color, L.COLORES_DEFECTO[0]);
+  });
+  test('un trabajo "en proceso" conserva su período', () => {
+    const j = L.jornadasDeOT({ a: { estado: 'proceso', proceso: { fecha: '2026-10-01' } } });
+    assert.equal(j.length, 1);
+    assert.equal(j[0].fecha, '2026-10-01');
+  });
+  test('desde el sexto período se marca como excedido (el formulario tiene 5 casilleros)', () => {
+    const marcas = {};
+    ['01', '10', '20'].forEach((d, i) => { marcas['a' + i] = { fecha: `2026-01-${d}` }; marcas['b' + i] = { fecha: `2026-02-${d}` }; });
+    const j = L.jornadasDeOT(marcas);
+    assert.equal(j.length, 6);
+    assert.equal(j[4].excedida, false);
+    assert.equal(j[5].excedida, true);
+  });
+  test('texto de un período', () => {
+    assert.equal(L.textoPeriodo(['2026-11-24']), '24/11/2026');
+    assert.equal(L.textoPeriodo(['2026-11-24', '2026-11-25', '2026-11-26']), '24-26/11/2026');
+    assert.equal(L.textoPeriodo(['2026-10-27', '2026-10-30']), '27 y 30/10/2026');
+    assert.equal(L.textoPeriodo(['2026-11-30', '2026-12-01', '2026-12-02']), '30/11-02/12/2026');
+    assert.equal(L.textoPeriodo(['2026-12-30', '2027-01-02']), '30/12/2026 y 02/01/2027');
+    assert.equal(L.textoPeriodo([]), '');
+  });
+  test('período de una fecha', () => {
+    const j = L.jornadasDeOT({ a: { fecha: '2026-11-24' }, b: { fecha: '2026-11-25' } });
+    assert.equal(L.jornadaDeFecha(j, '2026-11-25').n, 1);
+    assert.equal(L.jornadaDeFecha(j, '2026-12-25'), null);
+  });
+});
+
+describe('OT: avance y poda privada', () => {
+  const ot = {
+    items: [{ rid: 'r1' }, { rid: 'r2' }, { rid: 'r3' }, { rid: 'r4' }],
+    marcas: { r1: { fecha: '2026-11-24' }, r2: { estado: 'proceso' } },
+    prioritarios: { r3: true, r4: true },
+    privados: { r4: { empresa: 'Efus', fecha: '2026-05-10' } }
+  };
+  test('cuenta hechos, en proceso, privados y prioritarios pendientes', () => {
+    L.activarPrivados(true);
+    assert.deepEqual(L.avanceOT(ot), { total: 4, hechos: 1, privados: 1, enProceso: 1, prioPendientes: 1, pct: 50 });
+  });
+  test('con la poda privada apagada no cuenta como hecha', () => {
+    L.activarPrivados(false);
+    const a = L.avanceOT(ot);
+    L.activarPrivados(true);
+    assert.equal(a.privados, 0);
+    assert.equal(a.prioPendientes, 2);
+    assert.equal(a.pct, 25);
+  });
+  test('una OT vacía tiene 0 %', () => {
+    assert.equal(L.avanceOT({}).pct, 0);
+  });
+  test('leyenda de poda privada y aviso de conflicto', () => {
+    assert.equal(L.resumenPrivados(ot).leyenda, 'PODA EMPRESA PRIVADA - EFUS MAYO 2026');
+    assert.equal(L.resumenPrivados(ot).conflicto, false);
+    const dos = { privados: { a: { empresa: 'Efus', fecha: '2026-05-10' }, b: { empresa: 'Otra', fecha: '2026-06-01' } } };
+    assert.equal(L.resumenPrivados(dos).conflicto, true);
+    assert.equal(L.resumenPrivados({}).hay, false);
+  });
+  test('estado de una marca', () => {
+    assert.equal(L.estadoMarca(null), 'pendiente');
+    assert.equal(L.estadoMarca({ estado: 'proceso' }), 'proceso');
+    assert.equal(L.estadoMarca({ fecha: '2026-01-01' }), 'realizado');
+  });
+});
+
+describe('Permisos', () => {
+  test('por defecto un supervisor ve todo, salvo lo oculto', () => {
+    assert.equal(L.puedeVer({}, 'inventario', false), true);
+    assert.equal(L.puedeVer({ permisos: { ocultos: ['inventario'] } }, 'inventario', false), false);
+  });
+  test('"Emitir remitos" hay que habilitarlo uno por uno', () => {
+    assert.equal(L.puedeVer({}, 'remitos', false), false);
+    assert.equal(L.puedeVer({ permisos: { ocultos: [] } }, 'remitos', false), false);
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['remitos'] } }, 'remitos', false), true);
+  });
+  test('el administrador ve todo', () => {
+    assert.equal(L.puedeVer({ permisos: { ocultos: ['inventario'] } }, 'inventario', true), true);
+    assert.equal(L.puedeVer({}, 'remitos', true), true);
+  });
+  test('todas las claves de permisos son únicas', () => {
+    const claves = L.PERMISOS_PANEL.flatMap(g => g.items.map(([k]) => k));
+    assert.equal(new Set(claves).size, claves.length);
+    L.PERMISOS_OPT_IN.forEach(k => assert.ok(claves.includes(k), `falta ${k} en PERMISOS_PANEL`));
+  });
+  test('planillas ocultas por id o por link', () => {
+    const perfil = { permisos: { planillasOcultas: ['p1', 'https://x'] } };
+    assert.equal(L.puedeVerPlanilla(perfil, { id: 'p1' }, false), false);
+    assert.equal(L.puedeVerPlanilla(perfil, { id: 'p2', url: 'https://x' }, false), false);
+    assert.equal(L.puedeVerPlanilla(perfil, { id: 'p3' }, false), true);
+  });
+});
+
+describe('Poda', () => {
+  const tramos = [
+    { lineaId: 1, linea: 'L1', zona: 'SUR', tramo: 2, vanos: { a: { estado: 'Certificado', fecha: '2026-05-01' }, b: { estado: 'Poda Muy Cerca', o: 2 }, c: { estado: 'Poda Cerca', o: 1 }, d: { estado: 'Certificado', activo: false } } },
+    { lineaId: 1, linea: 'L1', zona: 'SUR', tramo: 1, vanos: { e: { estado: 'Pendiente Certificacion' }, f: { estado: 'raro' } } },
+    { categoria: 'limpieza', linea: 'L1', vanos: { g: { estado: 'Certificado' } } }
+  ];
+  test('avance de certificación por línea (sin limpieza ni vanos inactivos)', () => {
+    const [l] = L.avancePorLinea(tramos);
+    assert.equal(l.total, 5, '3 vanos activos del tramo 2 + 2 del tramo 1 (el estado desconocido cuenta como pendiente)');
+    assert.equal(l.cert, 1);
+    assert.equal(l.pct, 20);
+    assert.equal(l.porEstado['Pendiente Certificacion'], 2);
+    assert.equal(l.ultima, '2026-05-01');
+  });
+  test('poda peligrosa ordenada por tramo y vano', () => {
+    const p = L.podaPeligrosaDe(tramos);
+    assert.equal(p.length, 1);
+    assert.deepEqual(p[0].vanos.map(v => v.estado), ['Poda Cerca', 'Poda Muy Cerca']);
+  });
+});
+
+describe('Termografía', () => {
+  test('días y antigüedad', () => {
+    assert.equal(L.diasDesde('2026-12-01', new Date(2026, 11, 11)), 10);
+    assert.equal(L.diasDesde('basura'), null);
+    assert.equal(L.textoAntiguedad(0), 'hoy');
+    assert.equal(L.textoAntiguedad(1), 'hace 1 día');
+    assert.equal(L.textoAntiguedad(17), 'hace 17 días');
+    assert.equal(L.textoAntiguedad(120), 'hace 3 meses');
+    assert.equal(L.textoAntiguedad(670), 'hace 1 año y 10 meses');
+  });
+  test('lista de puntos calientes pendientes', () => {
+    const p = L.pendientesTermo({ activos: [{ nombre: 'LAT 1', pend: [{ f: '2026-01-01' }, { f: '2026-02-01' }] }, { nombre: 'E.T.', pend: [] }] });
+    assert.equal(p.length, 2);
+    assert.equal(p[0].a.nombre, 'LAT 1');
+  });
+});
+
+describe('Vehículos: ITV', () => {
+  const hoy = '2026-12-10';
+  test('con la fecha de la hoja del vehículo se calcula con la fecha de hoy', () => {
+    assert.equal(L.estadoItv({ itvVto: '2026-10-16' }, hoy).texto, 'Vencida hace 55 días');
+    assert.equal(L.estadoItv({ itvVto: '2026-10-16' }, hoy).cat, 'vencida');
+    assert.equal(L.estadoItv({ itvVto: '2026-12-09' }, hoy).texto, 'Vencida hace 1 día');
+    assert.equal(L.estadoItv({ itvVto: '2026-12-10' }, hoy).texto, 'Vence hoy');
+    assert.equal(L.estadoItv({ itvVto: '2026-12-11' }, hoy).texto, 'Vence en 1 día');
+    assert.equal(L.estadoItv({ itvVto: '2027-01-09' }, hoy).cat, 'por_vencer');
+    assert.equal(L.estadoItv({ itvVto: '2027-02-14' }, hoy).texto, 'Vence en 66 días');
+    assert.equal(L.estadoItv({ itvVto: '2027-02-14' }, hoy).cat, 'vigente');
+  });
+  test('la fecha manda sobre el texto del listado', () => {
+    assert.equal(L.estadoItv({ itvVto: '2027-02-14', rto: 'VENCIDO EN 3 DIAS' }, hoy).cat, 'vigente');
+  });
+  test('sin fecha se usa el texto del listado', () => {
+    assert.equal(L.estadoItv({ rto: 'VENCIDO EN 55 DIAS' }, hoy).texto, 'Vencida hace 55 días');
+    assert.equal(L.estadoItv({ rto: 'VENCE EN 21 DIAS' }, hoy).cat, 'por_vencer');
+    assert.equal(L.estadoItv({ rto: 'VENCE EN 66 DIAS' }, hoy).cat, 'vigente');
+    assert.equal(L.estadoItv({ rto: 'NO APTO' }, hoy).cat, 'no_apto');
+    assert.equal(L.estadoItv({}, hoy).texto, 'Sin dato');
+  });
+  test('el cambio de año no rompe la cuenta', () => {
+    assert.equal(L.estadoItv({ itvVto: '2027-01-01' }, '2026-12-31').dias, 1);
+  });
+});
+
+describe('Recordatorios', () => {
+  const ahora = new Date('2026-12-10T15:00:00Z'); // 12:00 en Córdoba
+  test('vencido, hoy, próximo y hecho', () => {
+    assert.equal(L.estadoRecordatorio({ fecha: '2026-12-09' }, ahora), 'vencido');
+    assert.equal(L.estadoRecordatorio({ fecha: '2026-12-10' }, ahora), 'hoy');
+    assert.equal(L.estadoRecordatorio({ fecha: '2026-12-10', hora: '09:00' }, ahora), 'vencido');
+    assert.equal(L.estadoRecordatorio({ fecha: '2026-12-10', hora: '18:00' }, ahora), 'hoy');
+    assert.equal(L.estadoRecordatorio({ fecha: '2026-12-11' }, ahora), 'proximo');
+    assert.equal(L.estadoRecordatorio({ fecha: '2026-12-01', hecho: true }, ahora), 'hecho');
+  });
+  test('el globito cuenta vencidos y de hoy', () => {
+    assert.equal(L.alertasRecordatorios([{ fecha: '2026-12-09' }, { fecha: '2026-12-10' }, { fecha: '2026-12-20' }, { fecha: '2026-12-01', hecho: true }], ahora), 2);
+  });
+  test('texto de la fecha', () => {
+    assert.equal(L.textoFechaRecordatorio({ fecha: '2026-12-10', hora: '18:00' }, ahora), 'Hoy · 18:00 h');
+    assert.equal(L.textoFechaRecordatorio({ fecha: '2026-12-11' }, ahora), 'Mañana');
+    assert.equal(L.textoFechaRecordatorio({ fecha: '2026-12-09' }, ahora), 'Ayer');
+    assert.equal(L.textoFechaRecordatorio({ fecha: '2026-12-18' }, ahora), 'vie 18/12/2026');
+    assert.equal(L.textoFechaRecordatorio({}, ahora), 'Sin fecha');
+  });
+  test('orden: por fecha y hora, los sin hora primero', () => {
+    const l = [{ fecha: '2026-12-11', hora: '10:00', texto: 'c' }, { fecha: '2026-12-11', texto: 'b' }, { fecha: '2026-12-10', texto: 'a' }];
+    assert.deepEqual(l.sort(L.ordenarRecordatorios).map(r => r.texto), ['a', 'b', 'c']);
+  });
+});
+
+describe('Herramientas y pértigas', () => {
+  test('qué cuenta como "afuera"', () => {
+    assert.equal(L.htaAfuera({ e: 'OPERATIVO', u: 'RAT - Córdoba / Cap. Rodas' }), false);
+    assert.equal(L.htaAfuera({ e: 'OPERATIVO', u: 'Dpto. Redes / Jefatura' }), false);
+    assert.equal(L.htaAfuera({ e: 'OPERATIVO', u: 'TALLER / Automotores' }), true);
+    assert.equal(L.htaAfuera({ e: 'A REPARAR', u: 'RAT - Córdoba / Of. Técnica' }), true);
+    assert.equal(L.htaAfuera({ e: 'BAJA', u: 'TALLER / X' }), false);
+  });
+  test('vencimiento del ensayo de una pértiga', () => {
+    const hoy = '2026-12-10';
+    assert.equal(L.estadoEnsayo('2026-12-01', hoy).cat, 'vencida');
+    assert.equal(L.estadoEnsayo('2026-12-01', hoy).texto, 'Vencido hace 9 días');
+    assert.equal(L.estadoEnsayo('2026-12-31', hoy).cat, 'por_vencer');
+    assert.equal(L.estadoEnsayo('2027-06-01', hoy).texto, 'Vigente hasta 01/06/2027');
+    assert.equal(L.estadoEnsayo('', hoy).cat, 'sin_ensayo');
+    assert.equal(L.estadoEnsayo('-', hoy).texto, 'Sin ensayo');
+  });
+  test('ubicación en grupo y lugar', () => {
+    assert.deepEqual(L.partesUbicacion('RAT - Córdoba / Cap. Rodas'), { grupo: 'RAT - Córdoba', lugar: 'Cap. Rodas' });
+    assert.deepEqual(L.partesUbicacion(''), { grupo: 'Sin ubicación', lugar: '' });
+  });
+  test('estilo de estado desconocido', () => {
+    assert.equal(L.estiloEstadoHta('operativo').color, L.ESTADO_HTA.OPERATIVO.color);
+    assert.ok(L.estiloEstadoHta('raro').color);
+  });
+});
+
+describe('Remitos', () => {
+  test('número del próximo remito de una herramienta (código + movimiento)', () => {
+    assert.equal(L.proximoRemitoHta({ c: 'IN-23-02', nm: 1 }), 'IN-23-02-02');
+    assert.equal(L.proximoRemitoHta({ c: 'MS-21-03', nm: 18 }), 'MS-21-03-19');
+    assert.equal(L.proximoRemitoHta({ c: 'TsT - 21', nm: 6 }), 'TsT-21-07');
+    assert.equal(L.proximoRemitoHta({ c: 'BI-25-04' }), 'BI-25-04-01');
+  });
+  test('cada tipo propone estado y ubicación', () => {
+    assert.equal(L.tipoRemito('reparacion').estado, 'EN REPARACION');
+    assert.equal(L.tipoRemito('laboratorio').ubic, 'LABORATORIO / UNC');
+    assert.equal(L.tipoRemito('inventado').id, 'entrega');
+  });
+  test('una herramienta dada de baja no se puede emitir', () => {
+    const av = L.avisosItemRemito({ k: 'hta', h: { e: 'BAJA' } }, 'entrega', 'X');
+    assert.ok(av.some(a => a.bloquea));
+  });
+  test('avisa si ya está en el destino o no está operativa, sin bloquear', () => {
+    const av = L.avisosItemRemito({ k: 'hta', h: { e: 'A REPARAR', u: 'RAT - Córdoba / Cap. Gazzia' } }, 'entrega', 'RAT - Córdoba / Cap. Gazzia');
+    assert.equal(av.length, 2);
+    assert.ok(av.every(a => !a.bloquea));
+  });
+  test('pértiga con ensayo vencido o sin ensayo: aviso al entregar', () => {
+    const hoy = '2026-12-10';
+    assert.match(L.avisosItemRemito({ k: 'hta', h: { e: 'OPERATIVO', pertiga: true, vto: '2026-01-01' } }, 'entrega', '', hoy)[0].t, /vencido/);
+    assert.match(L.avisosItemRemito({ k: 'hta', h: { e: 'OPERATIVO', pertiga: true } }, 'entrega', '', hoy)[0].t, /ensayo/);
+    assert.equal(L.avisosItemRemito({ k: 'hta', h: { e: 'OPERATIVO', pertiga: true, vto: '2026-01-01' } }, 'devolucion', '', hoy).length, 0);
+  });
+  test('pañol: cantidad y stock', () => {
+    assert.ok(L.avisosItemRemito({ k: 'panol', q: 0, st: 10 }, 'entrega')[0].bloquea);
+    assert.ok(L.avisosItemRemito({ k: 'panol', q: 11, st: 10 }, 'entrega')[0].bloquea);
+    assert.equal(L.avisosItemRemito({ k: 'panol', q: 10, st: 10 }, 'entrega').length, 0);
+    assert.equal(L.avisosItemRemito({ k: 'panol', q: 50, st: 10 }, 'devolucion').length, 0, 'una devolución no descuenta stock');
+  });
+  test('artículo sin código necesita descripción', () => {
+    assert.ok(L.avisosItemRemito({ k: 'libre', d: '  ' }, 'entrega')[0].bloquea);
+    assert.equal(L.avisosItemRemito({ k: 'libre', d: 'Cascos' }, 'entrega').length, 0);
+  });
+  test('el globito cuenta los remitos sin firmar', () => {
+    assert.equal(L.remitosSinFirmar([{ estado: 'emitido' }, { estado: 'firmado' }, { estado: 'emitido' }, { estado: 'anulado' }]), 2);
+    assert.equal(L.remitosSinFirmar(null), 0);
+  });
+});
+
+describe('Fechas', () => {
+  test('hoy en Córdoba, aunque el servidor esté en otro huso', () => {
+    assert.equal(L.hoyISO(new Date('2026-12-11T02:00:00Z')), '2026-12-10');
+    assert.equal(L.hoyISO(new Date('2026-12-11T03:30:00Z')), '2026-12-11');
+    assert.equal(L.horaLocal(new Date('2026-12-10T15:05:00Z')), '12:05');
+    assert.equal(L.fechaAR('2026-12-10'), '10/12/2026');
+    assert.equal(L.fechaAR(''), '');
+  });
+});

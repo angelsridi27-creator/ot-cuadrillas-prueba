@@ -9,7 +9,10 @@ Es una aplicación web instalable (PWA) que usa Firebase (inicio de sesión y ba
 | Archivo | Qué tiene |
 | --- | --- |
 | `index.html` | Página única del portal |
-| `js/main.js` | Pantallas y eventos |
+| `js/main.js` | Arranque y router (qué pantalla mostrar según la dirección) |
+| `js/nucleo.js` | Estado compartido, utilidades, permisos, tema claro/oscuro, íconos |
+| `js/vistas/` | Una pantalla o grupo de pantallas por archivo: `acceso`, `cuadrilla` (celular), `panel` (menú del supervisor), `gestion` (OT, usuarios, opciones), `portal` (termografía, vehículos, mapa), `recordatorios`, `herramientas` (inventario, pértigas, pañol), `remitos`, `demo` |
+| `js/acciones.js` | Qué pasa al tocar botones, cambiar campos y enviar formularios |
 | `js/logica.js` | Cálculos sin Firebase ni pantalla (fechas, avance de OT, ITV, ensayos, remitos, permisos) |
 | `js/db.js` | Lectura y escritura en Firebase |
 | `js/pdf.js`, `js/pdf-remito.js` | PDF de las OT y de los remitos |

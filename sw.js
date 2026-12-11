@@ -1,9 +1,10 @@
 // Service worker: guarda la app en el teléfono para que abra sin señal.
 // Los datos (OT, marcas) los maneja Firestore con su propia caché sin conexión.
-const VERSION = 'cuadrillas-v1.19.1';
+const VERSION = 'cuadrillas-v1.20.0';
 const APP = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
-  './js/main.js', './js/db.js', './js/logica.js', './js/pdf.js', './js/pdf-remito.js', './js/config.js', './js/mapa.js', './js/lineas-mapa.js',
+  './js/main.js', './js/nucleo.js', './js/acciones.js', './js/vistas/acceso.js', './js/vistas/cuadrilla.js', './js/vistas/panel.js', './js/vistas/portal.js', './js/vistas/recordatorios.js', './js/vistas/herramientas.js', './js/vistas/remitos.js', './js/vistas/demo.js', './js/vistas/gestion.js',
+  './js/db.js', './js/logica.js', './js/pdf.js', './js/pdf-remito.js', './js/config.js', './js/mapa.js', './js/lineas-mapa.js',
   './icons/icono.svg', './icons/icono-180.png', './icons/icono-192.png', './icons/icono-512.png', './icons/logo-epec.png'
 ];
 const CDN = [

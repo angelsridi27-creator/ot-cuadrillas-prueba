@@ -42,7 +42,7 @@ h1, h2 { margin: 0; }
 .gris { color: var(--gris); }
 .negrita { font-weight: 600; }
 .chico { font-size: 13px; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .error { color: var(--rojo); font-weight: 600; margin: 0; }
 .nota { color: var(--gris); font-size: 14px; margin: 0; }
 .fila { display: flex; gap: 12px; align-items: center; }
@@ -183,7 +183,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--verde); }
 .ancha { flex: 999 1 560px; min-width: 0; }
 .lateral { flex: 1 1 290px; }
 .angosta { max-width: 460px; }
-.tabla-caja { overflow-x: auto; border: 1px solid var(--linea); border-radius: 12px; background: var(--sup); }
+.tabla-caja { position: relative; overflow-x: auto; border: 1px solid var(--linea); border-radius: 12px; background: var(--sup); }
 .tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tabla th { background: var(--sup-2); text-align: left; color: var(--gris); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 10px 12px; white-space: nowrap; }
 .tabla td { padding: 8px 12px; border-top: 1px solid var(--linea); vertical-align: middle; }

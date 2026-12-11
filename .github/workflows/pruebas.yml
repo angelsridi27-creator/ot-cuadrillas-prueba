@@ -1,0 +1,19 @@
+# Corre las pruebas del portal cada vez que se sube un cambio a GitHub.
+# El resultado se ve en la pestaña "Actions" del repositorio (✓ verde o ✗ roja) y al lado de cada cambio.
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pruebas de la lógica y controles de publicación
+        run: npm test

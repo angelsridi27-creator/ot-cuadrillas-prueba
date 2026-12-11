@@ -41,6 +41,14 @@
         DB.remitos[cuerpo.id] = rem; window.__emitir();
         res = { ok: true, remito: { ...rem, id: cuerpo.id } };
       }
+    } else if (cuerpo.action === 'adminUsuario' && cuerpo.op === 'crear') {
+      const correo = cuerpo.usuario + '@cuadrillas.app';
+      const uid = 'u-' + correo;
+      if (DB.usuarios[uid]) res = { ok: false, mensaje: 'Ese usuario ya existe.' };
+      else {
+        DB.usuarios[uid] = { usuario: cuerpo.usuario, nombre: cuerpo.nombre, rol: cuerpo.rol, cuadrilla: cuerpo.cuadrilla, activo: true };
+        window.__emitir(); res = { ok: true, uid };
+      }
     } else if (cuerpo.op === 'anular') {
       const rem = DB.remitos[cuerpo.id];
       rem.estado = 'anulado'; rem.anulado = { por: { nombre: 'Administrador (prueba)' }, motivo: cuerpo.motivo };

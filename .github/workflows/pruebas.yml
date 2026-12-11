@@ -9,11 +9,26 @@ on:
 
 jobs:
   pruebas:
+    name: Lógica y controles de publicación
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Pruebas de la lógica y controles de publicación
-        run: npm test
+      - run: npm test
+
+  pantallas:
+    name: Pruebas de pantalla (navegador)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar el navegador de pruebas
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+      - name: Recorrer el portal con datos ficticios
+        run: python -m unittest discover -s tests/pantalla -p "prueba_*.py" -v

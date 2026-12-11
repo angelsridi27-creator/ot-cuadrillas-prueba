@@ -63,3 +63,21 @@ describe('Entorno de prueba', () => {
     assert.equal(prueba.URL_ADMIN_USUARIOS, '', 'en prueba no se llama al Apps Script real');
   });
 });
+
+describe('Datos de demostración', () => {
+  const demo = JSON.parse(leer('data/demo.json'));
+  test('solo usa colecciones que la carga sabe borrar', () => {
+    const db = leer('js/db.js');
+    const lista = (db.match(/COLECCIONES_DEMO = \[([\s\S]*?)\]/) || [])[1] || '';
+    const fuera = Object.keys(demo).filter(c => c !== 'usuarios' && !lista.includes(`'${c}'`));
+    assert.deepEqual(fuera, []);
+  });
+  test('no trae nombres reales del inventario ni del relevamiento', () => {
+    const texto = JSON.stringify(demo);
+    const reales = ['Serna', 'Ludueña', 'Rodas', 'Coria', 'Juarez', 'Nieva', 'Gazzia', 'Quiroga', 'Maldonado', 'Petitti', 'Giordani'];
+    assert.deepEqual(reales.filter(n => texto.includes(n)), []);
+  });
+  test('la carga se niega fuera del entorno de prueba', () => {
+    assert.match(leer('js/db.js'), /function soloPrueba\(\) \{\s*if \(!ES_PRUEBA \|\| firebaseConfig\.projectId !== 'ot-cuadrillas-prueba'\)/);
+  });
+});

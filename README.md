@@ -32,6 +32,20 @@ Corren solas en GitHub cada vez que se sube un cambio: el resultado está en la 
 - `tests/logica.test.js`: los cálculos del portal (jornadas de las OT, avance, permisos, ITV, ensayos, recordatorios, remitos).
 - `tests/proyecto.test.js`: controles al publicar (la versión de `config.js` y la de `sw.js` coinciden, todos los archivos están en la precarga, los `import` apuntan a archivos que existen).
 
+### Pruebas de pantalla
+
+Abren el portal en un navegador sin ventana y lo recorren como una persona: entrar (y equivocar la contraseña), abrir cada sección, abrir una OT, emitir y anular un remito, el modo oscuro, el celular y el entorno de prueba.
+
+```
+pip install playwright
+python -m playwright install chromium
+python -m unittest discover -s tests/pantalla -p "prueba_*.py" -v
+```
+
+No tocan nada real: Firebase se reemplaza por el simulador de `tests/pantalla/simulador/` (arranca con los datos ficticios de `data/demo.json`), las llamadas al Apps Script las responde `script-falso.js`, y la prueba falla si el portal intenta conectarse a Firebase o al Apps Script verdaderos. Usuarios de prueba: el administrador y los de `data/demo.json` (por ejemplo `rojo.g`), todos con la contraseña `123456`.
+
+GitHub corre las dos tandas de pruebas solas en cada cambio (pestaña *Actions*).
+
 ## Publicar una versión nueva
 
 1. Subir el número en `js/config.js` (`VERSION_APP`) y el mismo en `sw.js` (`VERSION`).

@@ -143,6 +143,10 @@ describe('Permisos', () => {
     assert.equal(L.puedeVer({}, 'remitos', false), false);
     assert.equal(L.puedeVer({ permisos: { ocultos: [] } }, 'remitos', false), false);
     assert.equal(L.puedeVer({ permisos: { habilitados: ['remitos'] } }, 'remitos', false), true);
+    // Remitos históricos (nombres de personas) también se habilita uno por uno
+    assert.equal(L.puedeVer({}, 'remitosHist', false), false);
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['remitosHist'] } }, 'remitosHist', false), true);
+    assert.equal(L.puedeVer({}, 'remitosHist', true), true);
   });
   test('el administrador ve todo', () => {
     assert.equal(L.puedeVer({ permisos: { ocultos: ['inventario'] } }, 'inventario', true), true);

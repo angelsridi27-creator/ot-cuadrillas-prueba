@@ -275,6 +275,12 @@ export async function listarUsuarios() {
  * (se usa una segunda instancia de Firebase solo para el alta).
  */
 export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla }) {
+  // En el portal real la cuenta la crea el Apps Script (el alta libre de cuentas está cerrada en Firebase).
+  if (URL_ADMIN_USUARIOS) {
+    const r = await llamarAdmin({ op: 'crear', usuario: String(usuario).trim().toLowerCase(), clave, nombre, rol, cuadrilla });
+    return r.uid;
+  }
+  // Entorno de prueba (sin Apps Script): se crea desde el navegador con una segunda instancia de Firebase
   const secundaria = initializeApp(firebaseConfig, 'alta-' + Date.now());
   try {
     const cred = await createUserWithEmailAndPassword(getAuth(secundaria), correoDeUsuario(usuario), clave);
@@ -293,16 +299,20 @@ export function actualizarUsuario(uid, cambios) {
 }
 
 /**
- * Cambiar la contraseña (op 'clave') o eliminar (op 'eliminar') a otro usuario.
+ * Crear (op 'crear'), cambiar la contraseña (op 'clave') o eliminar (op 'eliminar') a otro usuario.
  * Lo hace el Apps Script de la planilla APP_Poda, que verifica que quien pide sea supervisor.
  */
-export async function adminUsuario(op, uid, clave) {
+export function adminUsuario(op, uid, clave) {
+  return llamarAdmin({ op, uid, clave });
+}
+
+async function llamarAdmin(datos) {
   if (!URL_ADMIN_USUARIOS) throw new Error(SIN_SCRIPT);
   const idToken = await auth.currentUser.getIdToken();
   let r;
   try {
     // texto plano: así el navegador no hace la consulta previa que Apps Script no responde
-    const resp = await fetch(URL_ADMIN_USUARIOS, { method: 'POST', body: JSON.stringify({ action: 'adminUsuario', op, uid, clave, idToken }) });
+    const resp = await fetch(URL_ADMIN_USUARIOS, { method: 'POST', body: JSON.stringify({ action: 'adminUsuario', ...datos, idToken }) });
     r = await resp.json();
   } catch (e) {
     throw new Error('No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.');

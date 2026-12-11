@@ -310,7 +310,7 @@ export const PERMISOS_PANEL = [
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
-export const PERMISOS_OPT_IN = ['remitos'];
+export const PERMISOS_OPT_IN = ['remitos', 'remitosHist'];
 
 export function puedeVer(perfil, clave, dueno) {
   if (dueno) return true;

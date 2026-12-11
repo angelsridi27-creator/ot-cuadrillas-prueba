@@ -76,6 +76,10 @@ describe('Datos de demostración', () => {
     const texto = JSON.stringify(demo);
     const reales = ['Serna', 'Ludueña', 'Rodas', 'Coria', 'Juarez', 'Nieva', 'Gazzia', 'Quiroga', 'Maldonado', 'Petitti', 'Giordani'];
     assert.deepEqual(reales.filter(n => texto.includes(n)), []);
+    // Lo mismo para el simulador de las pruebas de pantalla, que también es público
+    const sim = readdirSync(new URL('./pantalla/simulador/', import.meta.url)).concat('../prueba_pantallas.py')
+      .map(f => leer('tests/pantalla/simulador/' + f)).join('\n');
+    assert.deepEqual(reales.filter(n => sim.includes(n)), []);
   });
   test('la carga se niega fuera del entorno de prueba', () => {
     assert.match(leer('js/db.js'), /function soloPrueba\(\) \{\s*if \(!ES_PRUEBA \|\| firebaseConfig\.projectId !== 'ot-cuadrillas-prueba'\)/);

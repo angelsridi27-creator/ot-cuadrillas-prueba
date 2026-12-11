@@ -196,11 +196,27 @@ class PruebasDePantalla(unittest.TestCase):
         estados = p.evaluate("Object.values(window.__DB.remitos).map(r => r.estado)")
         self.assertIn('anulado', estados)
 
+    def test_alta_de_usuario_pasa_por_el_apps_script(self):
+        # En el portal real la cuenta la crea el Apps Script: el navegador no crea cuentas
+        p = self.abrir()
+        self.ir(p, '#/sup/usuarios', '[data-form=usuario]')
+        p.fill('[data-form=usuario] [name=nombre]', 'Persona Nueva')
+        p.fill('[data-form=usuario] [name=usuario]', 'nueva.p')
+        p.fill('[data-form=usuario] [name=clave]', 'clave123')
+        p.select_option('[data-form=usuario] [name=rol]', 'operario')
+        p.fill('[data-form=usuario] [name=cuadrilla]', 'Cuadrilla 1')
+        p.click('[data-form=usuario] [type=submit]')
+        p.wait_for_selector('text=Persona Nueva')
+        llamada = p.evaluate('window.__llamadas[0]')
+        self.assertEqual((llamada['action'], llamada['op'], llamada['usuario'], llamada['rol']), ('adminUsuario', 'crear', 'nueva.p', 'operario'))
+        self.assertIn('idToken', llamada)
+
     def test_supervisor_sin_permiso_no_ve_remitos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
         self.ir(p, '#/sup/g-herramientas', '.hub-grilla')
         tarjetas = p.locator('.hub-tarjeta strong').all_inner_texts()
         self.assertNotIn('Emitir remito', tarjetas)
+        self.assertNotIn('Remitos históricos', tarjetas, 'Remitos históricos ahora se habilita uno por uno')
         self.ir(p, '#/sup/remito')
         self.assertIn('Sin acceso', p.inner_text('#panel-main'))
 

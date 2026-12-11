@@ -2,10 +2,12 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// Todos los .js del portal, también los de subcarpetas (js/vistas/…), con ruta relativa a js/
+const archivosJs = readdirSync(join(raiz, 'js'), { recursive: true }).map(f => String(f).split('\\').join('/')).filter(f => f.endsWith('.js')).sort();
 const leer = f => readFileSync(join(raiz, f), 'utf8');
 const sw = leer('sw.js');
 const config = leer('js/config.js');
@@ -20,7 +22,7 @@ describe('Publicación', () => {
 
   test('todos los archivos de js/ están en la lista de precarga (para que abra sin señal)', () => {
     const lista = (sw.match(/const APP = \[([\s\S]*?)\];/) || [])[1] || '';
-    const faltan = readdirSync(join(raiz, 'js')).filter(f => f.endsWith('.js') && !lista.includes(`'./js/${f}'`));
+    const faltan = archivosJs.filter(f => !lista.includes(`'./js/${f}'`));
     assert.deepEqual(faltan, [], 'agregá a sw.js: ' + faltan.join(', '));
   });
 
@@ -33,9 +35,28 @@ describe('Publicación', () => {
 
   test('los import entre archivos del portal apuntan a archivos que existen', () => {
     const faltan = [];
-    for (const f of readdirSync(join(raiz, 'js')).filter(f => f.endsWith('.js'))) {
+    for (const f of archivosJs) {
       for (const m of leer('js/' + f).matchAll(/(?:import|from)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
-        if (!existsSync(join(raiz, 'js', m[1]))) faltan.push(`${f} → ${m[1]}`);
+        if (!existsSync(join(raiz, 'js', posix.dirname(f), m[1]))) faltan.push(`${f} → ${m[1]}`);
+      }
+    }
+    assert.deepEqual(faltan, []);
+  });
+
+  test('cada nombre que se importa de otro archivo del portal está exportado ahí', () => {
+    const faltan = [];
+    const exportados = f => {
+      const t = leer('js/' + f);
+      return new Set([...t.matchAll(/export\s*\{([^}]*)\}/g)].flatMap(m => m[1].split(',').map(s => s.trim().split(/\s+as\s+/).pop()))
+        .concat([...t.matchAll(/export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([\w$]+)/g)].map(m => m[1])));
+    };
+    for (const f of archivosJs) {
+      for (const m of leer('js/' + f).matchAll(/import\s*\{([^}]*)\}\s*from\s*'(\.{1,2}\/[^']+)'/g)) {
+        const destino = posix.normalize(posix.join(posix.dirname(f), m[2]));
+        if (!existsSync(join(raiz, 'js', destino))) continue;
+        const exp = exportados(destino);
+        m[1].split(',').map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)
+          .forEach(n => { if (!exp.has(n)) faltan.push(`${f} importa ${n} de ${destino}`); });
       }
     }
     assert.deepEqual(faltan, []);

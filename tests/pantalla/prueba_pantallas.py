@@ -1,0 +1,238 @@
+"""Pruebas de pantalla del Portal de Mantenimiento · CBA.
+
+Abren el portal de verdad en un navegador (Chromium, sin ventana) y lo recorren como lo
+haría una persona: entrar, abrir cada sección, abrir una OT, emitir y anular un remito,
+cambiar el tema, el entorno de prueba.
+
+No se conectan a nada real:
+  * Firebase se reemplaza por el simulador de tests/pantalla/simulador/, que arranca con
+    los datos ficticios de data/demo.json y guarda todo en la memoria del navegador.
+  * Las llamadas al Apps Script las responde simulador/script-falso.js.
+  * Cualquier otro pedido a internet se corta, y la prueba falla si el portal intentó
+    hablar con Firebase o con el Apps Script reales.
+
+Cómo correrlas:  python -m unittest discover -s tests/pantalla -p "prueba_*.py" -v
+Requiere:        pip install playwright  y  python -m playwright install chromium
+Variables opcionales:
+  CHROME_PATH    usar un Chrome ya instalado en lugar del de Playwright
+  PDF_LIB_LOCAL  ruta a una copia de pdf-lib.esm.js, para correr sin internet
+"""
+import functools
+import json
+import http.server
+import os
+import re
+import threading
+import unittest
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+RAIZ = Path(__file__).resolve().parents[2]
+SIM = RAIZ / 'tests' / 'pantalla' / 'simulador'
+DUENO = {'uid': 'u-angelsridi27@gmail.com', 'email': 'angelsridi27@gmail.com'}
+# Hosts reales que el portal nunca debe tocar durante una prueba
+PROHIBIDOS = ('gstatic.com', 'googleapis.com', 'firebaseio.com', 'script.google.com', 'firebaseapp.com')
+SECCIONES = ['ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
+             'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
+             'recordatorios', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas']
+
+
+class _Servidor(http.server.SimpleHTTPRequestHandler):
+    """Sirve el repositorio, también bajo /ot-cuadrillas-prueba/ (como el sitio de prueba)."""
+    def translate_path(self, path):
+        path = re.sub(r'^/ot-cuadrillas-prueba(?=/|$)', '', path) or '/'
+        return super().translate_path(path)
+
+    def log_message(self, *a):
+        pass
+
+
+def _js(nombre):
+    return (SIM / nombre).read_text(encoding='utf-8')
+
+
+class PruebasDePantalla(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        manejador = functools.partial(_Servidor, directory=str(RAIZ))
+        cls.httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), manejador)
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+        cls.base = f'http://127.0.0.1:{cls.httpd.server_address[1]}/'
+        cls.pw = sync_playwright().start()
+        opciones = {'args': ['--no-sandbox']}
+        if os.environ.get('CHROME_PATH'):
+            opciones['executable_path'] = os.environ['CHROME_PATH']
+        cls.navegador = cls.pw.chromium.launch(**opciones)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.navegador.close()
+        cls.pw.stop()
+        cls.httpd.shutdown()
+
+    # ---------- ayudas ----------
+
+    def _ruta(self, route):
+        url = route.request.url
+        if url.startswith(self.base):
+            if re.search(r'/(index\.html)?(\?.*)?$', url.split('#')[0]):
+                html = route.fetch().text()
+                html = re.sub(r'https://www\.gstatic\.com/firebasejs/[\d.]+/firebase-(app|auth|firestore)\.js',
+                              r'./tests/pantalla/simulador/firebase-\1.js', html)
+                return route.fulfill(body=html, content_type='text/html; charset=utf-8')
+            return route.continue_()
+        if 'leaflet' in url and url.endswith('.js'):
+            return route.fulfill(body=_js('leaflet.js'), content_type='text/javascript')
+        if 'leaflet' in url and url.endswith('.css'):
+            return route.fulfill(body='', content_type='text/css')
+        if 'pdf-lib' in url:
+            local = os.environ.get('PDF_LIB_LOCAL')
+            return route.fulfill(path=local, content_type='text/javascript') if local else route.continue_()
+        if any(h in url for h in PROHIBIDOS):
+            self.prohibidos.append(url)
+        return route.abort()
+
+    def abrir(self, usuario=DUENO, ancho=1366, alto=900, vacio=False, tema='claro'):
+        """Abre una pestaña nueva con la sesión ya iniciada (o sin sesión si usuario=None)."""
+        ctx = self.navegador.new_context(viewport={'width': ancho, 'height': alto}, service_workers='block',
+                                         timezone_id='America/Argentina/Buenos_Aires', locale='es-AR',
+                                         accept_downloads=True)
+        self.addCleanup(ctx.close)
+        ctx.route('**/*', self._ruta)
+        inicio = f"if (!localStorage.getItem('tema')) localStorage.setItem('tema', {json.dumps(tema)});"
+        inicio += f"localStorage.setItem('simUsuario', {json.dumps(json.dumps(usuario))});" if usuario else "localStorage.removeItem('simUsuario');"
+        if vacio:
+            inicio += "localStorage.setItem('simVacio','1');"
+        ctx.add_init_script(inicio)
+        ctx.add_init_script(_js('script-falso.js'))
+        p = ctx.new_page()
+        p.set_default_timeout(8000)
+        p.on('pageerror', lambda e: self.errores.append(f'{e}'))
+        p.on('console', lambda m: m.type == 'error' and 'Failed to load resource' not in m.text
+             and 'net::' not in m.text and self.errores.append(m.text))
+        p.on('dialog', lambda d: d.accept())
+        return p
+
+    def setUp(self):
+        self.errores = []
+        self.prohibidos = []
+
+    def tearDown(self):
+        self.assertEqual(self.errores, [], 'La página tuvo errores de JavaScript')
+        self.assertEqual(self.prohibidos, [], 'El portal intentó conectarse a Firebase o al Apps Script reales')
+
+    def ir(self, p, hash_, espera='#panel-main'):
+        p.goto(self.base + hash_)
+        p.wait_for_selector(espera)
+        p.wait_for_timeout(400)
+
+    # ---------- pruebas ----------
+
+    def test_ingreso(self):
+        p = self.abrir(usuario=None)
+        p.goto(self.base)
+        p.wait_for_selector('[data-form=login]')
+        p.fill('[data-form=login] [name=usuario]', 'rojo.g')
+        p.fill('[data-form=login] [name=clave]', 'equivocada')
+        p.click('[data-form=login] [type=submit]')
+        self.assertIn('incorrectos', p.inner_text('[data-form=login] .error'))
+        p.fill('[data-form=login] [name=usuario]', 'rojo.g')
+        p.fill('[data-form=login] [name=clave]', '123456')
+        p.click('[data-form=login] [type=submit]')
+        # Un operario entra directo a las OT de su cuadrilla
+        p.wait_for_selector('text=0012-11-26')
+        self.assertNotIn('0013-11-26', p.inner_text('body'), 'El operario ve OT de otra cuadrilla')
+        self.assertEqual(p.locator('.panel-nav').count(), 0, 'El operario no debe ver el panel de supervisor')
+
+    def test_todas_las_secciones_abren(self):
+        p = self.abrir()
+        for s in SECCIONES:
+            with self.subTest(seccion=s):
+                self.ir(p, f'#/sup/{s}')
+                texto = p.inner_text('#panel-main')
+                self.assertNotIn('Sin acceso', texto)
+                self.assertNotIn('Cargando…', texto)
+                self.assertGreater(len(texto.strip()), 20)
+        self.assertEqual(p.locator('a[href="#/sup/demo"]').count(), 0, 'Datos de demostración no debe estar en el portal real')
+
+    def test_abrir_una_ot(self):
+        p = self.abrir()
+        self.ir(p, '#/ot/ot1', '.ot-items, main, #app')
+        p.wait_for_selector('text=0012-11-26')
+        self.assertGreater(len(p.inner_text('body')), 100)
+
+    def test_remito_emitir_y_anular(self):
+        p = self.abrir()
+        self.ir(p, '#/sup/remito', '[data-form=remito-nuevo]')
+        p.fill('[data-rn="destino.nombre"]', 'Persona de prueba')
+        p.fill('[data-rn-buscar]', 'chapa')
+        p.wait_for_timeout(300)
+        p.locator('.rem-res button').first.click()
+        self.assertEqual(p.locator('.rem-items tbody tr').count(), 1)
+        # Sin stock suficiente no deja emitir
+        campo = p.locator('[data-rn-q]').first
+        campo.fill('999999'); campo.dispatch_event('change'); p.wait_for_timeout(150)
+        self.assertTrue(p.locator('[data-accion=rn-emitir]').is_disabled())
+        campo.fill('3'); campo.dispatch_event('change'); p.wait_for_timeout(150)
+        with p.expect_download() as descarga:
+            p.click('[data-accion=rn-emitir]')
+        self.assertTrue(descarga.value.suggested_filename.lower().endswith('.pdf'))
+        p.wait_for_selector('[data-accion=rem-anular]')
+        llamada = p.evaluate('window.__llamadas[0]')
+        self.assertEqual(llamada['op'], 'emitir')
+        self.assertEqual(llamada['remito']['items'][0]['q'], 3)
+        # Anular pide motivo
+        p.click('[data-accion=rem-anular]')
+        p.click('[data-accion=rem-anular-ok]')
+        p.wait_for_timeout(200)
+        self.assertEqual(len(p.evaluate('window.__llamadas')), 1, 'Anuló sin motivo')
+        p.fill('[data-rem-motivo]', 'Prueba automática')
+        p.click('[data-accion=rem-anular-ok]')
+        p.wait_for_timeout(600)
+        estados = p.evaluate("Object.values(window.__DB.remitos).map(r => r.estado)")
+        self.assertIn('anulado', estados)
+
+    def test_supervisor_sin_permiso_no_ve_remitos(self):
+        p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(p, '#/sup/g-herramientas', '.hub-grilla')
+        tarjetas = p.locator('.hub-tarjeta strong').all_inner_texts()
+        self.assertNotIn('Emitir remito', tarjetas)
+        self.ir(p, '#/sup/remito')
+        self.assertIn('Sin acceso', p.inner_text('#panel-main'))
+
+    def test_tema_oscuro_se_recuerda(self):
+        p = self.abrir()
+        self.ir(p, '#/sup/ots')
+        self.assertEqual(p.get_attribute('html', 'data-tema'), 'claro')
+        p.click('.panel-tema')
+        p.wait_for_timeout(200)
+        self.assertEqual(p.get_attribute('html', 'data-tema'), 'oscuro')
+        p.reload(); p.wait_for_selector('#panel-main')
+        self.assertEqual(p.get_attribute('html', 'data-tema'), 'oscuro')
+
+    def test_celular(self):
+        p = self.abrir(ancho=390, alto=844)
+        for s in ('ots', 'inv', 'remitosp', 'vehiculos'):
+            with self.subTest(seccion=s):
+                self.ir(p, f'#/sup/{s}')
+                ancho = p.evaluate('document.documentElement.scrollWidth')
+                self.assertLessEqual(ancho, 400, f'La pantalla {s} se sale de los costados en el celular')
+
+    def test_entorno_de_prueba(self):
+        p = self.abrir(vacio=True)
+        p.goto(self.base + 'ot-cuadrillas-prueba/#/sup/demo')
+        p.wait_for_selector('[data-accion=demo-cargar]')
+        self.assertTrue(p.title().startswith('PRUEBA'))
+        self.assertIn('es-prueba', p.get_attribute('html', 'class') or '')
+        p.click('[data-accion=demo-cargar]')
+        p.wait_for_function("Object.keys(window.__DB.reclamos || {}).length > 50", timeout=15000)
+        p.wait_for_timeout(500)
+        self.assertTrue(all(d.get('demo') for d in p.evaluate("Object.values(window.__DB.reclamos)")))
+        p.click('[data-accion=demo-vaciar]')
+        p.wait_for_function("!Object.keys(window.__DB.reclamos || {}).length", timeout=15000)
+        self.assertIn('u-angelsridi27@gmail.com', p.evaluate('Object.keys(window.__DB.usuarios)'))
+
+
+if __name__ == '__main__':
+    unittest.main()

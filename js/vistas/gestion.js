@@ -180,7 +180,7 @@ async function supUsuarios() {
       <form class="tarjeta lateral" data-form="usuario">
         <h2>Nuevo usuario</h2>
         <label>Nombre y apellido<input name="nombre" required placeholder="ej.: Gustavo Rojo"></label>
-        <label>Usuario (para ingresar)<input name="usuario" required autocapitalize="none" spellcheck="false" placeholder="ej.: rojo.g" pattern="[a-z0-9._-]+"></label>
+        <label>Usuario (para ingresar)<input name="usuario" required autocapitalize="none" spellcheck="false" placeholder="ej.: rojo.g" pattern="[a-z0-9._\\-]+"></label>
         <label>Contraseña (mínimo 6 caracteres)<input name="clave" required minlength="6"></label>
         <label>Rol<select name="rol"><option value="operario">Operario</option><option value="supervisor">Supervisor</option><option value="inspector">Inspector de poda</option></select></label>
         <label>Cuadrilla<input name="cuadrilla" list="lista-cuadrillas2" placeholder="ej.: RAT TcT/TsT"></label>

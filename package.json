@@ -1,0 +1,12 @@
+{
+  "name": "portal-mantenimiento-cba",
+  "private": true,
+  "description": "Portal de Mantenimiento · CBA (EPEC, Depto. Redes Alta Tensión)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

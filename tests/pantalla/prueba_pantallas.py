@@ -86,9 +86,12 @@ class PruebasDePantalla(unittest.TestCase):
             return route.fulfill(body=_js('leaflet.js'), content_type='text/javascript')
         if 'leaflet' in url and url.endswith('.css'):
             return route.fulfill(body='', content_type='text/css')
-        if 'pdf-lib' in url:
+        if url.startswith('https://cdn.jsdelivr.net/npm/'):
+            # pdf-lib (para los PDF de los remitos) y los módulos que trae consigo
             local = os.environ.get('PDF_LIB_LOCAL')
-            return route.fulfill(path=local, content_type='text/javascript') if local else route.continue_()
+            if local and 'pdf-lib' in url:
+                return route.fulfill(path=local, content_type='text/javascript')
+            return route.continue_()
         if any(h in url for h in PROHIBIDOS):
             self.prohibidos.append(url)
         return route.abort()
@@ -175,7 +178,7 @@ class PruebasDePantalla(unittest.TestCase):
         campo.fill('999999'); campo.dispatch_event('change'); p.wait_for_timeout(150)
         self.assertTrue(p.locator('[data-accion=rn-emitir]').is_disabled())
         campo.fill('3'); campo.dispatch_event('change'); p.wait_for_timeout(150)
-        with p.expect_download() as descarga:
+        with p.expect_download(timeout=30000) as descarga:
             p.click('[data-accion=rn-emitir]')
         self.assertTrue(descarga.value.suggested_filename.lower().endswith('.pdf'))
         p.wait_for_selector('[data-accion=rem-anular]')

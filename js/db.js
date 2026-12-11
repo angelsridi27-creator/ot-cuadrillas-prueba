@@ -1,0 +1,486 @@
+// Acceso a Firebase: autenticación y base de datos (Firestore) con modo sin conexión.
+import { initializeApp, deleteApp } from 'firebase/app';
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
+  createUserWithEmailAndPassword, updatePassword
+} from 'firebase/auth';
+import {
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection, query, where,
+  writeBatch, serverTimestamp, deleteField, deleteDoc
+} from 'firebase/firestore';
+import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS } from './config.js';
+
+const SIN_SCRIPT = 'En el entorno de prueba no se puede: pasa por el Apps Script, que escribe en las planillas y en la base reales.';
+import { COLORES_DEFECTO, categoriaOT, textoInicialOT, compararPiquetes, hoyISO, horaLocal, fechaAR, formatoNroOT, ESTADO_PRIVADO, textoPiquete } from './logica.js';
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+});
+
+// ---------------- Autenticación ----------------
+
+export function correoDeUsuario(usuario) {
+  const u = String(usuario || '').trim().toLowerCase();
+  return u.includes('@') ? u : `${u}@${DOMINIO_USUARIOS}`;
+}
+
+export function ingresar(usuario, clave) {
+  return signInWithEmailAndPassword(auth, correoDeUsuario(usuario), clave);
+}
+
+export function salir() { return signOut(auth); }
+
+export function alCambiarSesion(cb) { return onAuthStateChanged(auth, cb); }
+
+export function cambiarMiClave(nueva) { return updatePassword(auth.currentUser, nueva); }
+
+/** Perfil del usuario: rol, nombre, cuadrilla. */
+export async function obtenerPerfil(user) {
+  let datos = null;
+  try {
+    const snap = await getDoc(doc(db, 'usuarios', user.uid));
+    if (snap.exists()) datos = snap.data();
+  } catch (e) {
+    console.warn('No se pudo leer el perfil', e);
+  }
+  const esAdmin = (user.email || '').toLowerCase() === CORREO_ADMIN;
+  if (!datos && esAdmin) {
+    datos = { nombre: 'Supervisor', usuario: user.email, rol: 'supervisor', cuadrilla: '', activo: true };
+  }
+  if (!datos) return null;
+  if (esAdmin) datos.rol = 'supervisor';
+  return { uid: user.uid, email: user.email, ...datos };
+}
+
+// ---------------- Configuración ----------------
+
+export function escucharConfig(cb) {
+  return onSnapshot(doc(db, 'config', 'general'), snap => {
+    const d = snap.exists() ? snap.data() : {};
+    cb({
+      colores: Array.isArray(d.colores) && d.colores.length ? d.colores : COLORES_DEFECTO,
+      ultimaSecuencia: d.ultimaSecuencia || 0,
+      codigosLinea: d.codigosLinea || {},
+      codigosOT: d.codigosOT || {},
+      // tachado en las OT de la poda certificada por inspectores (si no está cargado: activo)
+      tachadoPodaPrivada: d.tachadoPodaPrivada !== false,
+      tachadoPodaPrivadaCambio: d.tachadoPodaPrivadaCambio || null,
+      // links a planillas que el supervisor guarda en el menú (Planillas)
+      planillas: Array.isArray(d.planillas) ? d.planillas.filter(p => p && p.url) : []
+    });
+  }, err => { console.warn(err); cb({ colores: COLORES_DEFECTO, ultimaSecuencia: 0, codigosLinea: {}, codigosOT: {}, tachadoPodaPrivada: true, planillas: [] }); });
+}
+
+/** Links a planillas del menú del panel (lista completa, en orden). */
+export function guardarPlanillas(lista) {
+  return setDoc(doc(db, 'config', 'general'), {
+    // cada planilla lleva un id fijo para poder ocultársela a un supervisor aunque cambie el link
+    planillas: lista.map(p => ({ id: p.id || ('P' + Math.random().toString(36).slice(2, 10)),
+      nombre: String(p.nombre || '').trim(), url: String(p.url || '').trim() }))
+  }, { merge: true });
+}
+
+/** Permisos de un supervisor (solo los cambia la cuenta de administrador). */
+export function guardarPermisos(uid, permisos) {
+  return updateDoc(doc(db, 'usuarios', uid), {
+    permisos: { ocultos: permisos.ocultos || [], planillasOcultas: permisos.planillasOcultas || [], habilitados: permisos.habilitados || [] }
+  });
+}
+
+/** Mi propio perfil en vivo (para que un cambio de permisos se vea sin volver a entrar). */
+export function escucharMiPerfil(uid, cb) {
+  return onSnapshot(doc(db, 'usuarios', uid), s => cb(s.exists() ? s.data() : null), () => {});
+}
+
+/** Interruptor del supervisor: tachar o no en las OT la poda que certifican los inspectores. */
+export function guardarTachadoPrivado(activo, perfil) {
+  return setDoc(doc(db, 'config', 'general'), {
+    tachadoPodaPrivada: !!activo,
+    tachadoPodaPrivadaCambio: { fecha: new Date().toISOString(), por: perfil.uid || '', porNombre: perfil.nombre || perfil.usuario || '' }
+  }, { merge: true });
+}
+
+export function guardarColores(colores) {
+  return setDoc(doc(db, 'config', 'general'), { colores }, { merge: true });
+}
+
+// ---------------- OT ----------------
+
+function conId(snap) { return { id: snap.id, ...snap.data() }; }
+
+/** OT de una cuadrilla (operario). */
+export function escucharOtsDeCuadrilla(cuadrilla, cb, onError) {
+  const q = query(collection(db, 'ots'), where('cuadrilla', '==', cuadrilla));
+  return onSnapshot(q, { includeMetadataChanges: true }, s => {
+    cb(s.docs.map(conId).sort((a, b) => String(b.fechaEmision).localeCompare(String(a.fechaEmision))), s.metadata);
+  }, onError);
+}
+
+/** Todas las OT (supervisor). */
+export function escucharTodasLasOts(cb, onError) {
+  return onSnapshot(collection(db, 'ots'), { includeMetadataChanges: true }, s => {
+    cb(s.docs.map(conId).sort((a, b) => String(b.nro).localeCompare(String(a.nro))), s.metadata);
+  }, onError);
+}
+
+/** Una OT, con aviso de si hay cambios guardados en el teléfono sin enviar. */
+export function escucharOt(id, cb, onError) {
+  return onSnapshot(doc(db, 'ots', id), { includeMetadataChanges: true }, s => {
+    cb(s.exists() ? conId(s) : null, { pendiente: s.metadata.hasPendingWrites, desdeCache: s.metadata.fromCache });
+  }, onError);
+}
+
+/**
+ * Marca un trabajo como realizado en la fecha indicada.
+ * No se espera la respuesta del servidor: sin señal queda en cola y se envía sola.
+ * Si estaba "en proceso", se conserva ese dato como historial.
+ */
+export function marcarRealizado(ot, item, fecha, perfil) {
+  const previa = (ot.marcas || {})[item.rid];
+  const marca = { estado: 'realizado', fecha, por: perfil.uid, nombre: perfil.nombre || '', ts: serverTimestamp() };
+  if (previa && previa.estado === 'proceso') marca.proceso = { fecha: previa.fecha, motivo: previa.motivo || '', nombre: previa.nombre || '' };
+  return escribirMarca(ot, item, marca, { estado: 'Realizado', fechaEjecucion: fechaAR(fecha) });
+}
+
+/** Trabajo hecho a medias: queda "en proceso" con su motivo. */
+export function marcarEnProceso(ot, item, fecha, motivo, perfil) {
+  const marca = { estado: 'proceso', fecha, motivo, por: perfil.uid, nombre: perfil.nombre || '', ts: serverTimestamp() };
+  return escribirMarca(ot, item, marca, { estado: 'En proceso', fechaEjecucion: fechaAR(fecha) });
+}
+
+function escribirMarca(ot, item, marca, reclamo) {
+  const b = writeBatch(db);
+  b.update(doc(db, 'ots', ot.id), { [`marcas.${item.rid}`]: marca, actualizado: serverTimestamp() });
+  b.update(doc(db, 'reclamos', item.rid), { ...reclamo, otNro: ot.nro, actualizado: serverTimestamp() });
+  return b.commit();
+}
+
+/** Deshace la última marca. Si era un realizado que venía de "en proceso", vuelve a "en proceso". */
+export function desmarcar(ot, item) {
+  const previa = (ot.marcas || {})[item.rid];
+  const b = writeBatch(db);
+  if (previa && previa.estado !== 'proceso' && previa.proceso) {
+    b.update(doc(db, 'ots', ot.id), {
+      [`marcas.${item.rid}`]: { estado: 'proceso', fecha: previa.proceso.fecha, motivo: previa.proceso.motivo, nombre: previa.proceso.nombre || '' },
+      actualizado: serverTimestamp()
+    });
+    b.update(doc(db, 'reclamos', item.rid), { estado: 'En proceso', fechaEjecucion: fechaAR(previa.proceso.fecha), actualizado: serverTimestamp() });
+  } else {
+    b.update(doc(db, 'ots', ot.id), { [`marcas.${item.rid}`]: deleteField(), actualizado: serverTimestamp() });
+    b.update(doc(db, 'reclamos', item.rid), { estado: 'Pendiente', fechaEjecucion: '', actualizado: serverTimestamp() });
+  }
+  return b.commit();
+}
+
+/** Supervisor: marca o quita un trabajo como prioritario dentro de la OT. */
+export function cambiarPrioritario(otId, rid, valor) {
+  return updateDoc(doc(db, 'ots', otId), {
+    [`prioritarios.${rid}`]: valor ? true : deleteField(), actualizado: serverTimestamp()
+  });
+}
+
+export function guardarObservacionJornada(otId, fecha, texto) {
+  return updateDoc(doc(db, 'ots', otId), { [`obsJornadas.${fecha}`]: texto, actualizado: serverTimestamp() });
+}
+
+export function cambiarEstadoOt(otId, estado) {
+  return updateDoc(doc(db, 'ots', otId), { estado, actualizado: serverTimestamp() });
+}
+
+// ---------------- Reclamos y emisión de OT (supervisor) ----------------
+
+export async function reclamosPendientes() {
+  const s = await getDocs(query(collection(db, 'reclamos'), where('estado', 'in', ['Pendiente', 'En proceso'])));
+  return s.docs.map(conId);
+}
+
+/** Lee varios reclamos por id (para completar datos de OT viejas). */
+export async function leerReclamos(ids) {
+  const unicos = [...new Set((ids || []).filter(Boolean))].slice(0, 60);
+  const snaps = await Promise.all(unicos.map(id => getDoc(doc(db, 'reclamos', id)).catch(() => null)));
+  return snaps.filter(s => s && s.exists()).map(s => ({ id: s.id, ...s.data() }));
+}
+
+export function guardarTextoOT(rid, texto) {
+  return updateDoc(doc(db, 'reclamos', rid), { textoOT: texto, actualizado: serverTimestamp() });
+}
+
+/**
+ * Emite una OT nueva con los reclamos elegidos.
+ * datos: { nro, secuencia, linea, codigoLinea, cuadrilla, encargados[], relevo, observacion }
+ */
+export async function emitirOt(datos, reclamos, perfil) {
+  const items = reclamos.map(r => ({
+    rid: r.id,
+    pq: textoPiquete(r.piquete),
+    txt: r.textoOT || textoInicialOT(r.categoria, r.observacion),
+    prio: r.prioridad || '',
+    categoria: r.categoria || '',
+    fila: categoriaOT(r.categoria),
+    coord: r.coordenadas || ''
+  })).sort((a, b) => compararPiquetes(a.pq, b.pq));
+
+  const ref = doc(collection(db, 'ots'));
+  const b = writeBatch(db);
+  b.set(ref, {
+    nro: datos.nro,
+    linea: datos.linea,
+    codigoLinea: datos.codigoLinea || '',
+    fechaEmision: hoyISO(),
+    hora: horaLocal(),
+    encargados: datos.encargados || [],
+    relevo: datos.relevo || '',
+    // relevamientos que figuran en "Relev.:" (se agregan los de reclamos nuevos mientras la OT está activa)
+    relevamientos: datos.relevo ? [{ texto: datos.relevo, fecha: datos.relevCorte || '' }] : [],
+    relevCorte: datos.relevCorte || '',
+    cuadrilla: datos.cuadrilla,
+    observacion: datos.observacion || '',
+    estado: 'abierta',
+    items,
+    marcas: {},
+    obsJornadas: {},
+    prioritarios: Object.fromEntries((datos.prioritarios || []).map(rid => [rid, true])),
+    creadoPor: perfil.uid,
+    creado: serverTimestamp(),
+    actualizado: serverTimestamp()
+  });
+  b.set(doc(db, 'config', 'general'), {
+    ultimaSecuencia: datos.secuencia,
+    codigosLinea: { [datos.linea]: datos.codigoLinea || '' }
+  }, { merge: true });
+  for (const r of reclamos) {
+    b.update(doc(db, 'reclamos', r.id), { otNro: datos.nro, actualizado: serverTimestamp() });
+  }
+  await b.commit();
+  return ref.id;
+}
+
+export function proximoNroOT(ultimaSecuencia) {
+  const sec = (ultimaSecuencia || 0) + 1;
+  return { secuencia: sec, nro: formatoNroOT(sec) };
+}
+
+// ---------------- Usuarios (supervisor) ----------------
+
+export async function listarUsuarios() {
+  const s = await getDocs(collection(db, 'usuarios'));
+  return s.docs.map(conId).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+}
+
+/**
+ * Crea un usuario sin cerrar la sesión del supervisor
+ * (se usa una segunda instancia de Firebase solo para el alta).
+ */
+export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla }) {
+  const secundaria = initializeApp(firebaseConfig, 'alta-' + Date.now());
+  try {
+    const cred = await createUserWithEmailAndPassword(getAuth(secundaria), correoDeUsuario(usuario), clave);
+    await setDoc(doc(db, 'usuarios', cred.user.uid), {
+      usuario: String(usuario).trim().toLowerCase(),
+      nombre, rol, cuadrilla, activo: true, creado: serverTimestamp()
+    });
+    return cred.user.uid;
+  } finally {
+    await deleteApp(secundaria);
+  }
+}
+
+export function actualizarUsuario(uid, cambios) {
+  return updateDoc(doc(db, 'usuarios', uid), cambios);
+}
+
+/**
+ * Cambiar la contraseña (op 'clave') o eliminar (op 'eliminar') a otro usuario.
+ * Lo hace el Apps Script de la planilla APP_Poda, que verifica que quien pide sea supervisor.
+ */
+export async function adminUsuario(op, uid, clave) {
+  if (!URL_ADMIN_USUARIOS) throw new Error(SIN_SCRIPT);
+  const idToken = await auth.currentUser.getIdToken();
+  let r;
+  try {
+    // texto plano: así el navegador no hace la consulta previa que Apps Script no responde
+    const resp = await fetch(URL_ADMIN_USUARIOS, { method: 'POST', body: JSON.stringify({ action: 'adminUsuario', op, uid, clave, idToken }) });
+    r = await resp.json();
+  } catch (e) {
+    throw new Error('No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.');
+  }
+  if (!r || !r.ok) throw new Error((r && r.mensaje) || 'No se pudo hacer el cambio.');
+  return r;
+}
+
+// ---------------- Datos del portal que trae el Apps Script (solo lectura) ----------------
+
+/** portal/termografia, portal/vehiculos o portal/piquetes, en vivo. */
+export function escucharPortal(nombre, cb, onError) {
+  return onSnapshot(doc(db, 'portal', nombre), s => cb(s.exists() ? s.data() : null), onError);
+}
+
+/** Historial de una línea o E.T. (termo_hist) o de un vehículo (veh_hist). */
+export async function leerHistorial(coleccion, id) {
+  const s = await getDoc(doc(db, coleccion, id));
+  return s.exists() ? s.data() : null;
+}
+
+// ---------------- Poda peligrosa (supervisor) ----------------
+
+/** Tramos de la app de poda (solo se escucha mientras el supervisor tiene abierta la sección). */
+export function escucharPodaTramos(cb, onError) {
+  return onSnapshot(collection(db, 'poda_tramos'), s => cb(s.docs.map(conId)), onError);
+}
+
+// ---------------- Poda privada (supervisor) ----------------
+
+/** Casos para revisar: reclamos de poda que pueden coincidir con un vano certificado. */
+export function escucharRevisar(cb, onError) {
+  return onSnapshot(query(collection(db, 'poda_revisar'), where('estado', '==', 'pendiente')), s => {
+    cb(s.docs.map(conId).sort((a, b) => String(a.lineaReclamo).localeCompare(String(b.lineaReclamo), 'es') ||
+      compararPiquetes(a.piquete, b.piquete)));
+  }, onError);
+}
+
+/** El supervisor confirma que el reclamo es la poda del vano certificado: se cierra y se tacha en la OT. */
+export async function confirmarPrivado(rev, cand, perfil) {
+  const rRef = doc(db, 'reclamos', rev.id);
+  const snap = await getDoc(rRef);
+  const b = writeBatch(db);
+  const cierre = { estado: 'confirmado', elegido: cand.clave, resolvio: perfil.nombre || perfil.email || '', resuelto: serverTimestamp() };
+  if (!snap.exists() || !['Pendiente', 'En proceso'].includes(snap.data().estado)) {
+    b.update(doc(db, 'poda_revisar', rev.id), cierre);
+    await b.commit();
+    return 'El reclamo ya no estaba pendiente; se sacó de la lista.';
+  }
+  const r = snap.data();
+  b.update(rRef, {
+    estado: ESTADO_PRIVADO,
+    fechaEjecucion: fechaAR(cand.fecha),
+    privado: {
+      tramoId: cand.tramoId, clave: cand.clave, vano: cand.vano, linea: rev.linea || '', empresa: cand.empresa || '',
+      fecha: cand.fecha || '', porNombre: cand.porNombre || '', estadoPrevio: r.estado, fechaPrevia: r.fechaEjecucion || '',
+      manual: true, confirmadoPor: perfil.nombre || perfil.email || ''
+    },
+    actualizado: serverTimestamp()
+  });
+  if (r.otNro) {
+    const ots = await getDocs(query(collection(db, 'ots'), where('nro', '==', r.otNro)));
+    ots.forEach(o => b.update(o.ref, {
+      [`privados.${rev.id}`]: { fecha: cand.fecha || '', empresa: cand.empresa || '', vano: cand.vano || '', porNombre: cand.porNombre || '' },
+      actualizado: serverTimestamp()
+    }));
+  }
+  b.update(doc(db, 'poda_revisar', rev.id), cierre);
+  await b.commit();
+  return '';
+}
+
+/** No es la misma poda: el reclamo sigue pendiente para la cuadrilla. */
+export function descartarRevisar(rev, perfil) {
+  return updateDoc(doc(db, 'poda_revisar', rev.id), {
+    estado: 'descartado', resolvio: perfil.nombre || perfil.email || '', resuelto: serverTimestamp()
+  });
+}
+
+/** Cantidad de casos para revisar (para el menú del panel). */
+export function contarRevisar(cb) {
+  return onSnapshot(query(collection(db, 'poda_revisar'), where('estado', '==', 'pendiente')), s => cb(s.size), () => cb(0));
+}
+
+// ---------------- Recordatorios personales (usuarios/{uid}/recordatorios) ----------------
+
+/** Mis recordatorios en vivo. Cada usuario solo puede leer los suyos (reglas de Firebase). */
+export function escucharRecordatorios(uid, cb, onError) {
+  return onSnapshot(collection(db, 'usuarios', uid, 'recordatorios'),
+    s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), onError || (() => {}));
+}
+
+/** Crea (sin id) o modifica un recordatorio. Funciona sin señal: se envía al volver la conexión. */
+export function guardarRecordatorio(uid, id, datos) {
+  const col = collection(db, 'usuarios', uid, 'recordatorios');
+  const ref = id ? doc(col, id) : doc(col);
+  const extra = id ? {} : { creado: serverTimestamp() };
+  return setDoc(ref, { ...datos, ...extra, actualizado: serverTimestamp() }, { merge: true });
+}
+
+export function borrarRecordatorio(uid, id) {
+  return deleteDoc(doc(db, 'usuarios', uid, 'recordatorios', id));
+}
+
+// ---------------- Herramientas y pañol (los escribe el Apps Script InventarioDatos.gs) ----------------
+
+export function escucharInv(nombre, cb, onError) {
+  return onSnapshot(doc(db, 'inv', nombre), s => cb(s.exists() ? s.data() : null), onError || (() => {}));
+}
+
+/** Todas las herramientas: inv/resumen dice en cuántas partes está la lista (inv/equipos_0, _1, …). */
+export function escucharEquipos(cb, onError) {
+  let subs = [], partes = [];
+  const cerrar = () => { subs.forEach(u => u()); subs = []; };
+  const r = onSnapshot(doc(db, 'inv', 'resumen'), s => {
+    const res = s.exists() ? s.data() : null;
+    cerrar();
+    if (!res) return cb(null, null);
+    partes = new Array(res.partes || 1).fill(null);
+    partes.forEach((_, i) => subs.push(onSnapshot(doc(db, 'inv', 'equipos_' + i), d => {
+      partes[i] = d.exists() ? (d.data().lista || []) : [];
+      if (partes.every(p => p)) cb(partes.flat(), res);
+    }, onError || (() => {}))));
+  }, onError || (() => {}));
+  return () => { r(); cerrar(); };
+}
+
+/** Remitos históricos (de la planilla vieja de remitos), un documento por año. */
+export function escucharRemitosHist(cb, onError) {
+  return onSnapshot(collection(db, 'remitos_hist'),
+    s => cb(s.docs.flatMap(d => (d.data().remitos || []).map(r => ({ ...r, anio: d.id })))), onError || (() => {}));
+}
+
+/** Solo el administrador: reemplaza el historial con el archivo generado desde la planilla de remitos. */
+export async function importarRemitosHist(remitos) {
+  const porAnio = {};
+  remitos.forEach(r => { const a = (r.f || '').slice(0, 4) || 'sin-fecha'; (porAnio[a] = porAnio[a] || []).push(r); });
+  const actuales = await getDocs(collection(db, 'remitos_hist'));
+  const b = writeBatch(db);
+  actuales.docs.forEach(d => { if (!porAnio[d.id]) b.delete(d.ref); });
+  Object.entries(porAnio).forEach(([a, lista]) => b.set(doc(db, 'remitos_hist', a), { remitos: lista, importado: serverTimestamp() }));
+  await b.commit();
+  return Object.keys(porAnio).length;
+}
+
+// ---------------- Remitos del portal ----------------
+// Los emite y anula el Apps Script (RemitosPortal.gs), que escribe en las planillas y guarda el remito en "remitos".
+
+/** Todos los remitos del portal, en vivo (los más nuevos primero). */
+export function escucharRemitos(cb, onError) {
+  return onSnapshot(collection(db, 'remitos'),
+    s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''))),
+    onError || (() => {}));
+}
+
+async function llamarRemitos(cuerpo) {
+  if (!URL_ADMIN_USUARIOS) throw new Error(SIN_SCRIPT);
+  const idToken = await auth.currentUser.getIdToken();
+  let r;
+  try {
+    const resp = await fetch(URL_ADMIN_USUARIOS, { method: 'POST', body: JSON.stringify({ action: 'remitoPortal', idToken, ...cuerpo }) });
+    r = await resp.json();
+  } catch (e) {
+    const err = new Error('No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo (si el remito se llegó a registrar, no se duplica).');
+    err.conexion = true;
+    throw err;
+  }
+  if (!r || !r.ok) throw new Error((r && r.mensaje) || 'No se pudo registrar el remito.');
+  return r.remito;
+}
+
+/** Emite un remito. id: identificador generado una sola vez por formulario (evita duplicados si se reintenta). */
+export function emitirRemito(id, remito) { return llamarRemitos({ op: 'emitir', id, remito }); }
+
+/** Anula un remito emitido y sin firmar (el script agrega los movimientos contrarios). */
+export function anularRemito(id, motivo) { return llamarRemitos({ op: 'anular', id, motivo }); }
+
+/** Marca un remito como firmado (por ahora a mano; en la etapa 3, al subir el escaneo). */
+export function marcarRemitoFirmado(id, quien) {
+  return updateDoc(doc(db, 'remitos', id), { estado: 'firmado', firmadoPor: quien, firmadoEn: new Date().toISOString() });
+}

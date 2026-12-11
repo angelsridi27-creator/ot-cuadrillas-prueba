@@ -1,0 +1,566 @@
+// Lógica pura (sin Firebase ni DOM): categorías, jornadas, fechas y orden.
+// Se usa en la app y en el generador de PDF.
+
+export const CATEGORIAS_OT = [
+  'PODA', 'NIDO', 'AISLADORES', 'CONDUCTORES', 'HILO DE GUARDIA', 'PUESTA A TIERRA', 'OTROS'
+];
+
+export const COLORES_DEFECTO = ['#29B6F6', '#E53935', '#43A047', '#8E24AA', '#FB8C00'];
+export const MAX_JORNADAS = 5;
+
+export const PRIORIDAD_FONDO = {
+  Rojo: '#FF7C80',
+  Amarillo: '#FFE699',
+  Verde: '#C6E0B4'
+};
+
+/** Categoría del relevamiento -> fila de la OT. */
+export function categoriaOT(cat) {
+  const c = String(cat || '').trim().toLowerCase();
+  if (c.startsWith('poda')) return 'PODA';
+  if (c.startsWith('nido')) return 'NIDO';
+  if (c.startsWith('aislador')) return 'AISLADORES';
+  if (c.startsWith('conductor')) return 'CONDUCTORES';
+  if (c === 'hdg' || c.startsWith('hilo')) return 'HILO DE GUARDIA';
+  if (c === 'pat' || c.startsWith('puesta')) return 'PUESTA A TIERRA';
+  return 'OTROS';
+}
+
+/** Para "Otros" se antepone la categoría original (Apoyo, Punto caliente...). */
+export function textoInicialOT(cat, observacion) {
+  const obs = String(observacion || '').trim();
+  const fila = categoriaOT(cat);
+  const original = String(cat || '').trim();
+  if (fila === 'OTROS' && original && original.toLowerCase() !== 'otros') {
+    const corto = original.replace(/^Fenómeno Meteorológico\s*\((.*)\)$/i, '$1');
+    if (obs.toLowerCase().startsWith(corto.toLowerCase())) return obs;
+    return corto + ': ' + obs;
+  }
+  return obs;
+}
+
+/** Piquete o vano como se muestra: letras en mayúscula ("6rt - 7rt" -> "6RT - 7RT"). */
+export function textoPiquete(pq) {
+  return String(pq ?? '').toUpperCase();
+}
+
+function sinAcentos(s) {
+  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/**
+ * Reclamos que no son trabajos y no van a la OT: los que solo marcan una ubicación
+ * ("Ubicación", "Ubicación salida desde MSU") y los "Sin observaciones".
+ */
+export function excluidoDeOT(r) {
+  const o = sinAcentos(r && r.observacion).toLowerCase().replace(/[.\s]+$/, '').trim();
+  return o === 'sin observaciones' || o === 'sin observacion' || /^ubicacion\b/.test(o);
+}
+
+/** Fecha del relevamiento ("20/10/2026", "9/6/2026") -> 'AAAA-MM-DD' ('' si no se entiende). */
+export function fechaRelevISO(s) {
+  const m = String(s || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (!m) return '';
+  const y = m[3].length === 2 ? '20' + m[3] : m[3];
+  return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+}
+
+/** Relevador y fecha del relevamiento más reciente de los reclamos: "Juarez P. (20/10/2026)". */
+export function textoRelevamiento(reclamos) {
+  const conFecha = (reclamos || []).filter(r => r && (r.responsable || r.fecha))
+    .map(r => ({ r, iso: fechaRelevISO(r.fecha) }))
+    .sort((a, b) => b.iso.localeCompare(a.iso));
+  const u = conFecha[0];
+  if (!u) return '';
+  const fecha = u.iso ? fechaAR(u.iso) : String(u.r.fecha || '');
+  return `${String(u.r.responsable || '').trim()}${fecha ? ` (${fecha})` : ''}`.trim();
+}
+
+/** Clave de una línea para buscar su código (sin acentos, espacios ni puntos). */
+export function claveLinea(nombre) {
+  return sinAcentos(nombre).toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/** Código de la línea para la OT: el de la planilla OT Dinamica (hoja Detalles) o el último usado. */
+export function codigoDeLinea(config, linea) {
+  const c = config || {};
+  return (c.codigosOT || {})[claveLinea(linea)] || (c.codigosLinea || {})[linea] || '';
+}
+
+export function fondoPrioridad(prio) {
+  return PRIORIDAD_FONDO[prio] || '#FFFFFF';
+}
+
+/** Orden natural de piquetes: "8/10rt" < "19/20" < "166-167RT"; los sin número al final. */
+export function compararPiquetes(a, b) {
+  const na = parseInt(String(a).match(/\d+/)?.[0] ?? 'NaN', 10);
+  const nb = parseInt(String(b).match(/\d+/)?.[0] ?? 'NaN', 10);
+  const va = isNaN(na) ? Infinity : na;
+  const vb = isNaN(nb) ? Infinity : nb;
+  if (va !== vb) return va - vb;
+  return String(a).localeCompare(String(b), 'es');
+}
+
+/** Fecha local de Argentina como 'YYYY-MM-DD'. */
+export function hoyISO(d = new Date()) {
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit'
+  });
+  return f.format(d);
+}
+
+export function horaLocal(d = new Date()) {
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false
+  }).format(d);
+}
+
+/** 'YYYY-MM-DD' -> 'DD/MM/YYYY' */
+export function fechaAR(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+/** Días libres entre dos trabajos para que sigan siendo el mismo período (menos de 3 días libres). */
+export const DIAS_MISMO_PERIODO = 3;
+
+function diasEntre(a, b) {
+  return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
+}
+
+/**
+ * Períodos de trabajo de una OT, deducidos de las fechas de las marcas.
+ * Dos fechas con menos de 3 días libres entre sí (diferencia de hasta 3 días) son el mismo período:
+ * 24 y 25 -> "24-25/11/2026"; 27 y 30 -> "27 y 30/10/2026". Cada período tiene un color y ocupa uno
+ * de los 5 casilleros de "Fecha Ejecución" del formulario. Se calcula de las fechas (no de un contador),
+ * así dos teléfonos sin señal nunca se pisan.
+ * Devuelve [{ n, fecha (la primera), fechas[], texto, color, excedida }].
+ */
+export function jornadasDeOT(marcas, colores = COLORES_DEFECTO, fechaExtra = null) {
+  const set = new Set();
+  for (const m of Object.values(marcas || {})) {
+    if (!m) continue;
+    if (m.fecha) set.add(m.fecha);
+    if (m.proceso && m.proceso.fecha) set.add(m.proceso.fecha); // un "en proceso" anterior conserva su período
+  }
+  if (fechaExtra) set.add(fechaExtra);
+  const fechas = [...set].sort();
+  const periodos = [];
+  for (const f of fechas) {
+    const ult = periodos[periodos.length - 1];
+    if (ult && diasEntre(ult.fechas[ult.fechas.length - 1], f) <= DIAS_MISMO_PERIODO) ult.fechas.push(f);
+    else periodos.push({ fechas: [f] });
+  }
+  return periodos.map((p, i) => ({
+    n: i + 1,
+    fecha: p.fechas[0],
+    fechas: p.fechas,
+    texto: textoPeriodo(p.fechas),
+    color: colores[i] || colores[colores.length - 1] || '#000000',
+    excedida: i >= MAX_JORNADAS
+  }));
+}
+
+/** Período que contiene una fecha, o null. */
+export function jornadaDeFecha(jornadas, fecha) {
+  return jornadas.find(j => (j.fechas || [j.fecha]).includes(fecha)) || null;
+}
+
+/**
+ * Texto de un período: "24/11/2026", "24-26/11/2026", "27 y 30/10/2026", "24-25 y 28/11/2026",
+ * "30/11-02/12/2026".
+ */
+export function textoPeriodo(fechas) {
+  const fs = [...new Set(fechas || [])].sort();
+  if (!fs.length) return '';
+  const tramos = [];
+  for (const f of fs) {
+    const t = tramos[tramos.length - 1];
+    if (t && diasEntre(t[1], f) === 1) t[1] = f; else tramos.push([f, f]);
+  }
+  const p = iso => { const [y, m, d] = iso.split('-'); return { y, m, d }; };
+  const mismoMes = fs.every(f => f.slice(0, 7) === fs[0].slice(0, 7));
+  const mismoAnio = fs.every(f => f.slice(0, 4) === fs[0].slice(0, 4));
+  const corto = iso => { const x = p(iso); return mismoMes ? x.d : mismoAnio ? `${x.d}/${x.m}` : `${x.d}/${x.m}/${x.y}`; };
+  const partes = tramos.map(([a, b]) => a === b ? corto(a) : `${corto(a)}-${corto(b)}`);
+  const unidas = partes.length > 1 ? partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1] : partes[0];
+  const u = p(fs[fs.length - 1]);
+  return unidas + (mismoMes ? `/${u.m}/${u.y}` : mismoAnio ? `/${u.y}` : '');
+}
+
+const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+
+/**
+ * Poda privada de la OT: leyenda para el PDF ("PODA EMPRESA PRIVADA - EFUS MAYO 2026") y aviso si
+ * hay más de una empresa o más de un mes de certificación (no debería pasar en una misma OT).
+ */
+export function resumenPrivados(ot) {
+  const lista = Object.entries((privadosActivos && ot && ot.privados) || {}).map(([, p]) => p).filter(Boolean);
+  const empresas = [...new Set(lista.map(p => String(p.empresa || '').trim().toUpperCase()).filter(Boolean))];
+  const meses = [...new Set(lista.map(p => String(p.fecha || '').slice(0, 7)).filter(Boolean))].sort();
+  const textoMes = ym => { const [y, m] = ym.split('-'); return `${MESES[Number(m) - 1] || ''} ${y}`.trim(); };
+  return {
+    hay: lista.length > 0,
+    empresas, meses: meses.map(textoMes),
+    leyenda: lista.length ? `PODA EMPRESA PRIVADA - ${empresas.join(' / ') || 'SIN NOMBRE'} ${meses.map(textoMes).join(' / ')}`.trim() : '',
+    conflicto: empresas.length > 1 || meses.length > 1
+  };
+}
+
+/** Relevamientos de la OT para el renglón "Relev.:" (los textos, en orden). */
+export function relevamientosDeOT(ot, relevoExtra = '') {
+  const lista = Array.isArray(ot && ot.relevamientos) ? ot.relevamientos.map(r => (r && r.texto) || '').filter(Boolean) : [];
+  if (!lista.length) { const r = (ot && ot.relevo) || relevoExtra; if (r) lista.push(r); }
+  return lista;
+}
+
+/** Agrupa los ítems de la OT por fila de categoría, en el orden del formulario. */
+export function agruparPorCategoria(items) {
+  const grupos = CATEGORIAS_OT.map(nombre => ({ nombre, items: [] }));
+  for (const it of items || []) {
+    const g = grupos.find(x => x.nombre === (it.fila || categoriaOT(it.categoria)));
+    (g || grupos[grupos.length - 1]).items.push(it);
+  }
+  return grupos;
+}
+
+/** Número de OT con el formato NNNN-MM-YY. */
+export function formatoNroOT(secuencia, d = new Date()) {
+  const iso = hoyISO(d);
+  const [y, m] = iso.split('-');
+  return `${String(secuencia).padStart(4, '0')}-${m}-${y.slice(2)}`;
+}
+
+export function secuenciaDeNro(nro) {
+  const n = parseInt(String(nro).split('-')[0], 10);
+  return isNaN(n) ? 0 : n;
+}
+
+/** 'pendiente' | 'proceso' | 'realizado' */
+export function estadoMarca(m) {
+  if (!m) return 'pendiente';
+  return m.estado === 'proceso' ? 'proceso' : 'realizado';
+}
+
+export const MOTIVOS_PROCESO = ['Falta grúa alta', 'Falta material', 'Sin acceso al piquete', 'No alcanzó el tiempo', 'Condiciones climáticas'];
+
+/** Estado del reclamo cuando la poda la hizo una empresa privada y EPEC la certificó. */
+export const ESTADO_PRIVADO = 'Realizado (privado)';
+
+/** Datos de la poda privada de un trabajo de la OT ({ empresa, fecha, vano, porNombre }), o null. */
+// Interruptor del supervisor: si está apagado, la poda certificada por inspectores no se muestra
+// tachada en las OT (y la sincronización de la planilla la destacha en la base).
+let privadosActivos = true;
+export function activarPrivados(v) { privadosActivos = v !== false; }
+export function privadosEstanActivos() { return privadosActivos; }
+
+export function privadoDe(ot, rid) {
+  if (!privadosActivos) return null;
+  return (ot && ot.privados && ot.privados[rid]) || null;
+}
+
+export function avanceOT(ot) {
+  const items = ot.items || [];
+  const total = items.length;
+  const marcas = ot.marcas || {};
+  const priv = it => !!privadoDe(ot, it.rid) && estadoMarca(marcas[it.rid]) !== 'realizado';
+  const hechos = items.filter(it => estadoMarca(marcas[it.rid]) === 'realizado').length;
+  const privados = items.filter(priv).length;
+  const enProceso = items.filter(it => !priv(it) && estadoMarca(marcas[it.rid]) === 'proceso').length;
+  const prio = ot.prioritarios || {};
+  const prioPendientes = items.filter(it => prio[it.rid] && !priv(it) && estadoMarca(marcas[it.rid]) !== 'realizado').length;
+  return { total, hechos, privados, enProceso, prioPendientes, pct: total ? Math.round(((hechos + privados) / total) * 100) : 0 };
+}
+
+// ---------------- Poda peligrosa (de la app de poda) ----------------
+
+/** Estados de poda peligrosa, con los mismos colores que la app de poda. */
+export const PODA_PELIGROSA = [
+  { id: 'Poda Cerca', corto: 'Cerca', color: '#B7791F' },
+  { id: 'Poda Muy Cerca', corto: 'Muy cerca', color: '#C62828' },
+  { id: 'Poda en Altura', corto: 'En altura', color: '#6A1B9A' }
+];
+
+/** Vanos con poda peligrosa de los tramos de poda (no limpieza), por zona y tramo. */
+export function podaPeligrosaDe(tramos) {
+  const ids = PODA_PELIGROSA.map(e => e.id);
+  return tramos.filter(t => t && t.categoria !== 'limpieza')
+    .map(t => ({
+      t,
+      vanos: Object.values(t.vanos || {}).filter(v => v && v.activo !== false && ids.includes(v.estado))
+        .sort((a, b) => (a.o || 0) - (b.o || 0))
+    }))
+    .filter(x => x.vanos.length)
+    .sort((a, b) => String(a.t.zona || '').localeCompare(String(b.t.zona || ''), 'es') || (a.t.tramo || 0) - (b.t.tramo || 0));
+}
+
+// ---------------- Permisos de los supervisores (los administra el dueño de la app) ----------------
+
+/** Partes del panel que el dueño puede sacarle a un supervisor (por defecto ve todo). */
+export const PERMISOS_PANEL = [
+  { grupo: 'Cuadrillas', items: [['ots', 'OT emitidas'], ['emitir', 'Emitir OT'], ['privada', 'Poda privada'], ['mis', 'Vista cuadrilla']] },
+  { grupo: 'Planillas', items: [['planillasAdmin', 'Administrar planillas (agregar, editar, borrar)']] },
+  { grupo: 'Configuración', items: [['usuarios', 'Usuarios'], ['colores', 'Colores'], ['opciones', 'Opciones']] },
+  { grupo: 'Reclamos', items: [['mapa', 'Mapa de reclamos'], ['peligrosa', 'Poda peligrosa · Vanos peligrosos'], ['avance', 'Poda peligrosa · Porcentaje de avance'], ['termo', 'Puntos calientes']] },
+  { grupo: 'Vehículos', items: [['vehiculos', 'Vehículos']] },
+  { grupo: 'Herramientas y pañol', items: [['inventario', 'Inventario (herramientas, a cargo de, afuera)'], ['pertigas', 'Pértigas'], ['panol', 'Stock del pañol'], ['remitosHist', 'Remitos históricos'], ['remitos', 'Emitir remitos (registra en las planillas)']] },
+  { grupo: 'Otros', items: [['appPoda', 'App de poda'], ['licencias', 'Tablero de licencias']] }
+];
+
+/** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
+// Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
+export const PERMISOS_OPT_IN = ['remitos'];
+
+export function puedeVer(perfil, clave, dueno) {
+  if (dueno) return true;
+  if (PERMISOS_OPT_IN.includes(clave)) return ((perfil && perfil.permisos && perfil.permisos.habilitados) || []).includes(clave);
+  const ocultos = (perfil && perfil.permisos && perfil.permisos.ocultos) || [];
+  return !ocultos.includes(clave);
+}
+
+/** ¿Un perfil puede ver una planilla del menú? Se identifica por id (o por link, en las viejas). */
+export function puedeVerPlanilla(perfil, planilla, dueno) {
+  if (dueno) return true;
+  const ocultas = (perfil && perfil.permisos && perfil.permisos.planillasOcultas) || [];
+  return !ocultas.includes(planilla.id) && !ocultas.includes(planilla.url);
+}
+
+// ---------------- Avance de la poda por línea (de la app de poda) ----------------
+
+/** Estados de un vano de poda, con los mismos colores que la app de poda. */
+export const ESTADOS_PODA = [
+  { id: 'Pendiente Certificacion', corto: 'Pendiente', color: '#B8C2BD' },
+  { id: 'Poda Preventiva', corto: 'Preventiva', color: '#2E7D32' },
+  { id: 'Poda Cerca', corto: 'Cerca', color: '#B7791F' },
+  { id: 'Poda Muy Cerca', corto: 'Muy cerca', color: '#C62828' },
+  { id: 'Poda en Altura', corto: 'En altura', color: '#6A1B9A' },
+  { id: 'Restos de Poda', corto: 'Restos', color: '#C2410C' },
+  { id: 'Limpieza de Traza', corto: 'Limpieza traza', color: '#0F766E' },
+  { id: 'Realizado', corto: 'Realizado', color: '#0E7490' },
+  { id: 'Certificado', corto: 'Certificado', color: '#1D4ED8' }
+];
+
+/**
+ * Avance de certificación de la poda, línea por línea (solo tramos de poda, vanos activos).
+ * Devuelve [{ clave, linea, zonas, tramos, total, cert, pct, porEstado, ultima }].
+ */
+export function avancePorLinea(tramos) {
+  const ids = ESTADOS_PODA.map(e => e.id);
+  const lineas = {};
+  for (const t of tramos) {
+    if (!t || t.categoria === 'limpieza') continue;
+    const clave = t.lineaId ? 'L' + t.lineaId : 'N' + (t.linea || '');
+    const l = lineas[clave] = lineas[clave] || { clave, linea: t.linea || 'Sin línea', zonas: [], tramos: [], total: 0, cert: 0, porEstado: {}, ultima: '' };
+    if (t.zona && !l.zonas.includes(t.zona)) l.zonas.push(t.zona);
+    l.tramos.push(t.tramoTxt || String(t.tramo || ''));
+    for (const v of Object.values(t.vanos || {})) {
+      if (!v || v.activo === false) continue;
+      const e = ids.includes(v.estado) ? v.estado : ids[0];
+      l.total++;
+      l.porEstado[e] = (l.porEstado[e] || 0) + 1;
+      if (e === 'Certificado') l.cert++;
+      if (v.fecha && v.fecha > l.ultima) l.ultima = v.fecha;
+    }
+  }
+  return Object.values(lineas).filter(l => l.total)
+    .map(l => ({ ...l, pct: Math.round(l.cert / l.total * 100) }));
+}
+
+// ---------------- Termografía (puntos calientes) ----------------
+
+export const PRIORIDAD_TERMO = {
+  inmediato: { nombre: 'Man. inmediato', corto: 'Inmediato', color: '#C62828', fondo: '#FDECEC', orden: 3 },
+  programado: { nombre: 'Man. programado', corto: 'Programado', color: '#B45309', fondo: '#FFF3DC', orden: 2 },
+  preventivo: { nombre: 'Man. preventivo', corto: 'Preventivo', color: '#5F6B66', fondo: '#EEF1EF', orden: 1 },
+  '': { nombre: 'Sin prioridad', corto: 'Sin prioridad', color: '#5F6B66', fondo: '#EEF1EF', orden: 0 }
+};
+
+/** Días entre una fecha AAAA-MM-DD y hoy (null si no es fecha). */
+export function diasDesde(iso, hoy = new Date()) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Math.floor((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - d) / 86400000);
+}
+
+/** "hace 17 días" / "hace 1 año y 10 meses". */
+export function textoAntiguedad(dias) {
+  if (dias == null) return '';
+  if (dias <= 0) return 'hoy';
+  if (dias < 60) return `hace ${dias} día${dias === 1 ? '' : 's'}`;
+  const meses = Math.floor(dias / 30.44);
+  if (meses < 12) return `hace ${meses} meses`;
+  const a = Math.floor(meses / 12), m = meses % 12;
+  return `hace ${a} año${a === 1 ? '' : 's'}${m ? ` y ${m} mes${m === 1 ? '' : 'es'}` : ''}`;
+}
+
+/** Todos los puntos calientes pendientes, con su línea o E.T. */
+export function pendientesTermo(termo) {
+  const out = [];
+  for (const a of (termo && termo.activos) || []) for (const p of a.pend || []) out.push({ a, p, dias: diasDesde(p.f) });
+  return out;
+}
+
+// ---------------- Vehículos ----------------
+
+export const CATEGORIA_VEHICULO = {
+  operativo: { nombre: 'Operativo', color: '#1E7B4F', fondo: '#E3F3EA' },
+  no_operativo: { nombre: 'No operativo', color: '#C62828', fondo: '#FDECEC' },
+  turno: { nombre: 'Con turno / en espera', color: '#B45309', fondo: '#FFF3DC' },
+  baja: { nombre: 'Baja del sector', color: '#5F6B66', fondo: '#EEF1EF' },
+  sin_dato: { nombre: 'Sin dato', color: '#5F6B66', fondo: '#EEF1EF' }
+};
+
+/** Estado de la RTO a partir del texto de la planilla ("VENCE EN 21 DIAS", "VENCIDO EN 50 DIAS", "NO APTO"). */
+export function estadoRto(txt) {
+  const n = String(txt || '').toUpperCase();
+  const d = (n.match(/(\d+)\s*DIAS?/) || [])[1];
+  if (/NO\s*APTO/.test(n)) return { cat: 'no_apto', texto: 'No apto', color: '#C62828', fondo: '#FDECEC', orden: 3 };
+  if (/VENCID/.test(n)) return { cat: 'vencida', texto: `Vencida${d ? ` hace ${d} días` : ''}`, color: '#C62828', fondo: '#FDECEC', orden: 3, dias: Number(d) };
+  if (/VENCE/.test(n) && d != null) {
+    const dd = Number(d);
+    return dd <= 30 ? { cat: 'por_vencer', texto: `Vence en ${dd} días`, color: '#B45309', fondo: '#FFF3DC', orden: 2, dias: dd }
+      : { cat: 'vigente', texto: `Vence en ${dd} días`, color: '#1E7B4F', fondo: '#E3F3EA', orden: 1, dias: dd };
+  }
+  return { cat: '', texto: n ? txt : 'Sin dato', color: '#5F6B66', fondo: '#EEF1EF', orden: 0 };
+}
+
+/**
+ * Estado de la ITV de un vehículo. Si el script trajo la fecha de vencimiento de la hoja del vehículo (itvVto),
+ * se calcula con la fecha de hoy; si no, se usa el texto del listado ("VENCE EN 66 DIAS", "NO APTO").
+ */
+export function estadoItv(v, hoy = hoyISO()) {
+  const vto = v && v.itvVto;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(vto || '')) {
+    const dd = Math.round((Date.parse(vto + 'T12:00:00') - Date.parse(hoy + 'T12:00:00')) / 86400000);
+    if (dd < 0) return { cat: 'vencida', texto: `Vencida hace ${-dd} día${dd === -1 ? '' : 's'}`, color: '#C62828', fondo: '#FDECEC', orden: 3, dias: -dd, vto };
+    if (dd <= 30) return { cat: 'por_vencer', texto: dd === 0 ? 'Vence hoy' : `Vence en ${dd} día${dd === 1 ? '' : 's'}`, color: '#B45309', fondo: '#FFF3DC', orden: 2, dias: dd, vto };
+    return { cat: 'vigente', texto: `Vence en ${dd} días`, color: '#1E7B4F', fondo: '#E3F3EA', orden: 1, dias: dd, vto };
+  }
+  return estadoRto(v && v.rto);
+}
+
+// ---------------- Recordatorios personales ----------------
+
+/** vencido | hoy | proximo | hecho (un recordatorio de hoy con la hora ya pasada cuenta como vencido). */
+export function estadoRecordatorio(r, ahora = new Date()) {
+  if (r.hecho) return 'hecho';
+  const hoy = hoyISO(ahora);
+  if (!r.fecha || r.fecha < hoy) return 'vencido';
+  if (r.fecha > hoy) return 'proximo';
+  return r.hora && r.hora < horaLocal(ahora) ? 'vencido' : 'hoy';
+}
+
+/** Cantidad para el globito rojo: vencidos + los de hoy. */
+export function alertasRecordatorios(lista, ahora = new Date()) {
+  return (lista || []).filter(r => { const e = estadoRecordatorio(r, ahora); return e === 'vencido' || e === 'hoy'; }).length;
+}
+
+/** "Hoy", "Mañana", "Ayer" o "vie 12/12/2026", con la hora si tiene. */
+export function textoFechaRecordatorio(r, ahora = new Date()) {
+  if (!r.fecha) return 'Sin fecha';
+  const hoy = hoyISO(ahora);
+  const dia = n => hoyISO(new Date(ahora.getTime() + n * 86400000));
+  let t;
+  if (r.fecha === hoy) t = 'Hoy';
+  else if (r.fecha === dia(1)) t = 'Mañana';
+  else if (r.fecha === dia(-1)) t = 'Ayer';
+  else {
+    const [y, m, d] = r.fecha.split('-').map(Number);
+    const sem = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay()];
+    t = `${sem} ${fechaAR(r.fecha)}`;
+  }
+  return r.hora ? `${t} · ${r.hora} h` : t;
+}
+
+/** Ordena para la lista: por fecha y hora (los sin hora primero en su día). */
+export function ordenarRecordatorios(a, b) {
+  return (a.fecha || '').localeCompare(b.fecha || '') || (a.hora || '').localeCompare(b.hora || '') || (a.texto || '').localeCompare(b.texto || '');
+}
+
+// ---------------- Herramientas, pértigas y pañol ----------------
+
+export const ESTADO_HTA = {
+  'OPERATIVO': { color: '#1E7B4F', fondo: '#E3F3EA' },
+  'A REPARAR': { color: '#B45309', fondo: '#FFF3DC' },
+  'EN REPARACION': { color: '#C2410C', fondo: '#FFEDD5' },
+  'EN LABORATORIO': { color: '#1D4ED8', fondo: '#DBEAFE' },
+  'P/ENSAYAR': { color: '#6D28D9', fondo: '#EDE9FE' },
+  'BAJA': { color: '#5F6B66', fondo: '#EEF1EF' }
+};
+export const estiloEstadoHta = e => ESTADO_HTA[String(e || '').toUpperCase()] || { color: '#5F6B66', fondo: '#EEF1EF' };
+
+/** La herramienta no está en un depósito o persona de RAT (taller, laboratorio, Seguridad…) o espera reparación. */
+export function htaAfuera(h) {
+  const e = String(h.e || '').toUpperCase();
+  if (e === 'BAJA') return false;
+  return !/^(RAT\s*-|Dpto\.? Redes)/i.test(h.u || "") || ["A REPARAR", "EN REPARACION", "EN LABORATORIO", "P/ENSAYAR"].includes(e);
+}
+
+/** Vencimiento del ensayo de una pértiga: vencida | por_vencer (30 días) | vigente | sin_ensayo. */
+export function estadoEnsayo(vto, hoy = hoyISO()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(vto || '')) return { cat: 'sin_ensayo', texto: vto && vto !== '-' ? vto : 'Sin ensayo', color: '#5F6B66', fondo: '#EEF1EF' };
+  const dias = Math.round((Date.parse(vto + 'T12:00:00') - Date.parse(hoy + 'T12:00:00')) / 86400000);
+  if (dias < 0) return { cat: 'vencida', dias, texto: `Vencido hace ${-dias} día${dias === -1 ? '' : 's'}`, color: '#C62828', fondo: '#FDECEC' };
+  if (dias <= 30) return { cat: 'por_vencer', dias, texto: `Vence en ${dias} día${dias === 1 ? '' : 's'}`, color: '#B45309', fondo: '#FFF3DC' };
+  return { cat: 'vigente', dias, texto: `Vigente hasta ${fechaAR(vto)}`, color: '#1E7B4F', fondo: '#E3F3EA' };
+}
+
+/** "RAT - Córdoba / Cap. Rodas" -> { grupo: "RAT - Córdoba", lugar: "Cap. Rodas" } */
+export function partesUbicacion(u) {
+  const t = String(u || '').trim();
+  const i = t.indexOf('/');
+  return i < 0 ? { grupo: t || 'Sin ubicación', lugar: '' } : { grupo: t.slice(0, i).trim(), lugar: t.slice(i + 1).trim() };
+}
+
+// ---------------- Remitos del portal ----------------
+
+/** Tipos de remito: estado y ubicación que se proponen para las herramientas. */
+export const TIPOS_REMITO = [
+  { id: 'entrega', nombre: 'Entrega', estado: 'OPERATIVO', ubic: '', ayuda: 'Se entrega a una persona, cuadrilla o depósito.' },
+  { id: 'devolucion', nombre: 'Devolución', estado: 'OPERATIVO', ubic: 'RAT - Córdoba / Of. Técnica', ayuda: 'Vuelve a la oficina o al depósito.' },
+  { id: 'reparacion', nombre: 'Envío a reparación', estado: 'EN REPARACION', ubic: '', ayuda: 'Va a un taller.' },
+  { id: 'laboratorio', nombre: 'Envío a laboratorio', estado: 'EN LABORATORIO', ubic: 'LABORATORIO / UNC', ayuda: 'Pértigas y equipos a ensayar.' },
+  { id: 'recepcion', nombre: 'Recepción', estado: 'OPERATIVO', ubic: 'RAT - Córdoba / Of. Técnica', ayuda: 'Vuelve de un taller o del laboratorio.' }
+];
+export const tipoRemito = id => TIPOS_REMITO.find(t => t.id === id) || TIPOS_REMITO[0];
+
+/** Número de remito que tendría el próximo movimiento de una herramienta (el definitivo lo da la planilla). */
+export function proximoRemitoHta(h) {
+  const id = String(h.c || '').replace(/\s+/g, '').replace(/[\/#?\[\]]/g, '_');
+  return id + '-' + String((Number(h.nm) || 0) + 1).padStart(2, '0');
+}
+
+/** Avisos de un artículo antes de emitir. bloquea = no se puede emitir así. */
+export function avisosItemRemito(it, tipo, destinoUbic, hoy = hoyISO()) {
+  const av = [];
+  if (it.k === 'hta') {
+    const h = it.h || {};
+    if (h.e === 'BAJA') av.push({ t: 'Está dada de baja.', bloquea: true });
+    if (destinoUbic && h.u === destinoUbic) av.push({ t: 'Ya está en ' + destinoUbic + '.' });
+    if (tipo === 'entrega' && h.e && h.e !== 'OPERATIVO' && h.e !== 'BAJA') av.push({ t: 'Su estado es ' + h.e + '.' });
+    if (tipo === 'entrega' && h.pertiga) {
+      const ens = estadoEnsayo(h.vto, hoy);
+      if (ens.cat === 'vencida') av.push({ t: 'El ensayo está vencido.' });
+      else if (ens.cat === 'sin_ensayo') av.push({ t: 'No tiene ensayo registrado.' });
+      else if (ens.cat === 'por_vencer') av.push({ t: ens.texto + '.' });
+    }
+  }
+  if (it.k === 'panol') {
+    const st = it.st;
+    if (!(Number(it.q) > 0)) av.push({ t: 'Poné la cantidad.', bloquea: true });
+    else if (['entrega', 'reparacion', 'laboratorio'].includes(tipo) && st != null && Number(it.q) > st) av.push({ t: 'Hay ' + st + ' en stock.', bloquea: true });
+  }
+  if (it.k === 'libre' && !String(it.d || '').trim()) av.push({ t: 'Falta la descripción.', bloquea: true });
+  return av;
+}
+
+export const ESTADOS_REMITO = {
+  emitido: { texto: 'Sin firmar', color: '#B45309', fondo: '#FFF3DC' },
+  firmado: { texto: 'Firmado', color: '#1E7B4F', fondo: '#E3F3EA' },
+  anulado: { texto: 'Anulado', color: '#5F6B66', fondo: '#EEF1EF' },
+  procesando: { texto: 'Registrando…', color: '#1D4ED8', fondo: '#E6EEFF' },
+  error: { texto: 'Con error', color: '#C62828', fondo: '#FDECEC' }
+};
+export const remitosSinFirmar = lista => (lista || []).filter(r => r.estado === 'emitido').length;

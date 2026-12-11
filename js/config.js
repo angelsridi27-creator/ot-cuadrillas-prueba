@@ -1,0 +1,49 @@
+// Entorno de prueba: el mismo código publicado en https://angelsridi27-creator.github.io/ot-cuadrillas-prueba/
+// se conecta a otra base (ot-cuadrillas-prueba), para probar antes de publicar sin tocar los datos reales.
+export const ES_PRUEBA = typeof location !== 'undefined' && /^\/ot-cuadrillas-prueba(\/|$)/.test(location.pathname);
+
+// Configuración de los proyectos de Firebase (no es secreta: identifica el proyecto).
+const FIREBASE_REAL = {
+  apiKey: 'AIzaSyBGU7LNm1I36GN_vjzOmEHO6yVB1oClMFo',
+  authDomain: 'ot-cuadrillas.firebaseapp.com',
+  projectId: 'ot-cuadrillas',
+  storageBucket: 'ot-cuadrillas.firebasestorage.app',
+  messagingSenderId: '936584539568',
+  appId: '1:936584539568:web:5f8a5ec142f97629bd3a75'
+};
+const FIREBASE_PRUEBA = {
+  apiKey: 'AIzaSyBxda2YuDAuzA5wSfUMSMfJVre90O7pRO0',
+  authDomain: 'ot-cuadrillas-prueba.firebaseapp.com',
+  projectId: 'ot-cuadrillas-prueba',
+  storageBucket: 'ot-cuadrillas-prueba.firebasestorage.app',
+  messagingSenderId: '35145606117',
+  appId: '1:35145606117:web:0cbcae8eb6f411e551450c'
+};
+export const firebaseConfig = ES_PRUEBA ? FIREBASE_PRUEBA : FIREBASE_REAL;
+
+// Cuenta que siempre tiene permisos de supervisor (debe coincidir con firestore.rules).
+export const CORREO_ADMIN = 'angelsridi27@gmail.com';
+
+// Los operarios entran con un usuario corto; internamente se usa usuario@DOMINIO.
+export const DOMINIO_USUARIOS = 'cuadrillas.app';
+
+// Número de OT que se imprime en el PDF mientras no esté definida la numeración oficial.
+// Cuando se defina, poner '' para que el PDF use el número de cada OT.
+export const NRO_OT_PDF = 'xxxx-xx-xx';
+
+// App de poda (mismo proyecto de Firebase y mismo sitio: la sesión del administrador se comparte).
+export const URL_APP_PODA = 'https://angelsridi27-creator.github.io/poda-epec/';
+
+// Tablero de licencias y recierres (Apps Script aparte).
+export const URL_TABLERO_LICENCIAS = 'https://script.google.com/macros/s/AKfycbxA_SO7NAzyMpFCOc70ckOFwm1sqpw3poZ0oMZ2y_TZiNYBQtl4DYDxZGpwkHmFxJ7eRA/exec';
+
+// Web app de Apps Script (planilla APP_Poda) que cambia contraseñas, elimina usuarios y emite remitos.
+// Es la misma dirección que usa la app de poda para las fotos. En el entorno de prueba no se usa:
+// escribe en las planillas y en la base reales.
+export const URL_ADMIN_USUARIOS = ES_PRUEBA ? '' : 'https://script.google.com/macros/s/AKfycbz0IMl0nAI7lY8rtjzImtL0_URi38BNl3EETrYz1XiPKWCrdMZiMpM_PG4kfoh53UQ4CQ/exec';
+
+// Nombre de la app y firma
+export const TITULO_APP = 'Portal de Mantenimiento · CBA';
+export const FIRMA = 'Desarrollado por Angel Sridi';
+
+export const VERSION_APP = '1.18.0';

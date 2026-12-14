@@ -1,5 +1,6 @@
 // Panel del supervisor: menú, enrutado de secciones y pantallas de grupo.
 import { supErrores } from './errores.js';
+import { supTecnico } from './tecnico.js';
 import * as db from '../db.js';
 import { fechaAR, textoPiquete, avancePorLinea } from '../logica.js';
 import { URL_APP_PODA, URL_TABLERO_LICENCIAS, TITULO_APP, FIRMA, ES_PRUEBA } from '../config.js';
@@ -43,7 +44,7 @@ function vistaSupervisor(seccion, id = '') {
     { id: 'config', titulo: 'Configuración', items: [
       ...(puede('usuarios') ? [['usuarios', 'Usuarios']] : []), ...(puede('colores') ? [['colores', 'Colores']] : []),
       ...(puede('opciones') ? [['opciones', 'Opciones']] : []),
-      ...(esDueno() ? [['errores', 'Errores registrados']] : []),
+      ...(esDueno() ? [['tecnico', 'Panel técnico'], ['errores', 'Errores registrados']] : []),
       ...(ES_PRUEBA && esDueno() ? [['demo', 'Datos de demostración']] : [])] }
   ].filter(g => g.solo || g.items.length);
   const enlace = it => it.sub
@@ -100,6 +101,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'colores') return supColores();
   if (seccion === 'privada') return S.config.tachadoPodaPrivada ? supPrivada() : supOpciones();
   if (seccion === 'opciones') return supOpciones();
+  if (seccion === 'tecnico') return esDueno() ? supTecnico() : navegar('#/sup/' + primeraSeccion());
   if (seccion === 'errores') return esDueno() ? supErrores() : navegar('#/sup/' + primeraSeccion());
   if (seccion === 'demo') return ES_PRUEBA && esDueno() ? supDemo() : navegar('#/sup/' + primeraSeccion());
   if (seccion === 'peligrosa') return supPeligrosa();
@@ -133,6 +135,7 @@ const DESC_SECCION = {
   usuarios: 'Altas, roles y permisos de cada usuario.',
   colores: 'Colores de los estados en las OT y el mapa.',
   opciones: 'Ajustes generales del portal.',
+  tecnico: 'Versión de cada usuario, errores, sincronizaciones y copias de seguridad.',
   errores: 'Lo que falló en el portal de cada usuario, con la pantalla y la versión.',
   demo: 'Cargar o vaciar los datos ficticios de la base de prueba.'
 };

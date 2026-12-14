@@ -286,6 +286,16 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertNotIn('Panel técnico', texto)
         self.assertNotIn('remitos', texto.lower())
 
+    def test_editar_planilla_conserva_su_id(self):
+        # Los permisos de cada supervisor apuntan al id de la planilla: editarla no lo tiene que cambiar
+        p = self.abrir()
+        self.ir(p, '#/sup/planillas', '[data-accion=pl-editar]')
+        p.click('[data-accion=pl-editar][data-i="0"]')
+        p.fill('[data-form=planilla] [name=nombre]', 'APP_Poda (editada)')
+        p.click('[data-form=planilla] [type=submit]')
+        p.wait_for_function("window.__DB.config.general.planillas[0].nombre === 'APP_Poda (editada)'")
+        self.assertEqual(p.evaluate("window.__DB.config.general.planillas[0].id"), 'P1')
+
     def test_supervisor_sin_permiso_no_ve_remitos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
         self.ir(p, '#/sup/g-herramientas', '.hub-grilla')

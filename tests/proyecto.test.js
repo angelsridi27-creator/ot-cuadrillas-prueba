@@ -106,3 +106,12 @@ describe('Datos de demostración', () => {
     assert.match(leer('js/db.js'), /function soloPrueba\(\) \{\s*if \(!ES_PRUEBA \|\| firebaseConfig\.projectId !== 'ot-cuadrillas-prueba'\)/);
   });
 });
+
+describe('Reglas de Firebase', () => {
+  test('firestore.rules del repositorio es la del proyecto real (no la de prueba)', () => {
+    const reglas = leer('firestore.rules');
+    assert.match(reglas, /^rules_version = '2';/);
+    assert.doesNotMatch(reglas, /SOLO PARA EL PROYECTO DE PRUEBA/);
+    assert.match(reglas, /match \/errores\/\{id\}/);
+  });
+});

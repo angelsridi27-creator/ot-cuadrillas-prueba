@@ -20,6 +20,8 @@ Es una aplicación web instalable (PWA) que usa Firebase (inicio de sesión y ba
 | `js/config.js` | Configuración y número de versión |
 | `sw.js` | Caché del celular para abrir sin señal |
 | `css/app.css` | Estilos (modo claro y oscuro) |
+| `js/novedades.js` | Versiones con nombre y lo que trae cada una (pantalla Novedades) |
+| `tipos/` | Forma de los datos (OT, reclamos, remitos, usuarios…) para el control de tipos |
 | `tests/` | Pruebas automáticas |
 
 ## Pruebas
@@ -53,7 +55,18 @@ No tocan nada real: Firebase se reemplaza por el simulador de `tests/pantalla/si
 
 Cuando se cambian las reglas: se edita `firestore.rules`, se sube, se espera el ✓ verde y recién ahí se pegan en Firebase.
 
-GitHub corre las tres tandas de pruebas solas en cada cambio (pestaña *Actions*).
+### Control de tipos
+
+`tipos/portal.d.ts` describe cómo es cada dato del portal (una OT, sus renglones y marcas, un reclamo, un remito, un usuario, la configuración…), y las funciones de `js/db.js` y `js/logica.js` dicen en comentarios JSDoc qué reciben y qué devuelven. TypeScript revisa todo el código con eso, sin cambiar cómo se publica: el portal sigue siendo JavaScript común. Avisa, por ejemplo, si una pantalla usa `ot.numero` en lugar de `ot.nro`, si se le pasa un texto a una función que espera una OT o si falta un campo obligatorio.
+
+```
+npm install
+npm run tipos
+```
+
+Si se agrega un campo nuevo a un documento de Firebase, se agrega también en `tipos/portal.d.ts`. Las versiones de Firebase y pdf-lib de `package.json` tienen que ser las mismas que carga `index.html` (`npm test` lo controla).
+
+GitHub corre las cuatro tandas de pruebas solas en cada cambio (pestaña *Actions*): lógica, tipos, pantallas y reglas.
 
 ## Publicar una versión nueva
 

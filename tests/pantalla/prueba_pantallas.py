@@ -35,7 +35,7 @@ DUENO = {'uid': 'u-angelsridi27@gmail.com', 'email': 'angelsridi27@gmail.com'}
 PROHIBIDOS = ('gstatic.com', 'googleapis.com', 'firebaseio.com', 'script.google.com', 'firebaseapp.com')
 SECCIONES = ['ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas']
 
 
 class _Servidor(http.server.SimpleHTTPRequestHandler):
@@ -256,6 +256,35 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('0 de 1 usuarios', texto)
         self.assertIn('Errores', texto)
         self.assertIn('PanelTecnico.gs', texto)   # sin estado del Apps Script todavía
+
+    def test_novedades(self):
+        # Supervisor: la primera vez solo se anota la versión, sin aviso
+        p = self.abrir()
+        self.ir(p, '#/sup/ots')
+        version = p.evaluate("localStorage.getItem('novedadesVistas')")
+        self.assertRegex(version or '', r'^\d+\.\d+\.\d+$')
+        self.assertEqual(p.locator('.aviso-novedades').count(), 0)
+        # Simula que venía de una versión vieja: aparece el aviso una vez, "Ver" abre Novedades
+        p.evaluate("localStorage.setItem('novedadesVistas', '1.0.0')")
+        p.reload(); p.wait_for_selector('.aviso-novedades')
+        self.assertIn(version, p.inner_text('.aviso-novedades'))
+        self.assertGreater(p.locator('.panel-nav .punto-nuevo').count(), 0)
+        p.click('.aviso-novedades [data-nov=ver]')
+        p.wait_for_selector('.lista-novedades .novedad')
+        self.assertIn('Panel técnico', p.inner_text('#panel-main'))      # el administrador ve lo técnico
+        self.assertEqual(p.evaluate("localStorage.getItem('novedadesVistas')"), version)
+        self.assertEqual(p.locator('.aviso-novedades').count(), 0)
+        p.reload(); p.wait_for_selector('#panel-main'); p.wait_for_timeout(400)
+        self.assertEqual(p.locator('.aviso-novedades').count(), 0, 'El aviso debe salir una sola vez')
+        # Operario: pantalla suelta, sin lo de supervisores ni lo técnico
+        o = self.abrir(usuario={'uid': 'uO1', 'email': 'rojo.g@cuadrillas.app'})
+        o.goto(self.base); o.wait_for_selector('.pie-version .enlace-version')
+        o.click('.pie-version .enlace-version')
+        o.wait_for_selector('.lista-novedades .novedad')
+        texto = o.inner_text('.lista-novedades')
+        self.assertIn('Modo oscuro', texto)
+        self.assertNotIn('Panel técnico', texto)
+        self.assertNotIn('remitos', texto.lower())
 
     def test_supervisor_sin_permiso_no_ve_remitos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})

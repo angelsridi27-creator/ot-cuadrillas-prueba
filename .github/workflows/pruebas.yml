@@ -18,6 +18,19 @@ jobs:
           node-version: 22
       - run: npm test
 
+  tipos:
+    name: Tipos (TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar TypeScript y los tipos de Firebase, pdf-lib y Leaflet
+        run: npm install --no-audit --no-fund
+      - name: Revisar que cada pantalla use bien los datos (OT, remitos, usuarios…)
+        run: npm run tipos
+
   pantallas:
     name: Pruebas de pantalla (navegador)
     runs-on: ubuntu-latest

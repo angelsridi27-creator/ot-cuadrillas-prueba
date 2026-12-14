@@ -35,7 +35,7 @@ DUENO = {'uid': 'u-angelsridi27@gmail.com', 'email': 'angelsridi27@gmail.com'}
 PROHIBIDOS = ('gstatic.com', 'googleapis.com', 'firebaseio.com', 'script.google.com', 'firebaseapp.com')
 SECCIONES = ['ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas']
+             'recordatorios', 'errores', 'tecnico', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas']
 
 
 class _Servidor(http.server.SimpleHTTPRequestHandler):
@@ -236,6 +236,26 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('falla de prueba del registro', dueno.inner_text('[data-errores]'))
         dueno.click('[data-accion=err-borrar]')
         dueno.wait_for_selector('text=No hay errores registrados')
+
+    def test_panel_tecnico(self):
+        # Al entrar, cada usuario queda anotado con su versión; el panel técnico lo muestra (solo al administrador)
+        sup = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(sup, '#/sup/ots')
+        sup.wait_for_function("window.__DB.conexiones && window.__DB.conexiones.uS2")
+        con = sup.evaluate("window.__DB.conexiones.uS2")
+        self.assertRegex(con['version'], r'^\d+\.\d+\.\d+$')
+        self.assertEqual(sup.locator('a[href="#/sup/tecnico"]').count(), 0)
+        self.ir(sup, '#/sup/tecnico')
+        self.assertNotIn('Panel técnico', sup.inner_text('#panel-main'))
+        dueno = self.abrir()
+        self.ir(dueno, '#/sup/tecnico', '[data-tecnico] h2')
+        dueno.evaluate("v => { window.__DB.conexiones = { uS2: { nombre: 'Supervisor viejo', rol: 'supervisor', version: '1.0.0', navegador: 'Android · Chrome 130', fecha: new Date().toISOString() } } }", None)
+        dueno.click('[data-accion=tec-actualizar]')
+        dueno.wait_for_selector('text=Supervisor viejo')
+        texto = dueno.inner_text('[data-tecnico]')
+        self.assertIn('0 de 1 usuarios', texto)
+        self.assertIn('Errores', texto)
+        self.assertIn('PanelTecnico.gs', texto)   # sin estado del Apps Script todavía
 
     def test_supervisor_sin_permiso_no_ve_remitos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})

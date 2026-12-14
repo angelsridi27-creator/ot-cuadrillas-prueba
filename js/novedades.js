@@ -4,6 +4,10 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.24.1', fecha: '2026-12-14', nombre: 'Control de tipos', cambios: [
+    { para: 'sup', txt: 'Al editar el nombre o el link de una planilla del menú ya no se pierde a qué supervisores estaba oculta.' },
+    { para: 'admin', txt: 'GitHub revisa en cada cambio que el código use bien los datos (OT, remitos, usuarios…) con TypeScript.' }
+  ] },
   { version: '1.24.0', fecha: '2026-12-14', nombre: 'Novedades', cambios: [
     { para: 'todos', txt: 'Nueva pantalla de Novedades: lo que trae cada versión del portal. Se abre tocando el número de versión.' },
     { para: 'todos', txt: 'Después de una actualización aparece un aviso con lo nuevo, una sola vez.' }

@@ -29,7 +29,7 @@ async function descargarPdf(id) {
     let relevo = ot.relevo || ((ot.relevamientos || [])[0] || {}).texto || '';
     if (!relevo) { try { relevo = textoRelevamiento(await db.leerReclamos((ot.items || []).map(i => i.rid))); } catch (_) { /* sin dato */ } }
     const bytes = await generarPdfOT(ot, S.config.colores, { codigoLinea: codigoDeLinea(S.config, ot.linea), relevo });
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (bytes)], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = url;
     // Mientras el número de OT no esté definido, el archivo se nombra por línea y fecha de emisión
@@ -386,7 +386,8 @@ app.addEventListener('submit', async e => {
   const f = e.target.closest('form[data-form]');
   if (!f) return;
   e.preventDefault();
-  const d = Object.fromEntries(new FormData(f).entries());
+  // todos los campos de los formularios del portal son texto
+  const d = /** @type {Record<string, string>} */ (Object.fromEntries(new FormData(/** @type {HTMLFormElement} */ (f)).entries()));
   const boton = f.querySelector('[type="submit"]');
   const ocupado = v => { if (boton) { boton.disabled = v; } };
 
@@ -443,8 +444,10 @@ app.addEventListener('submit', async e => {
     if (!nombre) return toast('Poné un nombre para la planilla.', 'error');
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
     try { new URL(url); } catch (_) { return toast('El link no es válido.', 'error'); }
+    /** @type {Partial<Planilla>[]} */
     const lista = [...(S.config.planillas || [])];
-    if (S.planillaEdit != null && lista[S.planillaEdit]) lista[S.planillaEdit] = { nombre, url };
+    // al editar se conserva el id: los permisos de cada supervisor apuntan a ese id
+    if (S.planillaEdit != null && lista[S.planillaEdit]) lista[S.planillaEdit] = { ...lista[S.planillaEdit], nombre, url };
     else lista.push({ nombre, url });
     ocupado(true);
     try { await db.guardarPlanillas(lista); S.planillaEdit = null; toast('Planilla guardada', 'ok'); }
@@ -490,7 +493,7 @@ app.addEventListener('submit', async e => {
     if (d.rol === 'operario' && !d.cuadrilla.trim()) return toast('Un operario necesita una cuadrilla.', 'error');
     ocupado(true);
     try {
-      await db.crearUsuario({ usuario: d.usuario.trim().toLowerCase(), clave: d.clave, nombre: d.nombre.trim(), rol: d.rol, cuadrilla: d.cuadrilla.trim() });
+      await db.crearUsuario({ usuario: d.usuario.trim().toLowerCase(), clave: d.clave, nombre: d.nombre.trim(), rol: /** @type {Rol} */ (d.rol), cuadrilla: d.cuadrilla.trim() });
       toast(`Usuario ${d.usuario} creado`, 'ok');
       supUsuarios();
     } catch (err) {

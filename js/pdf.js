@@ -269,6 +269,7 @@ export async function generarPdfOT(ot, colores = COLORES_DEFECTO, opciones = {})
   // ---------- Observaciones y firmas ----------
   // Renglones: observación de la OT, observaciones de cada jornada y, para los trabajos en proceso,
   // un trazo punteado horizontal del color del período seguido del motivo que escribió el operario.
+  /** @type {{t: string, chico?: boolean, muestra?: string}[]} */
   const renglones = [];
   String(ot.observacion || '').split('\n').filter(t => t.trim()).forEach(t => renglones.push({ t }));
   Object.entries(ot.obsJornadas || {})

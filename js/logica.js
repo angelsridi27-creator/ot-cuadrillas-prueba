@@ -51,6 +51,7 @@ function sinAcentos(s) {
 /**
  * Reclamos que no son trabajos y no van a la OT: los que solo marcan una ubicación
  * ("Ubicación", "Ubicación salida desde MSU") y los "Sin observaciones".
+ * @param {Reclamo} r
  */
 export function excluidoDeOT(r) {
   const o = sinAcentos(r && r.observacion).toLowerCase().replace(/[.\s]+$/, '').trim();
@@ -65,7 +66,10 @@ export function fechaRelevISO(s) {
   return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
 
-/** Relevador y fecha del relevamiento más reciente de los reclamos: "Juarez P. (20/10/2026)". */
+/**
+ * Relevador y fecha del relevamiento más reciente de los reclamos: "Juarez P. (20/10/2026)".
+ * @param {Reclamo[]} reclamos
+ */
 export function textoRelevamiento(reclamos) {
   const conFecha = (reclamos || []).filter(r => r && (r.responsable || r.fecha))
     .map(r => ({ r, iso: fechaRelevISO(r.fecha) }))
@@ -81,9 +85,14 @@ export function claveLinea(nombre) {
   return sinAcentos(nombre).toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
-/** Código de la línea para la OT: el de la planilla OT Dinamica (hoja Detalles) o el último usado. */
+/**
+ * Código de la línea para la OT: el de la planilla OT Dinamica (hoja Detalles) o el último usado.
+ * @param {Config} config
+ * @param {string} linea
+ * @returns {string}
+ */
 export function codigoDeLinea(config, linea) {
-  const c = config || {};
+  const c = /** @type {Partial<Config>} */ (config || {});
   return (c.codigosOT || {})[claveLinea(linea)] || (c.codigosLinea || {})[linea] || '';
 }
 
@@ -136,6 +145,10 @@ function diasEntre(a, b) {
  * de los 5 casilleros de "Fecha Ejecución" del formulario. Se calcula de las fechas (no de un contador),
  * así dos teléfonos sin señal nunca se pisan.
  * Devuelve [{ n, fecha (la primera), fechas[], texto, color, excedida }].
+ * @param {Record<string, Marca>} marcas
+ * @param {string[]} [colores]
+ * @param {string|null} [fechaExtra]
+ * @returns {Jornada[]}
  */
 export function jornadasDeOT(marcas, colores = COLORES_DEFECTO, fechaExtra = null) {
   const set = new Set();
@@ -162,7 +175,12 @@ export function jornadasDeOT(marcas, colores = COLORES_DEFECTO, fechaExtra = nul
   }));
 }
 
-/** Período que contiene una fecha, o null. */
+/**
+ * Período que contiene una fecha, o null.
+ * @param {Jornada[]} jornadas
+ * @param {string} fecha
+ * @returns {Jornada|null}
+ */
 export function jornadaDeFecha(jornadas, fecha) {
   return jornadas.find(j => (j.fechas || [j.fecha]).includes(fecha)) || null;
 }
@@ -194,6 +212,7 @@ const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', '
 /**
  * Poda privada de la OT: leyenda para el PDF ("PODA EMPRESA PRIVADA - EFUS MAYO 2026") y aviso si
  * hay más de una empresa o más de un mes de certificación (no debería pasar en una misma OT).
+ * @param {Pick<OT, 'privados'>} ot
  */
 export function resumenPrivados(ot) {
   const lista = Object.entries((privadosActivos && ot && ot.privados) || {}).map(([, p]) => p).filter(Boolean);
@@ -208,14 +227,23 @@ export function resumenPrivados(ot) {
   };
 }
 
-/** Relevamientos de la OT para el renglón "Relev.:" (los textos, en orden). */
+/**
+ * Relevamientos de la OT para el renglón "Relev.:" (los textos, en orden).
+ * @param {OT} ot
+ * @param {string} [relevoExtra]
+ * @returns {string[]}
+ */
 export function relevamientosDeOT(ot, relevoExtra = '') {
   const lista = Array.isArray(ot && ot.relevamientos) ? ot.relevamientos.map(r => (r && r.texto) || '').filter(Boolean) : [];
   if (!lista.length) { const r = (ot && ot.relevo) || relevoExtra; if (r) lista.push(r); }
   return lista;
 }
 
-/** Agrupa los ítems de la OT por fila de categoría, en el orden del formulario. */
+/**
+ * Agrupa los ítems de la OT por fila de categoría, en el orden del formulario.
+ * @param {ItemOT[]} items
+ * @returns {{nombre: string, items: ItemOT[]}[]}
+ */
 export function agruparPorCategoria(items) {
   const grupos = CATEGORIAS_OT.map(nombre => ({ nombre, items: [] }));
   for (const it of items || []) {
@@ -237,7 +265,11 @@ export function secuenciaDeNro(nro) {
   return isNaN(n) ? 0 : n;
 }
 
-/** 'pendiente' | 'proceso' | 'realizado' */
+/**
+ * 'pendiente' | 'proceso' | 'realizado'
+ * @param {Marca|null|undefined} m
+ * @returns {'pendiente'|'proceso'|'realizado'}
+ */
 export function estadoMarca(m) {
   if (!m) return 'pendiente';
   return m.estado === 'proceso' ? 'proceso' : 'realizado';
@@ -255,11 +287,19 @@ let privadosActivos = true;
 export function activarPrivados(v) { privadosActivos = v !== false; }
 export function privadosEstanActivos() { return privadosActivos; }
 
+/**
+ * @param {OT} ot
+ * @param {string} rid
+ */
 export function privadoDe(ot, rid) {
   if (!privadosActivos) return null;
   return (ot && ot.privados && ot.privados[rid]) || null;
 }
 
+/**
+ * @param {OT} ot
+ * @returns {{total: number, hechos: number, privados: number, enProceso: number, prioPendientes: number, pct: number}}
+ */
 export function avanceOT(ot) {
   const items = ot.items || [];
   const total = items.length;
@@ -312,6 +352,12 @@ export const PERMISOS_PANEL = [
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
 export const PERMISOS_OPT_IN = ['remitos', 'remitosHist'];
 
+/**
+ * @param {Perfil|null} perfil
+ * @param {string} clave  sección o permiso
+ * @param {boolean} dueno
+ * @returns {boolean}
+ */
 export function puedeVer(perfil, clave, dueno) {
   if (dueno) return true;
   if (PERMISOS_OPT_IN.includes(clave)) return ((perfil && perfil.permisos && perfil.permisos.habilitados) || []).includes(clave);
@@ -319,7 +365,13 @@ export function puedeVer(perfil, clave, dueno) {
   return !ocultos.includes(clave);
 }
 
-/** ¿Un perfil puede ver una planilla del menú? Se identifica por id (o por link, en las viejas). */
+/**
+ * ¿Un perfil puede ver una planilla del menú? Se identifica por id (o por link, en las viejas).
+ * @param {Perfil|null} perfil
+ * @param {Planilla} planilla
+ * @param {boolean} dueno
+ * @returns {boolean}
+ */
 export function puedeVerPlanilla(perfil, planilla, dueno) {
   if (dueno) return true;
   const ocultas = (perfil && perfil.permisos && perfil.permisos.planillasOcultas) || [];
@@ -381,7 +433,7 @@ export function diasDesde(iso, hoy = new Date()) {
   const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return null;
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return Math.floor((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - d) / 86400000);
+  return Math.floor((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime() - d.getTime()) / 86400000);
 }
 
 /** "hace 17 días" / "hace 1 año y 10 meses". */
@@ -443,7 +495,12 @@ export function estadoItv(v, hoy = hoyISO()) {
 
 // ---------------- Recordatorios personales ----------------
 
-/** vencido | hoy | proximo | hecho (un recordatorio de hoy con la hora ya pasada cuenta como vencido). */
+/**
+ * vencido | hoy | proximo | hecho (un recordatorio de hoy con la hora ya pasada cuenta como vencido).
+ * @param {Recordatorio} r
+ * @param {Date} [ahora]
+ * @returns {'vencido'|'hoy'|'proximo'|'hecho'}
+ */
 export function estadoRecordatorio(r, ahora = new Date()) {
   if (r.hecho) return 'hecho';
   const hoy = hoyISO(ahora);
@@ -452,12 +509,20 @@ export function estadoRecordatorio(r, ahora = new Date()) {
   return r.hora && r.hora < horaLocal(ahora) ? 'vencido' : 'hoy';
 }
 
-/** Cantidad para el globito rojo: vencidos + los de hoy. */
+/**
+ * Cantidad para el globito rojo: vencidos + los de hoy.
+ * @param {Recordatorio[]} lista
+ * @param {Date} [ahora]
+ */
 export function alertasRecordatorios(lista, ahora = new Date()) {
   return (lista || []).filter(r => { const e = estadoRecordatorio(r, ahora); return e === 'vencido' || e === 'hoy'; }).length;
 }
 
-/** "Hoy", "Mañana", "Ayer" o "vie 12/12/2026", con la hora si tiene. */
+/**
+ * "Hoy", "Mañana", "Ayer" o "vie 12/12/2026", con la hora si tiene.
+ * @param {Recordatorio} r
+ * @param {Date} [ahora]
+ */
 export function textoFechaRecordatorio(r, ahora = new Date()) {
   if (!r.fecha) return 'Sin fecha';
   const hoy = hoyISO(ahora);
@@ -474,7 +539,11 @@ export function textoFechaRecordatorio(r, ahora = new Date()) {
   return r.hora ? `${t} · ${r.hora} h` : t;
 }
 
-/** Ordena para la lista: por fecha y hora (los sin hora primero en su día). */
+/**
+ * Ordena para la lista: por fecha y hora (los sin hora primero en su día).
+ * @param {Recordatorio} a
+ * @param {Recordatorio} b
+ */
 export function ordenarRecordatorios(a, b) {
   return (a.fecha || '').localeCompare(b.fecha || '') || (a.hora || '').localeCompare(b.hora || '') || (a.texto || '').localeCompare(b.texto || '');
 }
@@ -565,7 +634,12 @@ export const ESTADOS_REMITO = {
 };
 export const remitosSinFirmar = lista => (lista || []).filter(r => r.estado === 'emitido').length;
 
-/** Compara dos versiones "1.9.0" y "1.10.0" (negativo si a es más vieja que b). */
+/**
+ * Compara dos versiones "1.9.0" y "1.10.0" (negativo si a es más vieja que b).
+ * @param {string} a
+ * @param {string} b
+ * @returns {number} positivo si a es más nueva
+ */
 export function compararVersion(a, b) {
   const pa = String(a || '0').split('.').map(n => parseInt(n, 10) || 0);
   const pb = String(b || '0').split('.').map(n => parseInt(n, 10) || 0);

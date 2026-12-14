@@ -141,6 +141,7 @@ export function crearMapa(cont, geo, opciones = {}) {
   const rend = L.canvas({ padding: 0.3, tolerance: 6 });
   const bounds = L.latLngBounds([[-35.1, -66.0], [-29.4, -61.7]]);
   mapa.fitBounds(bounds);
+  /** @type {(c: number[]) => [number, number]} */
   const ll = c => [c[1], c[0]];
   const conv = g => g.type === 'MultiPolygon' ? g.coordinates.map(p => p.map(r => r.map(ll)))
     : g.type === 'Polygon' ? g.coordinates.map(r => r.map(ll))
@@ -237,7 +238,7 @@ export function crearMapa(cont, geo, opciones = {}) {
 
   return {
     actualizar, seleccionar,
-    calles(on) { if (on) calles.addTo(mapa).bringToBack(); else calles.remove(); base.eachLayer(l => l.setStyle && l.setStyle({ fillOpacity: on ? 0.15 : 1 })); },
+    calles(on) { if (on) calles.addTo(mapa).bringToBack(); else calles.remove(); base.eachLayer((/** @type {any} */ l) => l.setStyle && l.setStyle({ fillOpacity: on ? 0.15 : 1 })); },
     encuadrar() { mapa.fitBounds(bounds); },
     destruir() { mapa.remove(); },
     mapa

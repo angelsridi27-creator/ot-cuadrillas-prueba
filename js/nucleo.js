@@ -4,6 +4,7 @@ import { CORREO_ADMIN } from './config.js';
 
 // ---------------- Estado y utilidades ----------------
 
+/** @type {EstadoPortal} */
 const S = {
   user: null, perfil: null, config: { colores: COLORES_DEFECTO, ultimaSecuencia: 0, codigosLinea: {}, codigosOT: {}, tachadoPodaPrivada: true },
   subs: [], filtro: 'todos', seleccion: null, ot: null, otMeta: null,

@@ -7,7 +7,8 @@ import { vistaCargando, vistaLogin, vistaInspector, vistaSinPerfil } from './vis
 import { vistaMisOts, vistaOt, pintarOt, vistaCierre } from './vistas/cuadrilla.js';
 import { vistaSupervisor } from './vistas/panel.js';
 import { vistaRecordatorios, iniciarRecordatorios } from './vistas/recordatorios.js';
-import './acciones.js'; // registra los clics, cambios y formularios
+import './acciones.js';
+import { instalarRegistroDeErrores, enviarPendientes } from './errores.js'; // registra los clics, cambios y formularios
 
 // ---------------- Router ----------------
 
@@ -63,6 +64,7 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW', err)));
 }
 
+instalarRegistroDeErrores();
 aplicarTema();
 // Entorno de prueba: franja naranja arriba y "PRUEBA" en el título de la pestaña, para no confundirlo con el real
 if (ES_PRUEBA) { document.documentElement.classList.add('es-prueba'); document.title = 'PRUEBA · ' + document.title; }
@@ -86,6 +88,7 @@ db.alCambiarSesion(async user => {
       if (JSON.stringify([S.perfil.permisos || {}, S.perfil.activo, S.perfil.rol]) !== antes) enrutar();
     });
   }
+  enviarPendientes();   // errores de antes de iniciar sesión
   iniciarRecordatorios(S.perfil && S.perfil.rol !== 'inspector' ? user.uid : null);
   if (revisarSub) { revisarSub(); revisarSub = null; }
   if (esSup()) {

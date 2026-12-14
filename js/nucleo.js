@@ -45,7 +45,11 @@ const primeraSeccion = () => {
 
 function limpiarSubs() { S.subs.forEach(u => { try { u(); } catch (_) { /* nada */ } }); S.subs = []; }
 
+// Los avisos de falla ("No se pudo …") también van al registro de errores (lo engancha js/errores.js)
+let alAvisarFalla = null;
+function alMostrarFalla(fn) { alAvisarFalla = fn; }
 function toast(msg, tipo = 'info') {
+  if (tipo === 'error' && alAvisarFalla && /^No se pud/.test(String(msg))) { try { alAvisarFalla(String(msg)); } catch (e) { /* nada */ } }
   const t = document.createElement('div');
   t.className = `toast toast-${tipo}`;
   t.setAttribute('role', 'status');
@@ -115,4 +119,4 @@ function avisoInstalar() {
   return '';
 }
 
-export { app, esc, render, icono, S, temaActual, contenidoBotonTema, esSup, puede, conservarScroll, pend, avisoConexion, avisoInstalar, esDueno, planillasVisibles, permisoDeSeccion, primeraSeccion, toast, aplicarTema, limpiarSubs };
+export { app, esc, render, icono, S, temaActual, contenidoBotonTema, esSup, puede, conservarScroll, pend, avisoConexion, avisoInstalar, esDueno, planillasVisibles, permisoDeSeccion, primeraSeccion, toast, aplicarTema, limpiarSubs, alMostrarFalla };

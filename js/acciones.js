@@ -11,6 +11,7 @@ import { actualizarGlobos, pintarRecordatorios, iniciarRecordatorios } from './v
 import { pintarInventario, pintarPanol, pintarRemitosHist } from './vistas/herramientas.js';
 import { descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos } from './vistas/remitos.js';
 import { accionDemo } from './vistas/demo.js';
+import { pintarErrores, idsErrores } from './vistas/errores.js';
 import { supEmitir, pintarEmitir, supUsuarios, supPlanillas } from './vistas/gestion.js';
 import { navegar, refrescarAvisos } from './main.js';
 
@@ -47,6 +48,14 @@ app.addEventListener('click', async e => {
   const acc = el.dataset.accion;
   if (acc === 'nada') { e.stopPropagation(); return; }
   if (acc === 'demo-cargar' || acc === 'demo-vaciar') { accionDemo(acc === 'demo-cargar', el); return; }
+  if (acc === 'err-actualizar') { pintarErrores(); return; }
+  if (acc === 'err-borrar') {
+    const ids = idsErrores();
+    if (!ids.length || !confirm(`¿Borrar los ${ids.length} errores registrados? No se pueden recuperar.`)) return;
+    el.disabled = true;
+    try { await db.borrarErrores(ids); toast('Errores borrados', 'ok'); } catch (err) { toast('No se pudieron borrar: ' + err.message, 'error'); }
+    pintarErrores(); return;
+  }
   if (acc === 'tema') {
     try { localStorage.setItem('tema', temaActual() === 'oscuro' ? 'claro' : 'oscuro'); } catch (_) { /* sin almacenamiento */ }
     aplicarTema(); return;

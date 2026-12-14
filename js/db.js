@@ -6,10 +6,26 @@ import {
 } from 'firebase/auth';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection, query, where,
+  doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot as onSnapshotFb, collection, query, where,
   writeBatch, serverTimestamp, deleteField, deleteDoc
 } from 'firebase/firestore';
 import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA } from './config.js';
+
+// Escuchas en vivo: si una falla y nadie la atiende (o falla por algo que no sea un permiso esperado),
+// se avisa al registro de errores (js/errores.js) además de llamar al manejador propio.
+let avisarErrorEscucha = null;
+export function alErrorDeEscucha(fn) { avisarErrorEscucha = fn; }
+function onSnapshot(ref, ...args) {
+  const i = typeof args[0] === 'function' ? 1 : 2;   // posición del manejador de error
+  const propio = args[i];
+  args[i] = err => {
+    if (avisarErrorEscucha && (!propio || (err && err.code !== 'permission-denied'))) {
+      try { avisarErrorEscucha('base: ' + ((ref && ref.path) || 'consulta'), err); } catch (e) { /* nada */ }
+    }
+    if (propio) propio(err); else console.warn(err);
+  };
+  return onSnapshotFb(ref, ...args);
+}
 
 const SIN_SCRIPT = 'En el entorno de prueba no se puede: pasa por el Apps Script, que escribe en las planillas y en la base reales.';
 import { COLORES_DEFECTO, categoriaOT, textoInicialOT, compararPiquetes, hoyISO, horaLocal, fechaAR, formatoNroOT, ESTADO_PRIVADO, textoPiquete } from './logica.js';
@@ -549,4 +565,26 @@ export async function contarDemo() {
   const out = {};
   for (const col of COLECCIONES_DEMO.concat('usuarios')) out[col] = (await getDocs(collection(db, col))).size;
   return out;
+}
+
+// ---------------- Registro de errores de los usuarios ----------------
+
+/** Guarda un error ocurrido en el navegador de un usuario (lo arma js/errores.js). */
+export function registrarError(datos) {
+  return setDoc(doc(collection(db, 'errores')), { ...datos, fecha: serverTimestamp() });
+}
+
+/** Todos los errores registrados, del más nuevo al más viejo (solo el administrador). */
+export async function listarErrores() {
+  const s = await getDocs(collection(db, 'errores'));
+  const ms = f => !f ? 0 : typeof f.toDate === 'function' ? f.toDate().getTime() : new Date(f).getTime();
+  return s.docs.map(d => ({ id: d.id, ...d.data() })).map(e => ({ ...e, ms: ms(e.fecha) })).sort((a, b) => b.ms - a.ms);
+}
+
+export async function borrarErrores(ids) {
+  for (let i = 0; i < ids.length; i += 400) {
+    const lote = writeBatch(db);
+    ids.slice(i, i + 400).forEach(id => lote.delete(doc(db, 'errores', id)));
+    await lote.commit();
+  }
 }

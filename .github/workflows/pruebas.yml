@@ -32,3 +32,21 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Recorrer el portal con datos ficticios
         run: python -m unittest discover -s tests/pantalla -p "prueba_*.py" -v
+
+  reglas:
+    name: Reglas de Firebase (emulador)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Instalar el emulador de Firebase
+        run: npm i --no-save --no-audit --no-fund firebase-tools@15.39.0 @firebase/rules-unit-testing@5.0.2 firebase@12.19.0
+      - name: Probar firestore.rules contra una base de mentira
+        working-directory: tests/reglas
+        run: npx firebase emulators:exec --only firestore --project demo-portal "node --test reglas.test.mjs"

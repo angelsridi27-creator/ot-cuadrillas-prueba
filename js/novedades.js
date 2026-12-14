@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.25.0', fecha: '2026-12-14', nombre: 'Pantalla de inicio', cambios: [
+    { para: 'sup', txt: 'Al entrar aparece la pantalla de Inicio: saludo, el clima de hoy y mañana con avisos para trabajo en línea (tormenta, viento, calor) y accesos grandes a lo que más se usa.' }
+  ] },
   { version: '1.24.2', fecha: '2026-12-14', nombre: 'Menú Privados', cambios: [
     { para: 'sup', txt: 'Nuevo grupo Privados en el menú: el Porcentaje de avance de poda pasó ahí (antes estaba en Reclamos > Poda peligrosa).' }
   ] },

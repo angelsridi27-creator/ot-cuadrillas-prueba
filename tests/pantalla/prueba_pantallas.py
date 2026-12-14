@@ -33,7 +33,12 @@ SIM = RAIZ / 'tests' / 'pantalla' / 'simulador'
 DUENO = {'uid': 'u-angelsridi27@gmail.com', 'email': 'angelsridi27@gmail.com'}
 # Hosts reales que el portal nunca debe tocar durante una prueba
 PROHIBIDOS = ('gstatic.com', 'googleapis.com', 'firebaseio.com', 'script.google.com', 'firebaseapp.com')
-SECCIONES = ['ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
+CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
+               'daily': {'time': ['2026-12-14', '2026-12-15'], 'weather_code': [2, 95],
+                         'temperature_2m_max': [31, 29], 'temperature_2m_min': [17, 16],
+                         'precipitation_probability_max': [10, 85], 'wind_speed_10m_max': [18, 30],
+                         'wind_gusts_10m_max': [35, 62]}}
+SECCIONES = ['inicio', 'ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
              'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados']
 
@@ -92,6 +97,8 @@ class PruebasDePantalla(unittest.TestCase):
             if local and 'pdf-lib' in url:
                 return route.fulfill(path=local, content_type='text/javascript')
             return route.continue_()
+        if url.startswith('https://api.open-meteo.com/'):   # clima de mentira para la pantalla de inicio
+            return route.fulfill(body=json.dumps(CLIMA_FALSO), content_type='application/json')
         if any(h in url for h in PROHIBIDOS):
             self.prohibidos.append(url)
         return route.abort()
@@ -302,6 +309,23 @@ class PruebasDePantalla(unittest.TestCase):
         self.ir(p, '#/sup/avance')
         self.assertIn('Porcentaje de avance de poda', p.inner_text('.panel-nav [data-grupo=privados]'))
         self.assertNotIn('avance', p.inner_text('.panel-nav [data-grupo=reclamos]').lower())
+
+    def test_inicio(self):
+        # Al entrar, el supervisor ve la bienvenida, el clima con avisos y los accesos según sus permisos
+        p = self.abrir()
+        p.goto(self.base); p.wait_for_selector('.inicio-hero')
+        self.assertIn('#/sup/inicio', p.url)
+        p.wait_for_selector('.clima-dia')
+        clima = p.inner_text('#inicio-clima')
+        self.assertIn('27°', clima)
+        self.assertIn('Tormenta eléctrica', clima)          # mañana: tormenta → aviso rojo
+        self.assertEqual(p.locator('.clima-rojo').count(), 1)
+        self.assertEqual(p.locator('.inicio-acceso').count(), 6)
+        p.click('.inicio-acceso >> text=Emitir OT'); p.wait_for_url('**/#/sup/emitir')
+        # Un supervisor sin el permiso de remitos no ve ese acceso
+        s = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        s.goto(self.base); s.wait_for_selector('.inicio-acceso')
+        self.assertNotIn('Emitir remito', s.inner_text('.inicio-accesos'))
 
     def test_supervisor_sin_permiso_no_ve_remitos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})

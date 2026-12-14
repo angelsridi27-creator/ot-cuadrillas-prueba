@@ -2,6 +2,7 @@
 import { supErrores } from './errores.js';
 import { supTecnico } from './tecnico.js';
 import { supNovedades, enlaceVersion } from './novedades.js';
+import { supInicio } from './inicio.js';
 import * as db from '../db.js';
 import { fechaAR, textoPiquete, avancePorLinea } from '../logica.js';
 import { URL_APP_PODA, URL_TABLERO_LICENCIAS, TITULO_APP, FIRMA, ES_PRUEBA } from '../config.js';
@@ -22,6 +23,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'ots' && !puede('ots') && primeraSeccion() !== 'sin-acceso') return navegar('#/sup/' + primeraSeccion());
   // Menú agrupado: Cuadrillas y Configuración se despliegan; el resto queda suelto
   const grupos = [
+    { id: 'inicio', solo: ['inicio', 'Inicio'], items: [] },
     { id: 'recordatorios', solo: ['recordatorios', `Recordatorios${globoRec()}`], items: [] },
     { id: 'cuadrillas', titulo: 'Cuadrillas', items: [
       ...(puede('ots') ? [['ots', 'OT emitidas']] : []), ...(puede('emitir') ? [['emitir', 'Emitir OT']] : []),
@@ -86,6 +88,7 @@ function vistaSupervisor(seccion, id = '') {
     return g ? supGrupo(g) : navegar('#/sup/' + primeraSeccion());
   }
   if (seccion === 'novedades') return supNovedades();   // para todos los supervisores
+  if (seccion === 'inicio') return supInicio();          // pantalla de bienvenida, para todos
   if (seccion === 'sin-acceso' || !puede(permisoDeSeccion(seccion))) {
     return panelMain(`<div class="vacio"><strong>Sin acceso</strong><span>${seccion === 'sin-acceso'
       ? 'Tu usuario todavía no tiene ninguna sección del panel habilitada.'

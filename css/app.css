@@ -596,3 +596,32 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--verde); }
 .aviso-novedades .btn-icono { background: transparent; color: inherit; border: 0; box-shadow: none; flex-shrink: 0; }
 .aviso-novedades .btn { flex-shrink: 0; }
 :root[data-tema="oscuro"] .aviso-novedades { background: #12362A; border-color: #2F7A5E; color: #E3F3EC; }
+
+/* ---------- Inicio (1.25.0) ---------- */
+.inicio-hero { position: relative; border-radius: 16px; overflow: hidden; min-height: 210px; display: flex; align-items: flex-end; color: #fff; margin-bottom: 16px; background: #0B5D44; }
+.inicio-fondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.inicio-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.45)); }
+.inicio-hero-txt { position: relative; z-index: 1; padding: 22px 24px; }
+.inicio-logo { height: 34px; width: auto; background: #fff; border-radius: 8px; padding: 4px 8px; margin-bottom: 10px; }
+.inicio-hero h1 { margin: 0; font-size: clamp(24px, 4vw, 34px); color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+.inicio-hero p { margin: 4px 0 0; font-size: 15px; opacity: .95; }
+.inicio-clima { margin-bottom: 18px; display: block; }
+.clima-cab { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.clima-cab > div { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.clima-temp { font-size: 38px; font-weight: 700; line-height: 1; }
+.clima-dias { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.clima-dia { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 12px; }
+.clima-dia strong { text-transform: capitalize; }
+.clima-avisos { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.clima-aviso { font-size: 13px; font-weight: 600; padding: 4px 8px; border-radius: 8px; }
+.clima-rojo { background: #FDE2E1; color: #8A1C17; border: 1px solid #F2A7A3; }
+.clima-amarillo { background: #FFF3CD; color: #6B4E00; border: 1px solid #F0D27A; }
+:root[data-tema="oscuro"] .clima-rojo { background: #3A1614; color: #FFC9C5; border-color: #7A2A25; }
+:root[data-tema="oscuro"] .clima-amarillo { background: #352A0B; color: #FBE3A1; border-color: #6B5512; }
+.clima-fuente { margin: 8px 0 0; }
+.inicio-sub { font-size: 17px; margin: 0 0 10px; }
+.inicio-accesos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.inicio-acceso { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 16px; border-radius: 14px; background: var(--sup); border: 1px solid var(--borde); color: var(--tinta); text-decoration: none; font-weight: 600; transition: transform .1s, box-shadow .1s; }
+.inicio-acceso svg { color: var(--verde); }
+.inicio-acceso:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.08); }
+@media (max-width: 760px) { .inicio-accesos { grid-template-columns: repeat(2, 1fr); } .inicio-hero { min-height: 170px; } }

@@ -344,3 +344,42 @@ describe('Versiones (panel técnico)', () => {
     assert.ok(L.compararVersion('', '1.0.0') < 0);
   });
 });
+
+describe('Pantalla de inicio: clima y saludo', async () => {
+  const { resumenClima, saludoDeHora } = await import('../js/logica.js');
+  const resp = (dia) => ({ current: { temperature_2m: 24.3, weather_code: 1 },
+    daily: { time: ['2026-12-14', '2026-12-15'], weather_code: [dia.codigo ?? 1, 3], temperature_2m_max: [dia.max ?? 30, 28],
+      temperature_2m_min: [dia.min ?? 15, 14], precipitation_probability_max: [dia.lluvia ?? 10, 20],
+      wind_speed_10m_max: [dia.viento ?? 15, 12], wind_gusts_10m_max: [dia.rafaga ?? 30, 25] } });
+
+  test('día tranquilo: sin avisos', () => {
+    const r = resumenClima(resp({}));
+    assert.equal(r.dias.length, 2);
+    assert.equal(r.ahora.texto, 'Mayormente despejado');
+    assert.deepEqual(r.dias[0].avisos, []);
+  });
+  test('tormenta eléctrica: aviso rojo de no trabajar en altura', () => {
+    const r = resumenClima(resp({ codigo: 95, lluvia: 90 }));
+    assert.equal(r.dias[0].avisos[0].nivel, 'rojo');
+    assert.match(r.dias[0].avisos[0].texto, /altura/);
+    assert.equal(r.dias[0].avisos.length, 1, 'con tormenta no se repite el aviso de lluvia');
+  });
+  test('viento: amarillo desde 50 km/h de ráfaga, rojo desde 70', () => {
+    assert.equal(resumenClima(resp({ rafaga: 55 })).dias[0].avisos[0].nivel, 'amarillo');
+    assert.equal(resumenClima(resp({ rafaga: 75 })).dias[0].avisos[0].nivel, 'rojo');
+  });
+  test('calor, helada y lluvia probable', () => {
+    const t = resumenClima(resp({ max: 37, min: -1, lluvia: 80 })).dias[0].avisos.map(a => a.texto).join(' | ');
+    assert.match(t, /Calor/); assert.match(t, /Helada/); assert.match(t, /lluvia/);
+  });
+  test('respuesta vacía o rota: null', () => {
+    assert.equal(resumenClima(null), null);
+    assert.equal(resumenClima({ daily: { time: [] } }), null);
+  });
+  test('saludo según la hora', () => {
+    assert.equal(saludoDeHora(new Date(2026, 0, 1, 8)), 'Buen día');
+    assert.equal(saludoDeHora(new Date(2026, 0, 1, 15)), 'Buenas tardes');
+    assert.equal(saludoDeHora(new Date(2026, 0, 1, 22)), 'Buenas noches');
+    assert.equal(saludoDeHora(new Date(2026, 0, 1, 3)), 'Buenas noches');
+  });
+});

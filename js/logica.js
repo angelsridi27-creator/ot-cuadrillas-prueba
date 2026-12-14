@@ -647,3 +647,49 @@ export function compararVersion(a, b) {
   for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
   return 0;
 }
+
+// ---------- Clima (pantalla de inicio) ----------
+
+/** Texto de cada código de tiempo WMO que devuelve Open-Meteo */
+export const TIEMPO_WMO = {
+  0: 'Despejado', 1: 'Mayormente despejado', 2: 'Parcialmente nublado', 3: 'Nublado',
+  45: 'Niebla', 48: 'Niebla con escarcha', 51: 'Llovizna leve', 53: 'Llovizna', 55: 'Llovizna intensa',
+  56: 'Llovizna helada', 57: 'Llovizna helada intensa', 61: 'Lluvia leve', 63: 'Lluvia', 65: 'Lluvia intensa',
+  66: 'Lluvia helada', 67: 'Lluvia helada intensa', 71: 'Nevada leve', 73: 'Nevada', 75: 'Nevada intensa',
+  77: 'Granizo fino', 80: 'Chaparrones leves', 81: 'Chaparrones', 82: 'Chaparrones fuertes',
+  85: 'Nevadas leves', 86: 'Nevadas fuertes', 95: 'Tormenta eléctrica', 96: 'Tormenta con granizo', 99: 'Tormenta fuerte con granizo'
+};
+
+/** Límites para avisar en el trabajo en línea */
+export const LIMITES_CLIMA = { rafaga: 50, viento: 40, calor: 35, frio: 0, lluvia: 70 };
+
+/**
+ * Arma el resumen del clima a partir de la respuesta de Open-Meteo, con los avisos para trabajo en altura.
+ * @param {any} r  respuesta de api.open-meteo.com/v1/forecast (current + daily de 2 días)
+ * @returns {{ahora: {temp: number, texto: string, codigo: number}, dias: {fecha: string, max: number, min: number, texto: string, codigo: number, lluvia: number, viento: number, rafaga: number, avisos: {nivel: 'rojo'|'amarillo', texto: string}[]}[]} | null}
+ */
+export function resumenClima(r) {
+  if (!r || !r.daily || !Array.isArray(r.daily.time) || !r.daily.time.length) return null;
+  const d = r.daily, L = LIMITES_CLIMA;
+  const dias = d.time.map((fecha, i) => {
+    const codigo = d.weather_code[i], max = d.temperature_2m_max[i], min = d.temperature_2m_min[i];
+    const viento = d.wind_speed_10m_max[i], rafaga = d.wind_gusts_10m_max[i], lluvia = d.precipitation_probability_max[i] ?? 0;
+    /** @type {{nivel: 'rojo'|'amarillo', texto: string}[]} */
+    const avisos = [];
+    if (codigo >= 95) avisos.push({ nivel: 'rojo', texto: 'Tormenta eléctrica: no trabajar en altura' });
+    if (rafaga >= L.rafaga || viento >= L.viento) avisos.push({ nivel: rafaga >= L.rafaga + 20 ? 'rojo' : 'amarillo', texto: `Viento fuerte (ráfagas de ${Math.round(rafaga)} km/h)` });
+    if (max >= L.calor) avisos.push({ nivel: 'amarillo', texto: `Calor extremo (${Math.round(max)}°): hidratación y pausas` });
+    if (min <= L.frio) avisos.push({ nivel: 'amarillo', texto: `Helada (${Math.round(min)}°)` });
+    if (lluvia >= L.lluvia && codigo < 95) avisos.push({ nivel: 'amarillo', texto: `Probable lluvia (${lluvia}%)` });
+    return { fecha, max, min, codigo, texto: TIEMPO_WMO[codigo] || '—', lluvia, viento, rafaga, avisos };
+  });
+  const c = r.current || {};
+  const codigo = c.weather_code ?? dias[0].codigo;
+  return { ahora: { temp: c.temperature_2m ?? dias[0].max, codigo, texto: TIEMPO_WMO[codigo] || '—' }, dias };
+}
+
+/** Saludo según la hora: Buen día / Buenas tardes / Buenas noches */
+export function saludoDeHora(fecha = new Date()) {
+  const h = fecha.getHours();
+  return h >= 6 && h < 13 ? 'Buen día' : h >= 13 && h < 20 ? 'Buenas tardes' : 'Buenas noches';
+}

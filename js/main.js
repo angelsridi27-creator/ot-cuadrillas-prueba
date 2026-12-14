@@ -32,8 +32,8 @@ function enrutar() {
   if (r.a === 'ot' && r.b) return r.c === 'cierre' ? vistaCierre(r.b) : vistaOt(r.b);
   if (r.a === 'rec') return vistaRecordatorios();
   if (r.a === 'novedades') return esSup() ? navegar('#/sup/novedades') : vistaNovedades();
-  if (r.a === 'sup' && esSup()) return vistaSupervisor(r.b || primeraSeccion(), r.c ? decodeURIComponent(r.c) : '');
-  if (esSup() && r.a === '') return navegar('#/sup/' + primeraSeccion());
+  if (r.a === 'sup' && esSup()) return vistaSupervisor(r.b || 'inicio', r.c ? decodeURIComponent(r.c) : '');
+  if (esSup() && r.a === '') return navegar('#/sup/inicio');
   if (esSup() && r.a === 'mis' && !puede('mis')) return navegar('#/sup/' + primeraSeccion());
   return vistaMisOts();
 }

@@ -7,7 +7,7 @@ import { vistaLogin } from './vistas/acceso.js';
 import { pintarOt, zonaEnvioCierre } from './vistas/cuadrilla.js';
 import { pintarAvance } from './vistas/panel.js';
 import { pintarTermo, pintarVehiculos } from './vistas/portal.js';
-import { actualizarGlobos, pintarRecordatorios, iniciarRecordatorios } from './vistas/recordatorios.js';
+import { actualizarGlobos, pintarRecordatorios, iniciarRecordatorios, resumenDestinatarios } from './vistas/recordatorios.js';
 import { pintarInventario, pintarPanol, pintarRemitosHist } from './vistas/herramientas.js';
 import { descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos } from './vistas/remitos.js';
 import { accionDemo } from './vistas/demo.js';
@@ -15,6 +15,8 @@ import { pintarErrores, idsErrores } from './vistas/errores.js';
 import { pintarTecnico } from './vistas/tecnico.js';
 import { supEmitir, pintarEmitir, supUsuarios, supPlanillas } from './vistas/gestion.js';
 import { navegar, refrescarAvisos } from './main.js';
+import { tablaAExcel } from './excel.js';
+import { supRegistro, pintarRegistro } from './vistas/registro.js';
 
 // ---------------- Acciones ----------------
 
@@ -57,6 +59,17 @@ app.addEventListener('click', async e => {
     el.disabled = true;
     try { await db.borrarErrores(ids); toast('Errores borrados', 'ok'); } catch (err) { toast('No se pudieron borrar: ' + err.message, 'error'); }
     pintarErrores(); return;
+  }
+  if (acc === 'registro-actualizar') { supRegistro(); return; }
+  if (acc === 'excel') {
+    const tabla = el.parentElement && el.parentElement.nextElementSibling && el.parentElement.nextElementSibling.querySelector('table');
+    if (!tabla) return;
+    const h1 = document.querySelector('#panel-main h1'), sec = el.closest('section');
+    const h2 = sec && sec.querySelector('h2');
+    const titulo = [h1 && h1.textContent.trim(), h2 && h2.textContent.trim()].filter(Boolean).join(' - ') || 'Portal';
+    try { const n = tablaAExcel(/** @type {HTMLTableElement} */ (tabla), titulo); toast('Descargado: ' + n); }
+    catch (err) { toast('No se pudo armar el Excel: ' + err.message, 'error'); }
+    return;
   }
   if (acc === 'tema') {
     try { localStorage.setItem('tema', temaActual() === 'oscuro' ? 'claro' : 'oscuro'); } catch (_) { /* sin almacenamiento */ }
@@ -264,6 +277,7 @@ app.addEventListener('input', e => {
   if (e.target.matches('[data-filtro-rh="q"]')) { S.rhFiltro.q = e.target.value; repintarConFoco(pintarRemitosHist, '[data-filtro-rh="q"]'); return; }
   if (e.target.matches('[data-filtro-termo="q"]')) { S.termoFiltro.q = e.target.value; repintarConFoco(pintarTermo, '[data-filtro-termo="q"]'); return; }
   if (e.target.matches('[data-filtro-veh="q"]')) { S.vehFiltro.q = e.target.value; repintarConFoco(pintarVehiculos, '[data-filtro-veh="q"]'); return; }
+  if (e.target.matches('[data-reg-filtro="q"]')) { S.regFiltro.q = e.target.value; repintarConFoco(pintarRegistro, '[data-reg-filtro="q"]'); return; }
   if (e.target.matches('[data-avance-buscar]')) {
     S.avanceBuscar = e.target.value;
     clearTimeout(S.avanceReloj);
@@ -287,6 +301,8 @@ function supAvanceRepintar() {
   if (pos != null) { const el = document.querySelector('[data-avance-buscar]'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }
 }
 app.addEventListener('change', async e => {
+  if (e.target.matches('[data-rec-para] input[name=para]')) { resumenDestinatarios(); return; }
+  if (e.target.matches('select[data-reg-filtro]')) { S.regFiltro[e.target.dataset.regFiltro] = e.target.value; pintarRegistro(); return; }
   // se repinta después del evento: si no, el campo que pierde el foco se borra mientras el navegador lo usa
   if (e.target.matches('[data-rn-q]') && S.rn) { setTimeout(pintarItemsRN, 0); return; }
   if (e.target.matches('[data-rn="destino.nombre"], [data-rn="destino.senor"]') && S.rn) {
@@ -391,16 +407,37 @@ app.addEventListener('submit', async e => {
   const boton = f.querySelector('[type="submit"]');
   const ocupado = v => { if (boton) { boton.disabled = v; } };
 
+  if (f.dataset.form === 'buscar') {
+    const q = String(d.q || '').trim();
+    if (q) navegar('#/sup/buscar/' + encodeURIComponent(q));
+    return;
+  }
   if (f.dataset.form === 'rec-nuevo' || f.dataset.form === 'rec-editar') {
     const texto = String(d.texto || '').trim();
     if (!texto) { toast('Escribí qué tenés que recordar.', 'error'); f.querySelector('[name=texto]').focus(); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha || '')) { toast('Elegí una fecha.', 'error'); return; }
     const datos = { texto: texto.slice(0, 200), fecha: d.fecha, hora: d.hora || '', nota: String(d.nota || '').trim().slice(0, 1000) };
     const id = f.dataset.form === 'rec-editar' ? f.dataset.id : '';
-    if (!id) Object.assign(datos, { hecho: false, hechoEn: '' });
-    db.guardarRecordatorio(S.user.uid, id, datos).catch(err => toast('No se pudo guardar: ' + err.message, 'error'));
-    if (id) { S.recEditando = null; pintarRecordatorios(); }
-    else { f.reset(); f.querySelector('[name=fecha]').value = hoyISO(); toast('Recordatorio agregado'); }
+    if (id) {
+      db.guardarRecordatorio(S.user.uid, id, datos).catch(err => toast('No se pudo guardar: ' + err.message, 'error'));
+      S.recEditando = null; pintarRecordatorios();
+      return;
+    }
+    Object.assign(datos, { hecho: false, hechoEn: '' });
+    // Para quién: yo y/o otros usuarios (solo supervisores; sin la lista, es solo para mí)
+    const marcados = [...f.querySelectorAll('input[name=para]:checked')].map(i => /** @type {HTMLInputElement} */ (i));
+    const hayLista = !!f.querySelector('input[name=para]');
+    const paraMi = !hayLista || marcados.some(i => i.value === 'yo');
+    const otros = marcados.filter(i => i.value !== 'yo').map(i => ({ uid: i.value, nombre: i.dataset.nombre || '' }));
+    if (!paraMi && !otros.length) { toast('Elegí para quién es el recordatorio.', 'error'); return; }
+    const de = { uid: S.user.uid, nombre: String((S.perfil && S.perfil.nombre) || 'Administrador').slice(0, 80) };
+    if (paraMi) db.guardarRecordatorio(S.user.uid, '', datos).catch(err => toast('No se pudo guardar: ' + err.message, 'error'));
+    otros.forEach(o => db.guardarRecordatorio(o.uid, '', { ...datos, de })
+      .catch(err => toast(`No se pudo mandar a ${o.nombre}: ${err.code === 'permission-denied' ? 'sin permiso' : err.message}`, 'error')));
+    if (otros.length) db.anotar('Recordatorio enviado', `"${texto.slice(0, 120)}" para el ${datos.fecha} → ${otros.map(o => o.nombre).join(', ')}`);
+    f.reset(); f.querySelector('[name=fecha]').value = hoyISO(); resumenDestinatarios();
+    const det = f.querySelector('[data-rec-para]'); if (det) /** @type {HTMLDetailsElement} */ (det).open = false;
+    toast(otros.length ? `Recordatorio enviado a ${otros.length === 1 ? otros[0].nombre : otros.length + ' personas'}${paraMi ? ' (y a vos)' : ''}` : 'Recordatorio agregado');
     return;
   }
   if (f.dataset.form === 'login') {

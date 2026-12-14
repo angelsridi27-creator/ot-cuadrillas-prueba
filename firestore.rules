@@ -5,6 +5,8 @@ rules_version = '2';
 // Se pegan en Firebase: Firestore Database > Reglas > Publicar.
 //
 // Versión 9 (Portal 1.15.0): herramientas, pañol y remitos históricos (inv, inv_hist, remitos_hist).
+// Versión 14 (Portal 1.26.0): registro de actividad (registro: se agrega, nunca se cambia ni se borra; lo leen el
+//   administrador y quien tenga habilitado "Registro de actividad") y recordatorios que un supervisor le manda a otro usuario.
 // Versión 13 (Portal 1.23.0): panel técnico: conexiones (versión de cada usuario) y tecnico (estado que deja el Apps Script).
 // Versión 12 (Portal 1.22.0): registro de errores de los usuarios (errores): cada usuario anota los suyos, solo los lee el administrador.
 // Versión 11 (Portal 1.21.0): revisión de datos personales.
@@ -87,6 +89,20 @@ service cloud.firestore {
         && request.resource.data.mensaje is string && request.resource.data.mensaje.size() <= 500
         && request.resource.data.pila is string && request.resource.data.pila.size() <= 2000;
       allow read, delete: if esDueno();
+    }
+
+    // Registro de actividad (v14): cada usuario anota lo que hace él (con su uid y la hora del servidor).
+    // Nadie lo puede cambiar ni borrar; lo leen el administrador y los supervisores habilitados.
+    match /registro/{id} {
+      allow create: if (tienePerfil() || esDueno())
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.fecha == request.time
+        && request.resource.data.keys().hasOnly(['uid', 'nombre', 'rol', 'accion', 'detalle', 'ref', 'fecha'])
+        && request.resource.data.accion is string && request.resource.data.accion.size() <= 60
+        && request.resource.data.detalle is string && request.resource.data.detalle.size() <= 300
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 80;
+      allow read: if habilitado('registro');
+      allow update, delete: if false;
     }
 
     // Panel técnico: cada usuario anota con qué versión y navegador entra (solo el suyo).
@@ -204,13 +220,25 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Recordatorios personales (v8): cada usuario lee y escribe solo los suyos; nadie más los ve.
-    match /usuarios/{uid}/recordatorios/{rid} {
-      allow read, delete: if conSesion() && request.auth.uid == uid;
-      allow create, update: if (tienePerfil() || esDueno()) && request.auth.uid == uid
-        && request.resource.data.texto is string && request.resource.data.texto.size() <= 200
+    // Recordatorios (v8, v14): cada usuario lee y maneja solo los suyos; nadie más los ve.
+    // Un supervisor activo puede mandarle uno a otro usuario: se crea en la lista del otro con "de" = quien lo mandó,
+    // y desde ahí lo maneja solo el que lo recibe (sin poder cambiar quién lo mandó).
+    function recordatorioValido() {
+      return request.resource.data.texto is string && request.resource.data.texto.size() <= 200
         && request.resource.data.fecha is string
         && (!('nota' in request.resource.data) || request.resource.data.nota.size() <= 1000);
+    }
+    match /usuarios/{uid}/recordatorios/{rid} {
+      allow read, delete: if conSesion() && request.auth.uid == uid;
+      allow create: if recordatorioValido() && (
+        ((tienePerfil() || esDueno()) && request.auth.uid == uid && !('de' in request.resource.data))
+        || (esSupervisor() && request.auth.uid != uid
+          && request.resource.data.de.uid == request.auth.uid
+          && request.resource.data.de.keys().hasOnly(['uid', 'nombre'])
+          && request.resource.data.de.nombre is string && request.resource.data.de.nombre.size() <= 80
+          && exists(/databases/$(database)/documents/usuarios/$(uid))));
+      allow update: if recordatorioValido() && (tienePerfil() || esDueno()) && request.auth.uid == uid
+        && request.resource.data.get('de', null) == resource.data.get('de', null);
     }
 
     // Herramientas y pañol (v9): los escribe solo el Apps Script (InventarioDatos.gs).

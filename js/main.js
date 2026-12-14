@@ -91,6 +91,7 @@ db.alCambiarSesion(async user => {
     });
   }
   enviarPendientes();   // errores de antes de iniciar sesión
+  db.ponerAutor({ nombre: String((S.perfil && S.perfil.nombre) || user.email || ''), rol: String((S.perfil && S.perfil.rol) || '') });
   // Para el panel técnico: con qué versión y navegador entra cada uno
   db.registrarConexion(user.uid, { version: VERSION_APP, navegador: navegador(),
     nombre: String((S.perfil && S.perfil.nombre) || user.email || '').slice(0, 80),

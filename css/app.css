@@ -631,3 +631,32 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--verde); }
 .tabla-rep .rep-motivo { min-width: 220px; max-width: 420px; }
 .tabla-rep tr.fila-abierta td { background: var(--ambar-fondo); }
 .tabla-rep tr.fila-abierta td .chico { color: var(--ambar-tinta); font-weight: 600; }
+
+/* Botón para bajar una tabla a Excel (1.26.0) */
+.tabla-excel { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+.tabla-excel .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Buscador general (1.26.0) */
+.nav-buscar { margin: 4px 0 10px; }
+.nav-buscar input { width: 100%; box-sizing: border-box; border-radius: 10px; padding: 8px 12px; font-size: 14px; min-height: 0; }
+.nav-buscar input::placeholder { color: var(--gris); }
+.buscar-grande { display: flex; gap: 8px; margin-bottom: 14px; max-width: 720px; }
+.buscar-grande input { flex: 1; min-width: 0; font-size: 16px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--borde-fuerte); background: var(--sup); color: var(--tinta); }
+.buscar-grupo { margin-bottom: 12px; }
+.buscar-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.buscar-lista li + li { border-top: 1px solid var(--linea); }
+.buscar-lista a { display: flex; flex-direction: column; gap: 2px; padding: 9px 4px; color: var(--tinta); text-decoration: none; }
+.buscar-lista a:hover { background: var(--hover); }
+
+/* Recordatorios para otros usuarios (1.26.0) */
+.rec-para { border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; }
+.rec-para summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.rec-para summary span { font-weight: 400; color: var(--gris); }
+.rec-para label { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; color: var(--tinta); text-align: left; }
+.rec-para-yo { margin: 8px 0 4px; }
+.rec-para-lista { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.rec-para-lista fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rec-para-lista legend { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--gris); margin: 6px 0 2px; }
+.rec-para-lista label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.rec-de { display: inline-block; font-size: 12px; font-weight: 600; color: var(--verde); background: var(--verde-claro); border-radius: 999px; padding: 1px 8px; width: fit-content; }
+:root[data-tema="oscuro"] .rec-de { background: #173A2E; color: #9BE0C0; }

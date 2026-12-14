@@ -26,6 +26,7 @@ before(async () => {
       'usuarios/supTodo': { nombre: 'Sup Todo', rol: 'supervisor', activo: true },
       'usuarios/supSinUsuarios': { nombre: 'Sup', rol: 'supervisor', activo: true, permisos: { ocultos: ['usuarios', 'colores'] } },
       'usuarios/supRemitos': { nombre: 'Sup Rem', rol: 'supervisor', activo: true, permisos: { habilitados: ['remitos'] } },
+      'usuarios/supRegistro': { nombre: 'Sup Reg', rol: 'supervisor', activo: true, permisos: { habilitados: ['registro'] } },
       'usuarios/op1': { nombre: 'Op 1', rol: 'operario', activo: true, cuadrilla: 'C1' },
       'usuarios/op2': { nombre: 'Op 2', rol: 'operario', activo: true, cuadrilla: 'C2' },
       'usuarios/inactivo': { nombre: 'Inactivo', rol: 'operario', activo: false, cuadrilla: 'C1' },
@@ -42,6 +43,7 @@ before(async () => {
       'tecnico/estado': { disparadores: [] },
       'errores/e1': { uid: 'op1', mensaje: 'x' },
       'conexiones/op1': { version: '1.0.0' },
+      'registro/viejo': { uid: 'supTodo', nombre: 'Sup Todo', accion: 'OT emitida', detalle: 'OT 1', fecha: new Date() },
       'poda_tramos/t1': { vanos: { a: { estado: 'Pendiente' } } }
     };
     for (const [ruta, d] of Object.entries(datos)) await setDoc(doc(db, ruta), d);
@@ -174,6 +176,31 @@ describe('Registro de errores y versiones', () => {
   });
 });
 
+describe('Registro de actividad', () => {
+  const renglon = (uid, extra = {}) => ({ uid, nombre: 'X', rol: 'supervisor', accion: 'OT emitida', detalle: 'OT 1', ref: 'ot1', fecha: serverTimestamp(), ...extra });
+  test('cada uno anota lo suyo, con la hora del servidor', async () => {
+    await assertSucceeds(setDoc(doc(supTodo, 'registro/a'), renglon('supTodo')));
+    await assertSucceeds(setDoc(doc(op1, 'registro/b'), renglon('op1')));
+    await assertFails(setDoc(doc(supTodo, 'registro/c'), renglon('op1')), 'no se puede anotar a nombre de otro');
+    await assertFails(setDoc(doc(supTodo, 'registro/d'), renglon('supTodo', { fecha: new Date(2020, 0, 1) })), 'la fecha la pone el servidor');
+    await assertFails(setDoc(doc(supTodo, 'registro/e'), renglon('supTodo', { extra: 1 })));
+    await assertFails(setDoc(doc(sinPerfil, 'registro/f'), renglon('sinPerfil')));
+    await assertFails(setDoc(doc(anonimo, 'registro/g'), renglon('x')));
+  });
+  test('nadie lo cambia ni lo borra, ni el administrador', async () => {
+    await assertFails(updateDoc(doc(dueno, 'registro/viejo'), { detalle: 'otra cosa' }));
+    await assertFails(deleteDoc(doc(dueno, 'registro/viejo')));
+    await assertFails(updateDoc(doc(supTodo, 'registro/viejo'), { detalle: 'otra cosa' }));
+  });
+  test('lo leen el administrador y el supervisor habilitado; los demás no', async () => {
+    const reg = como('supRegistro');
+    await assertSucceeds(getDoc(doc(dueno, 'registro/viejo')));
+    await assertSucceeds(getDoc(doc(reg, 'registro/viejo')));
+    await assertFails(getDoc(doc(supTodo, 'registro/viejo')));
+    await assertFails(getDoc(doc(op1, 'registro/viejo')));
+  });
+});
+
 describe('Recordatorios y poda', () => {
   test('los recordatorios son de cada uno', async () => {
     const r = { texto: 'Llamar', fecha: '2026-12-14' };
@@ -182,6 +209,23 @@ describe('Recordatorios y poda', () => {
     await assertFails(getDoc(doc(supTodo, 'usuarios/op1/recordatorios/a')));
     await assertFails(setDoc(doc(sinPerfil, 'usuarios/sinPerfil/recordatorios/a'), r));
     await assertFails(setDoc(doc(op1, 'usuarios/op1/recordatorios/b'), { texto: 'x'.repeat(201), fecha: '2026-12-14' }));
+  });
+  test('un supervisor le manda un recordatorio a otro usuario, firmado con su nombre', async () => {
+    const r = { texto: 'Revisar pértiga', fecha: '2026-12-15', de: { uid: 'supTodo', nombre: 'Sup Todo' } };
+    await assertSucceeds(setDoc(doc(supTodo, 'usuarios/op1/recordatorios/env1'), r));
+    await assertSucceeds(getDoc(doc(op1, 'usuarios/op1/recordatorios/env1')), 'el que lo recibe lo ve');
+    await assertFails(getDoc(doc(supTodo, 'usuarios/op1/recordatorios/env1')), 'el que lo manda no lee la lista del otro');
+    await assertFails(setDoc(doc(supTodo, 'usuarios/op1/recordatorios/env2'), { ...r, de: { uid: 'supRemitos', nombre: 'Otro' } }), 'no se puede firmar como otro');
+    await assertFails(setDoc(doc(supTodo, 'usuarios/op1/recordatorios/env3'), { texto: 'x', fecha: '2026-12-15' }), 'sin "de" no se puede escribir en la lista de otro');
+    await assertFails(setDoc(doc(op2, 'usuarios/op1/recordatorios/env4'), { ...r, de: { uid: 'op2', nombre: 'Op 2' } }), 'una cuadrilla no manda recordatorios a otros');
+    await assertFails(setDoc(doc(supTodo, 'usuarios/noExiste/recordatorios/env5'), r), 'solo a usuarios que existen');
+    await assertFails(setDoc(doc(supTodo, 'usuarios/supTodo/recordatorios/env6'), r), 'los propios no llevan "de"');
+  });
+  test('el que lo recibe lo marca hecho o lo borra, pero no cambia quién lo mandó', async () => {
+    await assertSucceeds(setDoc(doc(op1, 'usuarios/op1/recordatorios/env1'), { hecho: true, hechoEn: '2026-12-15' }, { merge: true }));
+    await assertFails(setDoc(doc(op1, 'usuarios/op1/recordatorios/env1'), { de: { uid: 'op1', nombre: 'Yo' } }, { merge: true }));
+    await assertFails(setDoc(doc(supTodo, 'usuarios/op1/recordatorios/env1'), { texto: 'cambiado' }, { merge: true }), 'el que lo mandó no lo puede editar después');
+    await assertSucceeds(deleteDoc(doc(op1, 'usuarios/op1/recordatorios/env1')));
   });
   test('el inspector cambia el estado de un vano pero no agrega vanos ni crea tramos', async () => {
     await assertSucceeds(updateDoc(doc(insp, 'poda_tramos/t1'), { vanos: { a: { estado: 'Certificado' } } }));

@@ -11,7 +11,7 @@ Es una aplicación web instalable (PWA) que usa Firebase (inicio de sesión y ba
 | `index.html` | Página única del portal |
 | `js/main.js` | Arranque y router (qué pantalla mostrar según la dirección) |
 | `js/nucleo.js` | Estado compartido, utilidades, permisos, tema claro/oscuro, íconos |
-| `js/vistas/` | Una pantalla o grupo de pantallas por archivo: `acceso`, `cuadrilla` (celular), `panel` (menú del supervisor), `gestion` (OT, usuarios, opciones), `portal` (termografía, vehículos, mapa), `recordatorios`, `herramientas` (inventario, pértigas, pañol), `remitos`, `demo` |
+| `js/vistas/` | Una pantalla o grupo de pantallas por archivo: `acceso`, `cuadrilla` (celular), `panel` (menú del supervisor), `gestion` (OT, usuarios, opciones), `portal` (termografía, vehículos, mapa), `recordatorios` (propios y para otros usuarios), `herramientas` (inventario, pértigas, pañol), `remitos`, `inicio`, `buscar` (buscador general), `registro` (registro de actividad), `demo` |
 | `js/acciones.js` | Qué pasa al tocar botones, cambiar campos y enviar formularios |
 | `js/logica.js` | Cálculos sin Firebase ni pantalla (fechas, avance de OT, ITV, ensayos, remitos, permisos) |
 | `js/db.js` | Lectura y escritura en Firebase |
@@ -20,6 +20,7 @@ Es una aplicación web instalable (PWA) que usa Firebase (inicio de sesión y ba
 | `js/config.js` | Configuración y número de versión |
 | `sw.js` | Caché del celular para abrir sin señal |
 | `css/app.css` | Estilos (modo claro y oscuro) |
+| `js/excel.js` | Arma los .xlsx del botón "Excel" de cada tabla (sin librerías) |
 | `js/novedades.js` | Versiones con nombre y lo que trae cada una (pantalla Novedades) |
 | `tipos/` | Forma de los datos (OT, reclamos, remitos, usuarios…) para el control de tipos |
 | `tests/` | Pruebas automáticas |

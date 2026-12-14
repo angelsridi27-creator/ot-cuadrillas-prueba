@@ -184,6 +184,8 @@ interface Recordatorio {
   nota?: string;
   hecho?: boolean;
   hechoEn?: string;
+  /** Si lo mandó otro usuario (un supervisor), quién. */
+  de?: { uid: string; nombre: string };
 }
 
 // ---------------- Registro de errores y panel técnico ----------------
@@ -246,4 +248,17 @@ interface EstadoPortal {
   usuarios: Usuario[] | null;
   rec: Recordatorio[];
   [campo: string]: any;
+}
+
+/** registro/{id}: un renglón del registro de actividad (quién hizo qué). ms: la fecha en milisegundos. */
+interface RenglonRegistro {
+  id: string;
+  uid: string;
+  nombre: string;
+  rol?: string;
+  accion: string;
+  detalle: string;
+  ref?: string;
+  fecha?: FechaFirebase;
+  ms: number;
 }

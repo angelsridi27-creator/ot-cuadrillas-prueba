@@ -7,7 +7,7 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot as onSnapshotFb, collection, query, where,
-  writeBatch, serverTimestamp, deleteField, deleteDoc
+  writeBatch, serverTimestamp, deleteField, deleteDoc, addDoc, orderBy, limit
 } from 'firebase/firestore';
 import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA } from './config.js';
 
@@ -25,6 +25,46 @@ function onSnapshot(ref, ...args) {
     if (propio) propio(err); else console.warn(err);
   };
   return /** @type {any} */ (onSnapshotFb)(ref, ...args);
+}
+
+// ---------------- Registro de actividad (quién hizo qué) ----------------
+// Cada cambio importante deja un renglón en "registro". No se puede editar ni borrar (lo dicen las reglas).
+// Si falla (por ejemplo, reglas viejas) no frena lo que se estaba haciendo.
+
+/** @type {{nombre: string, rol: string} | null} */
+let autor = null;
+/** Quién está usando el portal (lo pone main.js al iniciar sesión) */
+export function ponerAutor(a) { autor = a; }
+
+/**
+ * @param {string} accion  por ejemplo "OT emitida"
+ * @param {string} [detalle]
+ * @param {string} [refDoc]  a qué se refiere (id de OT, remito, usuario…)
+ */
+export function anotar(accion, detalle = '', refDoc = '') {
+  const u = auth.currentUser;
+  if (!u) return;
+  addDoc(collection(db, 'registro'), {
+    uid: u.uid, nombre: String((autor && autor.nombre) || u.email || '').slice(0, 80), rol: String((autor && autor.rol) || '').slice(0, 20),
+    accion: String(accion).slice(0, 60), detalle: String(detalle || '').slice(0, 300), ref: String(refDoc || '').slice(0, 100),
+    fecha: serverTimestamp()
+  }).catch(() => { /* sin registro: no se frena nada */ });
+}
+
+/**
+ * Últimos renglones del registro (lo más nuevo primero).
+ * @param {number} [cuantos]
+ * @returns {Promise<RenglonRegistro[]>}
+ */
+export async function leerRegistro(cuantos = 500) {
+  const s = await getDocs(query(collection(db, 'registro'), orderBy('fecha', 'desc'), limit(cuantos)));
+  return s.docs.map(d => /** @type {RenglonRegistro} */ ({ id: d.id, ...d.data(), ms: msDe(d.data().fecha) }));
+}
+
+/** Nombre de un usuario (para que el registro diga a quién se le hizo el cambio) */
+async function nombreDe(uid) {
+  try { const s = await getDoc(doc(db, 'usuarios', uid)); return s.exists() ? (s.data().nombre || s.data().usuario || uid) : uid; }
+  catch (_) { return uid; }
 }
 
 const SIN_SCRIPT = 'En el entorno de prueba no se puede: pasa por el Apps Script, que escribe en las planillas y en la base reales.';
@@ -103,6 +143,7 @@ export function escucharConfig(cb) {
  * @param {Partial<Planilla>[]} lista
  */
 export function guardarPlanillas(lista) {
+  anotar('Planillas del menú cambiadas', lista.map(p => p.nombre).join(', '));
   return setDoc(doc(db, 'config', 'general'), {
     // cada planilla lleva un id fijo para poder ocultársela a un supervisor aunque cambie el link
     planillas: lista.map(p => ({ id: p.id || ('P' + Math.random().toString(36).slice(2, 10)),
@@ -115,10 +156,11 @@ export function guardarPlanillas(lista) {
  * @param {string} uid
  * @param {Permisos} permisos
  */
-export function guardarPermisos(uid, permisos) {
-  return updateDoc(doc(db, 'usuarios', uid), {
+export async function guardarPermisos(uid, permisos) {
+  await updateDoc(doc(db, 'usuarios', uid), {
     permisos: { ocultos: permisos.ocultos || [], planillasOcultas: permisos.planillasOcultas || [], habilitados: permisos.habilitados || [] }
   });
+  anotar('Permisos cambiados', `${await nombreDe(uid)} · ocultos: ${(permisos.ocultos || []).join(', ') || 'ninguno'} · habilitados: ${(permisos.habilitados || []).join(', ') || 'ninguno'}`, uid);
 }
 
 /**
@@ -136,6 +178,7 @@ export function escucharMiPerfil(uid, cb) {
  * @param {Perfil} perfil
  */
 export function guardarTachadoPrivado(activo, perfil) {
+  anotar('Opciones cambiadas', `Tachar en las OT la poda de privados: ${activo ? 'sí' : 'no'}`);
   return setDoc(doc(db, 'config', 'general'), {
     tachadoPodaPrivada: !!activo,
     tachadoPodaPrivadaCambio: { fecha: new Date().toISOString(), por: perfil.uid || '', porNombre: perfil.nombre || perfil.usuario || '' }
@@ -146,6 +189,7 @@ export function guardarTachadoPrivado(activo, perfil) {
  * @param {string[]} colores
  */
 export function guardarColores(colores) {
+  anotar('Colores de jornada cambiados', colores.join(' '));
   return setDoc(doc(db, 'config', 'general'), { colores }, { merge: true });
 }
 
@@ -282,8 +326,11 @@ export function guardarObservacionJornada(otId, fecha, texto) {
  * @param {string} otId
  * @param {string} estado  'abierta' o 'cerrada'
  */
-export function cambiarEstadoOt(otId, estado) {
-  return updateDoc(doc(db, 'ots', otId), { estado, actualizado: serverTimestamp() });
+export async function cambiarEstadoOt(otId, estado) {
+  await updateDoc(doc(db, 'ots', otId), { estado, actualizado: serverTimestamp() });
+  let nro = otId;
+  try { const s = await getDoc(doc(db, 'ots', otId)); if (s.exists()) nro = `OT ${s.data().nro} · ${s.data().linea}`; } catch (_) { /* sin dato */ }
+  anotar(estado === 'cerrada' ? 'OT cerrada' : 'OT reabierta', nro, otId);
 }
 
 // ---------------- Reclamos y emisión de OT (supervisor) ----------------
@@ -366,6 +413,7 @@ export async function emitirOt(datos, reclamos, perfil) {
     b.update(doc(db, 'reclamos', r.id), { otNro: datos.nro, actualizado: serverTimestamp() });
   }
   await b.commit();
+  anotar('OT emitida', `OT ${datos.nro} · ${datos.linea} · ${datos.cuadrilla} · ${reclamos.length} reclamo${reclamos.length === 1 ? '' : 's'}`, ref.id);
   return ref.id;
 }
 
@@ -394,6 +442,7 @@ export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla }) {
   // En el portal real la cuenta la crea el Apps Script (el alta libre de cuentas está cerrada en Firebase).
   if (URL_ADMIN_USUARIOS) {
     const r = await llamarAdmin({ op: 'crear', usuario: String(usuario).trim().toLowerCase(), clave, nombre, rol, cuadrilla });
+    anotar('Usuario creado', `${nombre} (${usuario}) · ${rol}${cuadrilla ? ' · ' + cuadrilla : ''}`, r.uid);
     return r.uid;
   }
   // Entorno de prueba (sin Apps Script): se crea desde el navegador con una segunda instancia de Firebase
@@ -404,6 +453,7 @@ export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla }) {
       usuario: String(usuario).trim().toLowerCase(),
       nombre, rol, cuadrilla, activo: true, creado: serverTimestamp()
     });
+    anotar('Usuario creado', `${nombre} (${usuario}) · ${rol}${cuadrilla ? ' · ' + cuadrilla : ''}`, cred.user.uid);
     return cred.user.uid;
   } finally {
     await deleteApp(secundaria);
@@ -414,8 +464,10 @@ export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla }) {
  * @param {string} uid
  * @param {Partial<Usuario>} cambios
  */
-export function actualizarUsuario(uid, cambios) {
-  return updateDoc(doc(db, 'usuarios', uid), cambios);
+export async function actualizarUsuario(uid, cambios) {
+  await updateDoc(doc(db, 'usuarios', uid), cambios);
+  const texto = Object.entries(cambios).map(([k, v]) => k === 'activo' ? (v ? 'activado' : 'desactivado') : `${k}: ${v}`).join(' · ');
+  anotar('Usuario modificado', `${await nombreDe(uid)} · ${texto}`, uid);
 }
 
 /**
@@ -425,8 +477,12 @@ export function actualizarUsuario(uid, cambios) {
  * @param {string} uid
  * @param {string} [clave]
  */
-export function adminUsuario(op, uid, clave) {
-  return llamarAdmin({ op, uid, clave });
+export async function adminUsuario(op, uid, clave) {
+  const nombre = op === 'crear' ? '' : await nombreDe(uid);
+  const r = await llamarAdmin({ op, uid, clave });
+  if (op === 'clave') anotar('Contraseña cambiada', nombre, uid);
+  if (op === 'eliminar') anotar('Usuario eliminado', nombre, uid);
+  return r;
 }
 
 async function llamarAdmin(datos) {
@@ -630,22 +686,34 @@ async function llamarRemitos(cuerpo) {
  * @param {string} id
  * @param {Partial<Remito>} remito  lo que arma el formulario (el número y el resto los completa el Apps Script)
  */
-export function emitirRemito(id, remito) { return llamarRemitos({ op: 'emitir', id, remito }); }
+export async function emitirRemito(id, remito) {
+  const r = await llamarRemitos({ op: 'emitir', id, remito });
+  const d = remito.destino || /** @type {any} */ ({});
+  anotar('Remito emitido', `${(r && r.nro) || ''} · ${remito.tipoNombre || remito.tipo || ''} · ${d.nombre || d.senor || ''} · ${(remito.items || []).length} renglón(es)`, id);
+  return r;
+}
 
 /**
  * Anula un remito emitido y sin firmar (el script agrega los movimientos contrarios).
  * @param {string} id
  * @param {string} motivo
  */
-export function anularRemito(id, motivo) { return llamarRemitos({ op: 'anular', id, motivo }); }
+export async function anularRemito(id, motivo) {
+  const r = await llamarRemitos({ op: 'anular', id, motivo });
+  anotar('Remito anulado', `${(r && r.nro) || id} · motivo: ${motivo}`, id);
+  return r;
+}
 
 /**
  * Marca un remito como firmado (por ahora a mano; en la etapa 3, al subir el escaneo).
  * @param {string} id
  * @param {{uid: string, nombre: string}} quien
  */
-export function marcarRemitoFirmado(id, quien) {
-  return updateDoc(doc(db, 'remitos', id), { estado: 'firmado', firmadoPor: quien, firmadoEn: new Date().toISOString() });
+export async function marcarRemitoFirmado(id, quien) {
+  await updateDoc(doc(db, 'remitos', id), { estado: 'firmado', firmadoPor: quien, firmadoEn: new Date().toISOString() });
+  let nro = id;
+  try { const s = await getDoc(doc(db, 'remitos', id)); if (s.exists()) nro = s.data().nro || id; } catch (_) { /* sin dato */ }
+  anotar('Remito firmado', nro, id);
 }
 
 // ---------------- Datos de demostración (solo entorno de prueba) ----------------

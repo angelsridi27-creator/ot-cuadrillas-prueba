@@ -30,11 +30,45 @@ function formRecordatorio(r = null) {
       <label>Hora <span class="gris">(opcional)</span><input type="time" name="hora" value="${esc(r ? r.hora || '' : '')}"></label>
     </div>
     <textarea name="nota" maxlength="1000" rows="2" placeholder="Nota (opcional)" aria-label="Nota">${esc(r ? r.nota || '' : '')}</textarea>
+    ${!r && esSup() ? elegirDestinatarios() : ''}
     <div class="rec-form-botones">
       ${r ? '<button type="button" class="btn" data-accion="rec-cancelar">Cancelar</button>' : ''}
       <button type="submit" class="btn btn-primario">${r ? 'Guardar' : 'Agregar'}</button>
     </div>
   </form>`;
+}
+
+// Los supervisores pueden mandarle un recordatorio a otros usuarios (le aparece en su lista, con "De: …")
+function elegirDestinatarios() {
+  if (!S.recUsuarios) {
+    S.recUsuarios = [];
+    db.listarUsuarios().then(l => {
+      S.recUsuarios = l.filter(u => u.id !== (S.user && S.user.uid) && u.activo !== false && !u.demo);
+      const c = document.querySelector('[data-rec-para-lista]');
+      if (c) c.innerHTML = opcionesDestinatarios();
+    }).catch(() => {});
+  }
+  return `<details class="rec-para" data-rec-para>
+    <summary>Para: <span data-rec-para-resumen>solo yo</span></summary>
+    <label class="rec-para-yo"><input type="checkbox" name="para" value="yo" checked> Yo</label>
+    <div class="rec-para-lista" data-rec-para-lista>${opcionesDestinatarios()}</div>
+  </details>`;
+}
+function opcionesDestinatarios() {
+  const l = S.recUsuarios || [];
+  if (!l.length) return '<span class="chico gris">Cargando usuarios…</span>';
+  const rol = { supervisor: 'Supervisores', operario: 'Cuadrillas', inspector: 'Inspectores de poda' };
+  return Object.entries(rol).map(([k, t]) => {
+    const g = l.filter(u => u.rol === k);
+    return g.length ? `<fieldset><legend>${t}</legend>${g.map(u => `<label><input type="checkbox" name="para" value="${esc(u.id)}" data-nombre="${esc(u.nombre || u.usuario)}"> ${esc(u.nombre || u.usuario)}${u.cuadrilla ? ` <span class="gris chico">${esc(u.cuadrilla)}</span>` : ''}</label>`).join('')}</fieldset>` : '';
+  }).join('');
+}
+/** Actualiza el "Para: …" del formulario según lo tildado */
+function resumenDestinatarios() {
+  const marcados = [...document.querySelectorAll('[data-rec-para] input[name=para]:checked')];
+  const nombres = marcados.map(i => i.value === 'yo' ? 'yo' : i.dataset.nombre);
+  const s = document.querySelector('[data-rec-para-resumen]');
+  if (s) s.textContent = !nombres.length ? 'nadie' : nombres.length === 1 && nombres[0] === 'yo' ? 'solo yo' : nombres.length <= 3 ? nombres.join(', ') : `${nombres.length} personas`;
 }
 
 function itemRecordatorio(r, ahora) {
@@ -45,6 +79,7 @@ function itemRecordatorio(r, ahora) {
     <button class="rec-check" data-accion="rec-hecho" data-id="${esc(r.id)}" aria-pressed="${r.hecho ? 'true' : 'false'}" aria-label="${r.hecho ? 'Marcar como pendiente' : 'Marcar como hecho'}">${r.hecho ? icono.ok : ''}</button>
     <div class="rec-cuerpo">
       <strong>${esc(r.texto)}</strong>
+      ${r.de && r.de.uid !== (S.user && S.user.uid) ? `<span class="rec-de">De: ${esc(r.de.nombre)}</span>` : ''}
       <span class="rec-fecha">${e === 'vencido' ? 'Vencido · ' : ''}${esc(textoFechaRecordatorio(r, ahora))}</span>
       ${r.nota ? `<p class="rec-nota">${esc(r.nota)}</p>` : ''}
     </div>
@@ -79,7 +114,7 @@ function pintarRecordatorios() {
 function supRecordatorios() {
   S.recEditando = null;
   panelMain(`
-    <div class="panel-cab"><div><h1>Recordatorios</h1><p class="gris">Son personales: solo los ves vos.</p></div></div>
+    <div class="panel-cab"><div><h1>Recordatorios</h1><p class="gris">Son personales: solo los ves vos. También podés mandarle uno a otro usuario: le aparece en su lista.</p></div></div>
     <div class="rec-pagina">${formRecordatorio()}<div data-rec-lista>${listaRecordatorios()}</div></div>`);
 }
 
@@ -103,4 +138,4 @@ function iniciarRecordatorios(uid) {
   if (!S.recReloj) S.recReloj = setInterval(() => { actualizarGlobos(); if (!document.querySelector('.rec-editando, .rec-form :focus')) pintarRecordatorios(); }, 60000);
 }
 
-export { botonCampana, globoRec, supRecordatorios, actualizarGlobos, pintarRecordatorios, iniciarRecordatorios, vistaRecordatorios };
+export { resumenDestinatarios, botonCampana, globoRec, supRecordatorios, actualizarGlobos, pintarRecordatorios, iniciarRecordatorios, vistaRecordatorios };

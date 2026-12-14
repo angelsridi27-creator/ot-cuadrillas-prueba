@@ -4,6 +4,13 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.26.0', fecha: '2026-12-14', nombre: 'Excel, buscador y registro', cambios: [
+    { para: 'sup', txt: 'Todas las tablas del panel tienen un botón "Excel" para bajarlas como planilla (con filtros y fechas de verdad).' },
+    { para: 'sup', txt: 'Buscador arriba del menú: encuentra líneas, OT, vehículos, herramientas, pañol y remitos.' },
+    { para: 'sup', txt: 'Recordatorios para otros: al crear uno podés elegir a qué usuarios mandárselo (le aparece "De: tu nombre").' },
+    { para: 'todos', txt: 'Si un supervisor te manda un recordatorio, aparece en tu lista con su nombre.' },
+    { para: 'admin', txt: 'Registro de actividad (Configuración): quién emitió o cerró OT, remitos, usuarios, permisos y configuración. Se puede habilitar a un supervisor.' }
+  ] },
   { version: '1.25.1', fecha: '2026-12-14', nombre: 'Historial de vehículos en columnas', cambios: [
     { para: 'sup', txt: 'En la ficha de cada vehículo, el historial de reparaciones se ve en columnas como en la planilla: N°, turno, fuera de servicio, entregado, motivo, taller, remito y días. Lo que sigue en el taller se marca en ámbar.' }
   ] },

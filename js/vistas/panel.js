@@ -3,6 +3,9 @@ import { supErrores } from './errores.js';
 import { supTecnico } from './tecnico.js';
 import { supNovedades, enlaceVersion } from './novedades.js';
 import { supInicio } from './inicio.js';
+import { ponerBotonesExcel } from '../excel.js';
+import { supBuscar } from './buscar.js';
+import { supRegistro } from './registro.js';
 import * as db from '../db.js';
 import { fechaAR, textoPiquete, avancePorLinea } from '../logica.js';
 import { URL_APP_PODA, URL_TABLERO_LICENCIAS, TITULO_APP, FIRMA, ES_PRUEBA } from '../config.js';
@@ -48,6 +51,7 @@ function vistaSupervisor(seccion, id = '') {
     { id: 'config', titulo: 'Configuración', items: [
       ...(puede('usuarios') ? [['usuarios', 'Usuarios']] : []), ...(puede('colores') ? [['colores', 'Colores']] : []),
       ...(puede('opciones') ? [['opciones', 'Opciones']] : []),
+      ...(puede('registro') ? [['registro', 'Registro de actividad']] : []),
       ...(esDueno() ? [['tecnico', 'Panel técnico'], ['errores', 'Errores registrados']] : []),
       ...(ES_PRUEBA && esDueno() ? [['demo', 'Datos de demostración']] : [])] }
   ].filter(g => g.solo || g.items.length);
@@ -65,6 +69,7 @@ function vistaSupervisor(seccion, id = '') {
   <div class="panel">
     <nav class="panel-nav" aria-label="Secciones">
       <div class="panel-marca"><span class="marca-chica">EPEC · RAT</span><strong>${TITULO_APP}</strong><span class="firma-nav">${FIRMA}</span>${enlaceVersion('#/sup/novedades')}</div>
+      <form class="nav-buscar" data-form="buscar" role="search"><input type="search" name="q" placeholder="Buscar…" aria-label="Buscar en el portal" value="${seccion === 'buscar' ? esc(id) : ''}" autocomplete="off"></form>
       ${grupos.map(g => g.solo ? enlaceSimple(g.solo) : `
         <details class="menu-grupo" data-grupo="${g.id}" ${abierto(g) ? 'open' : ''}>
           <summary>${g.titulo}${g.id === 'herramientas' && puede('remitos') ? globoRem() : ''}</summary>
@@ -77,6 +82,9 @@ function vistaSupervisor(seccion, id = '') {
     </nav>
     <main class="panel-main" id="panel-main"><p class="nota">Cargando…</p></main>
   </div>`);
+  // Cada tabla del panel lleva su botón para bajarla a Excel (también las que se dibujan después)
+  const principal = document.getElementById('panel-main');
+  new MutationObserver(() => ponerBotonesExcel(principal)).observe(principal, { childList: true, subtree: true });
   // Tocar un grupo del menú abre su pantalla con todas sus opciones en tarjetas
   document.querySelectorAll('.menu-grupo > summary').forEach(sm => sm.addEventListener('click', e => {
     const gid = sm.parentElement.dataset.grupo;
@@ -89,12 +97,14 @@ function vistaSupervisor(seccion, id = '') {
   }
   if (seccion === 'novedades') return supNovedades();   // para todos los supervisores
   if (seccion === 'inicio') return supInicio();          // pantalla de bienvenida, para todos
+  if (seccion === 'buscar') return supBuscar(id);        // busca solo en lo que cada uno puede ver
   if (seccion === 'sin-acceso' || !puede(permisoDeSeccion(seccion))) {
     return panelMain(`<div class="vacio"><strong>Sin acceso</strong><span>${seccion === 'sin-acceso'
       ? 'Tu usuario todavía no tiene ninguna sección del panel habilitada.'
       : 'Tu usuario no tiene acceso a esta sección.'} Pedile al administrador que lo revise.</span></div>`);
   }
   if (seccion === 'recordatorios') return supRecordatorios();
+  if (seccion === 'registro') return supRegistro();
   if (seccion === 'inv') return supInventario(id);
   if (seccion === 'cargo') return supCargo(id);
   if (seccion === 'afuera') return supAfuera();
@@ -141,6 +151,7 @@ const DESC_SECCION = {
   remitosp: 'Los remitos emitidos desde el portal: sin firmar, firmados y anulados.',
   usuarios: 'Altas, roles y permisos de cada usuario.',
   colores: 'Colores de los estados en las OT y el mapa.',
+  registro: 'Quién hizo qué y cuándo: OT, remitos, usuarios, permisos y configuración.',
   opciones: 'Ajustes generales del portal.',
   tecnico: 'Versión de cada usuario, errores, sincronizaciones y copias de seguridad.',
   errores: 'Lo que falló en el portal de cada usuario, con la pantalla y la versión.',

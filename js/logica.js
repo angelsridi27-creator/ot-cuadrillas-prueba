@@ -341,7 +341,7 @@ export function podaPeligrosaDe(tramos) {
 export const PERMISOS_PANEL = [
   { grupo: 'Cuadrillas', items: [['ots', 'OT emitidas'], ['emitir', 'Emitir OT'], ['privada', 'Poda privada'], ['mis', 'Vista cuadrilla']] },
   { grupo: 'Planillas', items: [['planillasAdmin', 'Administrar planillas (agregar, editar, borrar)']] },
-  { grupo: 'Configuración', items: [['usuarios', 'Usuarios'], ['colores', 'Colores'], ['opciones', 'Opciones']] },
+  { grupo: 'Configuración', items: [['usuarios', 'Usuarios'], ['colores', 'Colores'], ['opciones', 'Opciones'], ['registro', 'Registro de actividad (quién hizo qué)']] },
   { grupo: 'Reclamos', items: [['mapa', 'Mapa de reclamos'], ['peligrosa', 'Poda peligrosa · Vanos peligrosos'], ['termo', 'Puntos calientes']] },
   { grupo: 'Privados', items: [['avance', 'Porcentaje de avance de poda']] },
   { grupo: 'Vehículos', items: [['vehiculos', 'Vehículos']] },
@@ -351,7 +351,7 @@ export const PERMISOS_PANEL = [
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
-export const PERMISOS_OPT_IN = ['remitos', 'remitosHist'];
+export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro'];
 
 /**
  * @param {Perfil|null} perfil
@@ -692,4 +692,21 @@ export function resumenClima(r) {
 export function saludoDeHora(fecha = new Date()) {
   const h = fecha.getHours();
   return h >= 6 && h < 13 ? 'Buen día' : h >= 13 && h < 20 ? 'Buenas tardes' : 'Buenas noches';
+}
+
+// ---------- Buscador general ----------
+
+/** Texto en minúsculas y sin acentos, para comparar */
+export const normalizar = t => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+
+/**
+ * ¿El texto tiene todas las palabras buscadas? (sin importar mayúsculas, acentos ni el orden)
+ * @param {string} texto
+ * @param {string} q
+ */
+export function coincideBusqueda(texto, q) {
+  const palabras = normalizar(q).split(' ').filter(Boolean);
+  if (!palabras.length) return false;
+  const t = normalizar(texto);
+  return palabras.every(p => t.includes(p));
 }

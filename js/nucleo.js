@@ -37,7 +37,7 @@ const planillasVisibles = () => (S.config.planillas || []).filter(p => puedeVerP
 const SECCIONES_PANEL = [['ots', 'ots'], ['emitir', 'emitir'], ['privada', 'privada'], ['mapa', 'mapa'], ['peligrosa', 'peligrosa'], ['avance', 'avance'],
   ['termo', 'termo'], ['vehiculos', 'vehiculos'],
   ['inv', 'inventario'], ['cargo', 'inventario'], ['afuera', 'inventario'], ['pertigas', 'pertigas'], ['panol', 'panol'], ['remito', 'remitos'], ['remitosp', 'remitos'], ['remitos', 'remitosHist'],
-  ['planillas', 'planillasAdmin'], ['usuarios', 'usuarios'], ['colores', 'colores'], ['opciones', 'opciones']];
+  ['planillas', 'planillasAdmin'], ['usuarios', 'usuarios'], ['colores', 'colores'], ['opciones', 'opciones'], ['registro', 'registro']];
 const permisoDeSeccion = s => (SECCIONES_PANEL.find(([k]) => k === s) || [s, s])[1];
 const primeraSeccion = () => {
   const s = SECCIONES_PANEL.find(([k, p]) => puede(p) && (k !== 'privada' || S.config.tachadoPodaPrivada));

@@ -30,10 +30,18 @@ export function doc(a, ...segs) {
   return { tipo: 'doc', col: segs.slice(0, -1).join('/'), id: segs[segs.length - 1] };
 }
 export function where(f, op, v) { return { f, op, v }; }
-export function query(c, ...w) { return { tipo: 'col', col: c.col, w: w.filter(x => x && x.op) }; }
+export function orderBy(f, dir = 'asc') { return { orden: f, dir }; }
+export function limit(n) { return { lim: n }; }
+export function query(c, ...w) {
+  const o = w.find(x => x && x.orden), l = w.find(x => x && x.lim);
+  return { tipo: 'col', col: c.col, w: w.filter(x => x && x.op), orden: o, lim: l && l.lim };
+}
 const pasa = (d, w) => (w || []).every(({ f, op, v }) => op === '==' ? d[f] === v : op === '!=' ? d[f] !== v : op === 'in' ? v.includes(d[f]) : true);
 function docsDe(q) {
-  return Object.entries(DB[q.col] || {}).filter(([, d]) => pasa(d, q.w)).map(([id, d]) => ({
+  let e = Object.entries(DB[q.col] || {}).filter(([, d]) => pasa(d, q.w));
+  if (q.orden) { const f = q.orden.orden, s = q.orden.dir === 'desc' ? -1 : 1; e.sort((a, b) => (a[1][f] > b[1][f] ? 1 : a[1][f] < b[1][f] ? -1 : 0) * s); }
+  if (q.lim) e = e.slice(0, q.lim);
+  return e.map(([id, d]) => ({
     id, ref: { tipo: 'doc', col: q.col, id }, data: () => copia(d), exists: () => true, metadata: { hasPendingWrites: false } }));
 }
 function snap(r) {
@@ -57,6 +65,7 @@ export async function getDoc(r) { return snap(r); }
 export async function getDocs(q) { return snap(q); }
 export async function updateDoc(r, c) { aplicar(r, c); setTimeout(emitir, 5); }
 export async function setDoc(r, c, o) { aplicar(r, c, !(o && o.merge)); setTimeout(emitir, 5); }
+export async function addDoc(c, d) { const r = doc(c); aplicar(r, d, true); setTimeout(emitir, 5); return r; }
 export async function deleteDoc(r) { if (DB[r.col]) delete DB[r.col][r.id]; setTimeout(emitir, 5); }
 export function writeBatch() {
   const ops = [];

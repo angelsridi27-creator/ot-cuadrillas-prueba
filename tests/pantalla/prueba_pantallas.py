@@ -97,6 +97,8 @@ class PruebasDePantalla(unittest.TestCase):
             if local and 'pdf-lib' in url:
                 return route.fulfill(path=local, content_type='text/javascript')
             return route.continue_()
+        if url.startswith('https://fonts.googleapis.com/') or url.startswith('https://fonts.gstatic.com/'):   # tipografía: sin red
+            return route.fulfill(body='', content_type='text/css')
         if url.startswith('https://api.open-meteo.com/'):   # clima de mentira para la pantalla de inicio
             return route.fulfill(body=json.dumps(CLIMA_FALSO), content_type='application/json')
         if any(h in url for h in PROHIBIDOS):

@@ -132,7 +132,7 @@ function iniciarRecordatorios(uid) {
   if (S.recSub) { S.recSub(); S.recSub = null; }
   S.rec = [];
   if (!uid) return actualizarGlobos();
-  S.recSub = db.escucharRecordatorios(uid, lista => { S.rec = lista; actualizarGlobos(); pintarRecordatorios(); },
+  S.recSub = db.escucharRecordatorios(uid, lista => { S.rec = lista; actualizarGlobos(); pintarRecordatorios(); document.dispatchEvent(new Event('recordatorios')); },
     err => console.warn('recordatorios', err));
   // Al pasar la hora o el día, un recordatorio "próximo" pasa a "hoy" o "vencido"
   if (!S.recReloj) S.recReloj = setInterval(() => { actualizarGlobos(); if (!document.querySelector('.rec-editando, .rec-form :focus')) pintarRecordatorios(); }, 60000);

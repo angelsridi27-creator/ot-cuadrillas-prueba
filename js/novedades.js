@@ -4,6 +4,11 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.27.0', fecha: '2026-12-14', nombre: 'Nuevo diseño', cambios: [
+    { para: 'todos', txt: 'Nuevo diseño del portal: colores, tipografía y modo oscuro renovados.' },
+    { para: 'sup', txt: 'Menú lateral nuevo: secciones Operación, Recursos y Sistema, con íconos, buscador y tu usuario abajo.' },
+    { para: 'sup', txt: 'Inicio rediseñado: portada con el clima integrado, accesos grandes y tus recordatorios de hoy al costado.' }
+  ] },
   { version: '1.26.0', fecha: '2026-12-14', nombre: 'Excel, buscador y registro', cambios: [
     { para: 'sup', txt: 'Todas las tablas del panel tienen un botón "Excel" para bajarlas como planilla (con filtros y fechas de verdad).' },
     { para: 'sup', txt: 'Buscador arriba del menú: encuentra líneas, OT, vehículos, herramientas, pañol y remitos.' },

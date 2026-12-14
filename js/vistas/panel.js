@@ -20,6 +20,23 @@ import { navegar } from '../main.js';
 
 // ---------------- Vistas: supervisor ----------------
 
+// Íconos del menú (trazo, 24×24)
+const ICONOS_NAV = {
+  inicio: 'M3 11 12 3l9 8v10h-6v-6H9v6H3z',
+  recordatorios: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+  cuadrillas: 'M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01',
+  reclamos: 'M9 3 3 6v15l6-3 6 3 6-3V3l-6 3zM9 3v15M15 6v15',
+  privados: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  vehiculos: 'M3 13l2-6h11l3 6v5H3zM7.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4M16.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
+  herramientas: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z',
+  planillas: 'M4 4h16v16H4zM4 10h16M10 4v16',
+  config: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1',
+  buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-3.5-3.5',
+  poda: 'M12 22V12M12 12C12 7 8 4 4 4c0 5 3 8 8 8zM12 12c0-4 3-7 8-7 0 4-3 7-8 7z',
+  licencias: 'M8 2v4M16 2v4M3 9h18M5 5h14v16H5z',
+  punto: 'M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2'
+};
+
 function vistaSupervisor(seccion, id = '') {
   asegurarRemitos();
   // Entrada por defecto (OT emitidas) sin permiso: se va a la primera sección que sí tenga
@@ -28,13 +45,10 @@ function vistaSupervisor(seccion, id = '') {
   const grupos = [
     { id: 'inicio', solo: ['inicio', 'Inicio'], items: [] },
     { id: 'recordatorios', solo: ['recordatorios', `Recordatorios${globoRec()}`], items: [] },
-    { id: 'cuadrillas', titulo: 'Cuadrillas', items: [
+    { id: 'cuadrillas', sec: 'Operación', titulo: 'Cuadrillas y OT', items: [
       ...(puede('ots') ? [['ots', 'OT emitidas']] : []), ...(puede('emitir') ? [['emitir', 'Emitir OT']] : []),
       ...(S.config.tachadoPodaPrivada && puede('privada') ? [['privada', `Poda privada${S.nRevisar ? ' · ' + S.nRevisar : ''}`]] : []),
       ...(puede('mis') ? [['#/mis', 'Vista cuadrilla']] : [])] },
-    { id: 'planillas', titulo: 'Planillas', items: [
-      ...planillasVisibles().map(p => [p.url, `${esc(p.nombre || 'Planilla')} ↗`]),
-      ...(puede('planillasAdmin') ? [['planillas', S.config.planillas && S.config.planillas.length ? 'Administrar planillas' : '+ Agregar planillas']] : [])] },
     { id: 'reclamos', titulo: 'Reclamos', items: [
       ...(puede('mapa') ? [['mapa', 'Mapa de reclamos']] : []),
       ...(puede('peligrosa') ? [{ sub: 'poda', titulo: 'Poda peligrosa', items: [['peligrosa', 'Vanos peligrosos']] }] : []),
@@ -42,13 +56,16 @@ function vistaSupervisor(seccion, id = '') {
     // Trabajos que hacen empresas privadas (por ahora, la certificación de poda)
     { id: 'privados', titulo: 'Privados', items: [
       ...(puede('avance') ? [['avance', 'Porcentaje de avance de poda']] : [])] },
-    ...(puede('vehiculos') ? [{ id: 'vehiculos', solo: ['vehiculos', 'Vehículos'], items: [] }] : []),
-    { id: 'herramientas', titulo: 'Herramientas y pañol', items: [
+    ...(puede('vehiculos') ? [{ id: 'vehiculos', sec: 'Recursos', solo: ['vehiculos', 'Vehículos'], items: [] }] : []),
+    { id: 'herramientas', sec: puede('vehiculos') ? '' : 'Recursos', titulo: 'Herramientas y pañol', items: [
       ...(puede('inventario') ? [['inv', 'Inventario'], ['cargo', 'A cargo de…'], ['afuera', 'Afuera y a reparar']] : []),
       ...(puede('pertigas') ? [['pertigas', 'Pértigas']] : []), ...(puede('panol') ? [['panol', 'Pañol']] : []),
       ...(puede('remitos') ? [['remito', 'Emitir remito'], ['remitosp', `Remitos${globoRem()}`]] : []),
       ...(puede('remitosHist') ? [['remitos', 'Remitos históricos']] : [])] },
-    { id: 'config', titulo: 'Configuración', items: [
+    { id: 'planillas', titulo: 'Planillas', items: [
+      ...planillasVisibles().map(p => [p.url, `${esc(p.nombre || 'Planilla')} ↗`]),
+      ...(puede('planillasAdmin') ? [['planillas', S.config.planillas && S.config.planillas.length ? 'Administrar planillas' : '+ Agregar planillas']] : [])] },
+    { id: 'config', sec: 'Sistema', titulo: 'Configuración', items: [
       ...(puede('usuarios') ? [['usuarios', 'Usuarios']] : []), ...(puede('colores') ? [['colores', 'Colores']] : []),
       ...(puede('opciones') ? [['opciones', 'Opciones']] : []),
       ...(puede('registro') ? [['registro', 'Registro de actividad']] : []),
@@ -64,21 +81,31 @@ function vistaSupervisor(seccion, id = '') {
     : k.startsWith('#')
     ? `<a href="${k}">${t}</a>`
     : `<a href="#/sup/${k}" ${k === seccion ? 'aria-current="page"' : ''}>${t}</a>`;
+  const ic = n => `<svg class="nav-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONOS_NAV[n] || ICONOS_NAV.punto}"/></svg>`;
+  const nombre = (S.perfil && S.perfil.nombre) || 'Administrador';
+  const iniciales = nombre.split(/\s+/).filter(p => /^[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(p)).slice(0, 2).map(p => p[0].toUpperCase()).join('') || 'A';
   const abierto = g => (seccion === 'g-' + g.id && !matchMedia('(max-width: 760px)').matches) || g.items.some(it => it.sub ? it.items.some(([k]) => k === seccion) : it[0] === seccion); // se abre solo el grupo de la sección actual
   render(`
   <div class="panel">
     <nav class="panel-nav" aria-label="Secciones">
-      <div class="panel-marca"><span class="marca-chica">EPEC · RAT</span><strong>${TITULO_APP}</strong><span class="firma-nav">${FIRMA}</span>${enlaceVersion('#/sup/novedades')}</div>
-      <form class="nav-buscar" data-form="buscar" role="search"><input type="search" name="q" placeholder="Buscar…" aria-label="Buscar en el portal" value="${seccion === 'buscar' ? esc(id) : ''}" autocomplete="off"></form>
-      ${grupos.map(g => g.solo ? enlaceSimple(g.solo) : `
+      <div class="panel-marca">
+        <img class="marca-icono" src="icons/icono.svg" alt="" width="36" height="36">
+        <div><strong>${TITULO_APP}</strong><span class="marca-chica">EPEC · Redes de Alta Tensión</span><span class="firma-nav">${FIRMA}</span>${enlaceVersion('#/sup/novedades')}</div>
+      </div>
+      <form class="nav-buscar" data-form="buscar" role="search">${ic('buscar')}<input type="search" name="q" placeholder="Buscar…" aria-label="Buscar en el portal" value="${seccion === 'buscar' ? esc(id) : ''}" autocomplete="off"></form>
+      ${grupos.map(g => (g.sec ? `<div class="nav-sec">${g.sec}</div>` : '') + (g.solo ? enlaceSimple([g.solo[0], ic(g.id) + `<span>${g.solo[1]}</span>`]) : `
         <details class="menu-grupo" data-grupo="${g.id}" ${abierto(g) ? 'open' : ''}>
-          <summary>${g.titulo}${g.id === 'herramientas' && puede('remitos') ? globoRem() : ''}</summary>
+          <summary>${ic(g.id)}<span>${g.titulo}</span>${g.id === 'herramientas' && puede('remitos') ? globoRem() : ''}</summary>
           <div class="menu-items">${g.items.map(enlace).join('')}</div>
-        </details>`).join('')}
-      ${puede('appPoda') ? `<a href="${URL_APP_PODA}" target="_blank" rel="noopener">App de poda ↗</a>` : ''}
-      ${puede('licencias') ? `<a href="${URL_TABLERO_LICENCIAS}" target="_blank" rel="noopener">Tablero de licencias ↗</a>` : ''}
-      <button class="panel-tema" data-accion="tema" aria-label="${temaActual() === 'oscuro' ? 'Pasar a modo claro' : 'Pasar a modo oscuro'}">${contenidoBotonTema(false)}</button>
-      <button class="panel-salir" data-accion="salir">${icono.salir} Salir</button>
+        </details>`)).join('')}
+      ${puede('appPoda') ? `<a href="${URL_APP_PODA}" target="_blank" rel="noopener">${ic('poda')}<span>App de poda ↗</span></a>` : ''}
+      ${puede('licencias') ? `<a href="${URL_TABLERO_LICENCIAS}" target="_blank" rel="noopener">${ic('licencias')}<span>Tablero de licencias ↗</span></a>` : ''}
+      <div class="nav-usuario">
+        <span class="nav-avatar" aria-hidden="true">${esc(iniciales)}</span>
+        <div class="nav-quien"><strong>${esc(nombre)}</strong><span>${esDueno() ? 'Administrador' : 'Supervisor'}</span></div>
+        <button class="panel-tema btn-icono" data-accion="tema" aria-label="${temaActual() === 'oscuro' ? 'Pasar a modo claro' : 'Pasar a modo oscuro'}">${contenidoBotonTema(true)}</button>
+        <button class="panel-salir btn-icono" data-accion="salir" aria-label="Salir" title="Salir">${icono.salir}</button>
+      </div>
     </nav>
     <main class="panel-main" id="panel-main"><p class="nota">Cargando…</p></main>
   </div>`);

@@ -51,6 +51,7 @@ function vistaSupervisor(seccion, id = '') {
   const enlace = it => it.sub
     ? `<details class="menu-sub" ${it.items.some(([k]) => k === seccion) ? 'open' : ''}><summary>${it.titulo}</summary><div class="menu-items">${it.items.map(enlace).join('')}</div></details>`
     : enlaceSimple(it);
+  /** @param {string[]} par  [destino, texto] */
   const enlaceSimple = ([k, t]) => /^https?:/i.test(k)
     ? `<a href="${esc(k)}" target="_blank" rel="noopener">${t}</a>`
     : k.startsWith('#')

@@ -14,7 +14,7 @@ const botonCampana = () => `<a class="btn-icono campana" href="#/rec" aria-label
 
 function actualizarGlobos() {
   const n = alertasRecordatorios(S.rec);
-  document.querySelectorAll('[data-globo-rec]').forEach(g => { g.textContent = n; g.hidden = !n; });
+  document.querySelectorAll('[data-globo-rec]').forEach(g => { g.textContent = String(n); g.hidden = !n; });
   // Número en el ícono de la app instalada (en los teléfonos y computadoras que lo permiten)
   try { if ('setAppBadge' in navigator) { n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (_) { /* no disponible */ }
 }

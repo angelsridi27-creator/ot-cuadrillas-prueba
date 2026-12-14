@@ -33,7 +33,7 @@ async function descargarPdfRemito(r) {
   try {
     const { generarPdfRemito } = await import('../pdf-remito.js');
     const bytes = await generarPdfRemito(r);
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (bytes)], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = url; a.download = `${r.nro}.pdf`;
     document.body.appendChild(a); a.click(); a.remove();
@@ -123,7 +123,7 @@ function pintarResultadosRN() {
   const ya = new Set(S.rn.items.map(it => it.k === 'hta' ? 'h' + it.id : it.k === 'panol' ? 'p' + it.m : ''));
   const empieza = h => sin(h.c).startsWith(qs) ? -1 : 0;
   const htas = todasHtas().filter(h => !ya.has('h' + h.id) && coincide(h.c, h.d, h.det))
-    .sort((a, b) => (a.e === 'BAJA') - (b.e === 'BAJA') || empieza(a) - empieza(b) || a.c.localeCompare(b.c)).slice(0, 8);
+    .sort((a, b) => Number(a.e === 'BAJA') - Number(b.e === 'BAJA') || empieza(a) - empieza(b) || a.c.localeCompare(b.c)).slice(0, 8);
   const pan = ((S.panol && S.panol.stock) || []).filter(x => !ya.has('p' + x.m) && coincide(x.m, x.d)).slice(0, 6);
   el.innerHTML = `<ul class="rem-res">
     ${htas.map(h => `<li><button type="button" data-accion="rn-add" data-k="hta" data-v="${esc(h.id)}" ${h.e === 'BAJA' ? 'disabled' : ''}>

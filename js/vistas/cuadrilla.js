@@ -44,6 +44,7 @@ function barraAvance(ot) {
 
 function vistaMisOts() {
   const p = S.perfil;
+  /** @param {OT[]|null} ots */
   const pintar = (ots, cargando = false) => {
     const abiertas = (ots || []).filter(o => o.estado !== 'cerrada');
     render(`
@@ -166,6 +167,7 @@ function pintarOt() {
           <div class="grilla">
             ${g.items.map(it => {
               const m = marcas[it.rid];
+              /** @type {string} */
               let e = estadoMarca(m);
               const pv = e !== 'realizado' ? privadoDe(ot, it.rid) : null;
               if (pv) e = 'privado';

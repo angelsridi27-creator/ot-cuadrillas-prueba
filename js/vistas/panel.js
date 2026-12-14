@@ -1,6 +1,7 @@
 // Panel del supervisor: menú, enrutado de secciones y pantallas de grupo.
 import { supErrores } from './errores.js';
 import { supTecnico } from './tecnico.js';
+import { supNovedades, enlaceVersion } from './novedades.js';
 import * as db from '../db.js';
 import { fechaAR, textoPiquete, avancePorLinea } from '../logica.js';
 import { URL_APP_PODA, URL_TABLERO_LICENCIAS, TITULO_APP, FIRMA, ES_PRUEBA } from '../config.js';
@@ -59,7 +60,7 @@ function vistaSupervisor(seccion, id = '') {
   render(`
   <div class="panel">
     <nav class="panel-nav" aria-label="Secciones">
-      <div class="panel-marca"><span class="marca-chica">EPEC · RAT</span><strong>${TITULO_APP}</strong><span class="firma-nav">${FIRMA}</span></div>
+      <div class="panel-marca"><span class="marca-chica">EPEC · RAT</span><strong>${TITULO_APP}</strong><span class="firma-nav">${FIRMA}</span>${enlaceVersion('#/sup/novedades')}</div>
       ${grupos.map(g => g.solo ? enlaceSimple(g.solo) : `
         <details class="menu-grupo" data-grupo="${g.id}" ${abierto(g) ? 'open' : ''}>
           <summary>${g.titulo}${g.id === 'herramientas' && puede('remitos') ? globoRem() : ''}</summary>
@@ -82,6 +83,7 @@ function vistaSupervisor(seccion, id = '') {
     const g = grupos.find(x => 'g-' + x.id === seccion && !x.solo);
     return g ? supGrupo(g) : navegar('#/sup/' + primeraSeccion());
   }
+  if (seccion === 'novedades') return supNovedades();   // para todos los supervisores
   if (seccion === 'sin-acceso' || !puede(permisoDeSeccion(seccion))) {
     return panelMain(`<div class="vacio"><strong>Sin acceso</strong><span>${seccion === 'sin-acceso'
       ? 'Tu usuario todavía no tiene ninguna sección del panel habilitada.'

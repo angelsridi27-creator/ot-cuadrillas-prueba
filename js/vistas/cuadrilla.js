@@ -3,6 +3,7 @@ import * as db from '../db.js';
 import { agruparPorCategoria, jornadasDeOT, jornadaDeFecha, hoyISO, fechaAR, fondoPrioridad, avanceOT, categoriaOT, MAX_JORNADAS, estadoMarca, MOTIVOS_PROCESO, privadoDe, textoPiquete, resumenPrivados } from '../logica.js';
 import { FIRMA } from '../config.js';
 import { S, app, temaActual, contenidoBotonTema, esc, esSup, render, conservarScroll, pend, icono, avisoConexion, avisoInstalar } from '../nucleo.js';
+import { enlaceVersion } from './novedades.js';
 import { vistaCargando } from './acceso.js';
 import { botonCampana } from './recordatorios.js';
 import { navegar } from '../main.js';
@@ -70,6 +71,7 @@ function vistaMisOts() {
             <div class="chips">${chipsJornadas(ot)}</div>
           </a>`;
         }).join('')}
+        <p class="pie-version">${enlaceVersion('#/novedades')}</p>
       </main>
     </div>`);
   };

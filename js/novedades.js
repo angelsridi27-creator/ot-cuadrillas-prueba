@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.24.2', fecha: '2026-12-14', nombre: 'Menú Privados', cambios: [
+    { para: 'sup', txt: 'Nuevo grupo Privados en el menú: el Porcentaje de avance de poda pasó ahí (antes estaba en Reclamos > Poda peligrosa).' }
+  ] },
   { version: '1.24.1', fecha: '2026-12-14', nombre: 'Control de tipos', cambios: [
     { para: 'sup', txt: 'Al editar el nombre o el link de una planilla del menú ya no se pierde a qué supervisores estaba oculta.' },
     { para: 'admin', txt: 'GitHub revisa en cada cambio que el código use bien los datos (OT, remitos, usuarios…) con TypeScript.' }

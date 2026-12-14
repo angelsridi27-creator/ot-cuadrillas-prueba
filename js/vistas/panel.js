@@ -32,10 +32,11 @@ function vistaSupervisor(seccion, id = '') {
       ...(puede('planillasAdmin') ? [['planillas', S.config.planillas && S.config.planillas.length ? 'Administrar planillas' : '+ Agregar planillas']] : [])] },
     { id: 'reclamos', titulo: 'Reclamos', items: [
       ...(puede('mapa') ? [['mapa', 'Mapa de reclamos']] : []),
-      ...(puede('peligrosa') || puede('avance') ? [{ sub: 'poda', titulo: 'Poda peligrosa', items: [
-        ...(puede('peligrosa') ? [['peligrosa', 'Vanos peligrosos']] : []),
-        ...(puede('avance') ? [['avance', 'Porcentaje de avance']] : [])] }] : []),
+      ...(puede('peligrosa') ? [{ sub: 'poda', titulo: 'Poda peligrosa', items: [['peligrosa', 'Vanos peligrosos']] }] : []),
       ...(puede('termo') ? [['termo', 'Puntos calientes']] : [])] },
+    // Trabajos que hacen empresas privadas (por ahora, la certificación de poda)
+    { id: 'privados', titulo: 'Privados', items: [
+      ...(puede('avance') ? [['avance', 'Porcentaje de avance de poda']] : [])] },
     ...(puede('vehiculos') ? [{ id: 'vehiculos', solo: ['vehiculos', 'Vehículos'], items: [] }] : []),
     { id: 'herramientas', titulo: 'Herramientas y pañol', items: [
       ...(puede('inventario') ? [['inv', 'Inventario'], ['cargo', 'A cargo de…'], ['afuera', 'Afuera y a reparar']] : []),
@@ -205,7 +206,7 @@ function pintarAvance(tramos) {
     // solo lo certificado; el resto de la barra queda gris
     const barra = l => `<div class="av-barra" role="img" aria-label="${l.pct}% certificado"><span style="width:${l.cert / l.total * 100}%;background:#1D4ED8"></span></div>`;
     panelMain(`
-      <div class="panel-cab"><div><h1>Porcentaje de avance</h1>
+      <div class="panel-cab"><div><h1>Porcentaje de avance de poda</h1>
         <p class="gris">Vanos certificados sobre el total de vanos de poda de cada línea, según la app de poda. Se actualiza en vivo.</p></div></div>
       <section class="tarjeta av-total">
         <div class="fila-esp"><strong>Total · ${tot.cert} de ${tot.total} vanos certificados</strong><span class="av-pct">${pctTot}%</span></div>

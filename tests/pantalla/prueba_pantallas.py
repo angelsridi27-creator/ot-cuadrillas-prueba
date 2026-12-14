@@ -35,7 +35,7 @@ DUENO = {'uid': 'u-angelsridi27@gmail.com', 'email': 'angelsridi27@gmail.com'}
 PROHIBIDOS = ('gstatic.com', 'googleapis.com', 'firebaseio.com', 'script.google.com', 'firebaseapp.com')
 SECCIONES = ['ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados']
 
 
 class _Servidor(http.server.SimpleHTTPRequestHandler):
@@ -295,6 +295,13 @@ class PruebasDePantalla(unittest.TestCase):
         p.click('[data-form=planilla] [type=submit]')
         p.wait_for_function("window.__DB.config.general.planillas[0].nombre === 'APP_Poda (editada)'")
         self.assertEqual(p.evaluate("window.__DB.config.general.planillas[0].id"), 'P1')
+
+    def test_menu_privados(self):
+        # El avance de poda lo hace un privado: va en su propio grupo, no dentro de Reclamos
+        p = self.abrir()
+        self.ir(p, '#/sup/avance')
+        self.assertIn('Porcentaje de avance de poda', p.inner_text('.panel-nav [data-grupo=privados]'))
+        self.assertNotIn('avance', p.inner_text('.panel-nav [data-grupo=reclamos]').lower())
 
     def test_supervisor_sin_permiso_no_ve_remitos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})

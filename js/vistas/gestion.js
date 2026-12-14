@@ -15,7 +15,7 @@ function supPeligrosa() {
     panelMain(`
       <div class="panel-cab"><div><h1>Poda peligrosa${n ? ' · ' + n + ' vano' + (n === 1 ? '' : 's') : ''}</h1>
         <p class="gris">Vanos en poda cerca, muy cerca y en altura de todas las zonas, según la app de poda.${puede('appPoda') ? ' Tocá un tramo para verlo en la app de poda.' : ''}</p></div></div>
-      ${n ? `<div class="pel-resumen">${porEstado.map(e => `<span class="pel-chip" style="--c:${e.color}"><b>${e.n}</b> ${esc(e.corto)}</span>`).join('')}</div>`
+      ${n ? `<div class="kpis-portal">${kpiFijo('Vanos en total', n, '#0F1A16', zonas.length + ' zona' + (zonas.length === 1 ? '' : 's'))}${porEstado.map(e => kpiFijo(e.corto, e.n, e.color)).join('')}</div>`
         : '<div class="vacio"><strong>No hay poda peligrosa</strong><span>Ningún vano de poda está en cerca, muy cerca o en altura.</span></div>'}
       ${zonas.map(z => {
         const deZona = lista.filter(x => (x.t.zona || 'Sin zona') === z);
@@ -41,6 +41,9 @@ function supPeligrosa() {
   panelMain('<p class="nota">Cargando…</p>');
   S.subs.push(db.escucharPodaTramos(pintar, err => panelMain(`<p class="error">${esc(err.message)}</p>`)));
 }
+
+/** Tarjeta con un número (sin filtro), del diseño nuevo. */
+const kpiFijo = (nombre, valor, color, detalle = '') => `<div class="kpi-portal kpi-fijo kpi-color" style="--c:${color}"><span>${esc(nombre)}</span><strong>${valor}</strong>${detalle ? `<small>${esc(detalle)}</small>` : ''}</div>`;
 
 const panelMain = html => { const m = document.getElementById('panel-main'); if (m) m.innerHTML = html; };
 
@@ -68,8 +71,17 @@ function supOts() {
       <thead><tr><th>Nro.</th><th>Línea</th><th>Cuadrilla</th><th>Emitida</th><th>Avance</th><th><span class="sr">Acciones</span></th></tr></thead>
       <tbody>${lista.map(fila).join('')}</tbody></table></div>`;
     S.listaOts = ots;
+    const av = abiertas.map(avanceOT);
+    const tot = av.reduce((a, x) => ({ t: a.t + x.total, h: a.h + x.hechos + x.privados, p: a.p + x.prioPendientes, e: a.e + x.enProceso }), { t: 0, h: 0, p: 0, e: 0 });
     panelMain(`
-      <div class="panel-cab"><h1>Órdenes de trabajo</h1><a class="btn btn-primario" href="#/sup/emitir">Emitir OT</a></div>
+      <div class="panel-cab"><div><h1>Órdenes de trabajo</h1><p class="gris">Las OT emitidas a las cuadrillas y lo que van tachando.</p></div><a class="btn btn-primario" href="#/sup/emitir">Emitir OT</a></div>
+      <div class="kpis-portal">
+        ${kpiFijo('OT abiertas', abiertas.length, '#0B5D44')}
+        ${kpiFijo('Avance de las abiertas', (tot.t ? Math.round(tot.h / tot.t * 100) : 0) + '%', '#1F5FA8', `${tot.h} de ${tot.t} reclamos`)}
+        ${kpiFijo('En proceso', tot.e, '#8A5300')}
+        ${kpiFijo('Prioritarios pendientes', tot.p, tot.p ? '#B3261E' : '#53625C')}
+        ${kpiFijo('OT cerradas', cerradas.length, '#53625C')}
+      </div>
       <h2>Abiertas (${abiertas.length})</h2>
       ${abiertas.length ? tabla(abiertas) : '<p class="nota">No hay OT abiertas.</p>'}
       <h2>Cerradas (${cerradas.length})</h2>
@@ -303,4 +315,4 @@ function supColores() {
     </form>`);
 }
 
-export { supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores, pintarEmitir };
+export { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores, pintarEmitir };

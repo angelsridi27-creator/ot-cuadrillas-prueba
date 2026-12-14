@@ -8,7 +8,7 @@ import { pintarOt, zonaEnvioCierre } from './vistas/cuadrilla.js';
 import { pintarAvance } from './vistas/panel.js';
 import { pintarTermo, pintarVehiculos } from './vistas/portal.js';
 import { actualizarGlobos, pintarRecordatorios, iniciarRecordatorios, resumenDestinatarios } from './vistas/recordatorios.js';
-import { pintarInventario, pintarPanol, pintarRemitosHist } from './vistas/herramientas.js';
+import { pintarInventario, pintarPanol, pintarRemitosHist, descargarPdfCargo } from './vistas/herramientas.js';
 import { descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos } from './vistas/remitos.js';
 import { accionDemo } from './vistas/demo.js';
 import { pintarErrores, idsErrores } from './vistas/errores.js';
@@ -61,6 +61,7 @@ app.addEventListener('click', async e => {
     pintarErrores(); return;
   }
   if (acc === 'registro-actualizar') { supRegistro(); return; }
+  if (acc === 'cargo-pdf') { el.disabled = true; await descargarPdfCargo(el.dataset.ubic || ''); el.disabled = false; return; }
   if (acc === 'menu-movil' || acc === 'menu-cerrar') {
     const p = document.querySelector('.panel');
     const abrir = acc === 'menu-movil' && !(p && p.classList.contains('menu-abierto'));

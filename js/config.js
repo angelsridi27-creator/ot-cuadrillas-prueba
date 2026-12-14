@@ -44,6 +44,7 @@ export const URL_ADMIN_USUARIOS = ES_PRUEBA ? '' : 'https://script.google.com/ma
 
 // Nombre de la app y firma
 export const TITULO_APP = 'Portal de Mantenimiento · CBA';
-export const FIRMA = 'Desarrollado por Angel Sridi';
+export const NOMBRE_DUENO = 'Angel Sridi';
+export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 
-export const VERSION_APP = '1.28.0';
+export const VERSION_APP = '1.28.1';

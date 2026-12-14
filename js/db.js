@@ -9,7 +9,7 @@ import {
   doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot as onSnapshotFb, collection, query, where,
   writeBatch, serverTimestamp, deleteField, deleteDoc, addDoc, orderBy, limit
 } from 'firebase/firestore';
-import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA } from './config.js';
+import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA, NOMBRE_DUENO } from './config.js';
 
 // Escuchas en vivo: si una falla y nadie la atiende (o falla por algo que no sea un permiso esperado),
 // se avisa al registro de errores (js/errores.js) además de llamar al manejador propio.
@@ -108,10 +108,14 @@ export async function obtenerPerfil(user) {
   }
   const esAdmin = (user.email || '').toLowerCase() === CORREO_ADMIN;
   if (!datos && esAdmin) {
-    datos = { nombre: 'Supervisor', usuario: user.email, rol: 'supervisor', cuadrilla: '', activo: true };
+    datos = { nombre: NOMBRE_DUENO, usuario: user.email, rol: 'supervisor', cuadrilla: '', activo: true };
   }
   if (!datos) return null;
-  if (esAdmin) datos.rol = 'supervisor';
+  if (esAdmin) {
+    datos.rol = 'supervisor';
+    // la cuenta del administrador no tiene nombre propio en la base: se saluda con su nombre real
+    if (!datos.nombre || /^(supervisor|administrador)$/i.test(String(datos.nombre).trim())) datos.nombre = NOMBRE_DUENO;
+  }
   return { uid: user.uid, email: user.email, ...datos };
 }
 

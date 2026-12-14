@@ -15,7 +15,7 @@ import { globoRec, supRecordatorios } from './recordatorios.js';
 import { supInventario, supCargo, supAfuera, supPertigas, supPanol, supRemitosHist } from './herramientas.js';
 import { globoRem, asegurarRemitos, supRemitoNuevo, supRemitos } from './remitos.js';
 import { supDemo } from './demo.js';
-import { supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
+import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
 
 // ---------------- Vistas: supervisor ----------------
@@ -41,7 +41,8 @@ const ICONOS_NAV = {
 // Cabecera de cada pantalla: el grupo del menú arriba del título (ej.: "Cuadrillas y OT" sobre "Órdenes de trabajo")
 function ponerEtiquetaGrupo(cont, grupo) {
   const h1 = cont.querySelector('.panel-cab h1');
-  if (!grupo || !h1 || (h1.previousElementSibling && h1.previousElementSibling.classList.contains('cab-grupo'))) return;
+  const antes = h1 && h1.previousElementSibling;
+  if (!grupo || !h1 || (antes && (antes.classList.contains('cab-grupo') || antes.classList.contains('etiqueta')))) return;
   const e = document.createElement('span');
   e.className = 'cab-grupo';
   e.textContent = grupo;
@@ -268,17 +269,25 @@ function pintarAvance(tramos) {
     S.avanceTramos = tramos;
     const q = (S.avanceBuscar || '').toLowerCase();
     let lista = avancePorLinea(tramos);
+    const todas = lista;
     const tot = lista.reduce((a, l) => ({ total: a.total + l.total, cert: a.cert + l.cert }), { total: 0, cert: 0 });
     const pctTot = tot.total ? Math.round(tot.cert / tot.total * 100) : 0;
     if (q) lista = lista.filter(l => (l.linea + ' ' + l.zonas.join(' ')).toLowerCase().includes(q));
     lista.sort(orden === 'nombre' ? (a, b) => a.linea.localeCompare(b.linea, 'es')
       : orden === 'zona' ? (a, b) => (a.zonas[0] || '').localeCompare(b.zonas[0] || '', 'es') || a.linea.localeCompare(b.linea, 'es')
+      : orden === 'pct-mayor' ? (a, b) => b.pct - a.pct || b.total - a.total
       : (a, b) => a.pct - b.pct || b.total - a.total);
     // solo lo certificado; el resto de la barra queda gris
     const barra = l => `<div class="av-barra" role="img" aria-label="${l.pct}% certificado"><span style="width:${l.cert / l.total * 100}%;background:#1D4ED8"></span></div>`;
     panelMain(`
       <div class="panel-cab"><div><h1>Porcentaje de avance de poda</h1>
         <p class="gris">Vanos certificados sobre el total de vanos de poda de cada línea, según la app de poda. Se actualiza en vivo.</p></div></div>
+      <div class="kpis-portal">
+        ${kpiFijo('Avance total', pctTot + '%', '#1F5FA8', `${tot.cert} de ${tot.total} vanos`)}
+        ${kpiFijo('Líneas completas', todas.filter(l => l.pct === 100).length, '#17734A', `de ${todas.length} líneas`)}
+        ${kpiFijo('Líneas en curso', todas.filter(l => l.pct > 0 && l.pct < 100).length, '#8A5300')}
+        ${kpiFijo('Líneas sin empezar', todas.filter(l => l.pct === 0).length, '#53625C')}
+      </div>
       <section class="tarjeta av-total">
         <div class="fila-esp"><strong>Total · ${tot.cert} de ${tot.total} vanos certificados</strong><span class="av-pct">${pctTot}%</span></div>
         <div class="av-barra"><span style="width:${pctTot}%;background:#1D4ED8"></span></div>
@@ -287,6 +296,7 @@ function pintarAvance(tramos) {
         <input type="search" data-avance-buscar placeholder="Buscar línea o zona" value="${esc(S.avanceBuscar || '')}">
         <label>Ordenar por <select data-avance-orden>
           <option value="pct" ${orden === 'pct' ? 'selected' : ''}>Menor avance primero</option>
+          <option value="pct-mayor" ${orden === 'pct-mayor' ? 'selected' : ''}>Mayor avance primero</option>
           <option value="nombre" ${orden === 'nombre' ? 'selected' : ''}>Nombre de la línea</option>
           <option value="zona" ${orden === 'zona' ? 'selected' : ''}>Zona</option>
         </select></label>

@@ -396,6 +396,24 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('Recordatorio enviado', p.inner_text('.tabla-reg'))
         self.assertIn('Gustavo Rojo', p.inner_text('.tabla-reg'))
 
+    def test_informe_a_cargo_y_orden_avance(self):
+        # Informe en PDF de lo que tiene una persona, y avance de poda ordenado de mayor a menor
+        p = self.abrir()
+        self.ir(p, '#/sup/cargo', '.cargo-grilla')
+        self.assertGreaterEqual(p.locator('.kpi-color').count(), 3)
+        p.click('.cargo-item >> nth=0')
+        p.wait_for_selector('[data-accion=cargo-pdf]')
+        with p.expect_download() as d:
+            p.click('[data-accion=cargo-pdf]')
+        self.assertTrue(d.value.suggested_filename.startswith('A cargo de '))
+        with open(d.value.path(), 'rb') as f:
+            self.assertEqual(f.read(5), b'%PDF-')
+        self.ir(p, '#/sup/avance', '[data-avance-orden]')
+        p.select_option('[data-avance-orden]', 'pct-mayor')
+        p.wait_for_timeout(300)
+        pcts = [int(x.strip('%')) for x in p.locator('.av-tabla td.av-pct').all_inner_texts()]
+        self.assertEqual(pcts, sorted(pcts, reverse=True))
+
     def test_menu_celular(self):
         # En el celular el menú está guardado: se abre con el botón de arriba y se cierra al elegir algo
         p = self.abrir(ancho=390, alto=844)

@@ -4,6 +4,12 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.28.1', fecha: '2026-12-14', nombre: 'Informe de herramientas a cargo', cambios: [
+    { para: 'sup', txt: 'En "A cargo de…", al entrar a una persona aparece el botón "Generar informe (PDF)" con todas las herramientas que tiene, desde cuándo y lugar para las firmas.' },
+    { para: 'sup', txt: 'Porcentaje de avance de poda: se puede ordenar por mayor avance primero.' },
+    { para: 'sup', txt: 'Tarjetas con los números principales en Órdenes de trabajo, Poda peligrosa, Avance de poda y A cargo de.' },
+    { para: 'todos', txt: 'El saludo del inicio usa tu nombre.' }
+  ] },
   { version: '1.28.0', fecha: '2026-12-14', nombre: 'Menú del celular', cambios: [
     { para: 'sup', txt: 'En el celular, el menú se abre con el botón ☰ de arriba y se desliza desde el costado; la barra muestra dónde estás, el buscador y la campanita.' },
     { para: 'sup', txt: 'Cada pantalla muestra arriba del título el grupo del menú al que pertenece.' }

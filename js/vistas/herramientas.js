@@ -1,10 +1,10 @@
 // Inventario, a cargo de, afuera, pértigas, pañol y remitos históricos.
 import * as db from '../db.js';
 import { fechaAR, diasDesde, textoAntiguedad, estiloEstadoHta, htaAfuera, estadoEnsayo, partesUbicacion } from '../logica.js';
-import { S, esc, esDueno, puede } from '../nucleo.js';
+import { S, esc, esDueno, puede, toast } from '../nucleo.js';
 import { fechaActualizado, linkHoja, chip } from './portal.js';
 import { chipEstadoRem } from './remitos.js';
-import { panelMain } from './gestion.js';
+import { panelMain, kpiFijo } from './gestion.js';
 
 // ================= Herramientas, pértigas, pañol y remitos históricos =================
 // Datos de solo lectura: los copia el Apps Script InventarioDatos.gs desde las planillas (por ahora, las copias de prueba).
@@ -122,7 +122,12 @@ function pintarCargo() {
   const grupos = new Map();
   [...por.entries()].forEach(([u, n]) => { const g = partesUbicacion(u).grupo; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push([u, n]); });
   panelMain(`
-    <div class="panel-cab"><div><h1>A cargo de…</h1><p class="gris">Qué herramientas tiene cada persona, depósito o taller (sin contar las bajas).</p></div></div>
+    <div class="panel-cab"><div><h1>A cargo de…</h1><p class="gris">Qué herramientas tiene cada persona, depósito o taller (sin contar las bajas). Entrá a una para ver el detalle y generar su informe en PDF.</p></div></div>
+    <div class="kpis-portal">
+      ${kpiFijo('Herramientas activas', activas.length, '#0B5D44')}
+      ${kpiFijo('Personas y lugares', por.size, '#1F5FA8')}
+      ${kpiFijo('Con más herramientas', Math.max(0, ...por.values()), '#8A5300', ([...por.entries()].sort((a, b) => b[1] - a[1])[0] || [''])[0] ? partesUbicacion([...por.entries()].sort((a, b) => b[1] - a[1])[0][0]).lugar || '' : '')}
+    </div>
     ${[...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([g, l]) => `
       <section class="tarjeta"><h2 class="sub-portal">${esc(g)}</h2><div class="cargo-grilla">
         ${l.sort((a, b) => b[1] - a[1]).map(([u, n]) => `<a class="cargo-item" href="#/sup/cargo/${encodeURIComponent(u)}"><span>${esc(partesUbicacion(u).lugar || g)}</span><b>${n}</b></a>`).join('')}
@@ -135,10 +140,26 @@ function pintarCargoDe(ubic) {
   panelMain(`
     <a class="volver-portal" href="#/sup/cargo">‹ A cargo de…</a>
     <div class="panel-cab"><div><span class="etiqueta">${esc(partesUbicacion(ubic).grupo)}</span><h1>${esc(partesUbicacion(ubic).lugar || ubic)}</h1>
-      <p class="gris">${lista.length} herramienta${lista.length === 1 ? '' : 's'} a cargo</p></div></div>
+      <p class="gris">${lista.length} herramienta${lista.length === 1 ? '' : 's'} a cargo</p></div>
+      ${lista.length ? `<button class="btn" data-accion="cargo-pdf" data-ubic="${esc(ubic)}">Generar informe (PDF)</button>` : ''}</div>
     ${[...porTipo.entries()].map(([t, l]) => `<section class="tarjeta"><h2 class="sub-portal">${esc(t)} · ${l.length}</h2>
       <ul class="cargo-lista">${l.map(h => `<li><a href="#/sup/inv/${encodeURIComponent(h.id)}"><b class="mono">${esc(h.c)}</b> ${esc(h.d)}</a> ${h.e !== 'OPERATIVO' ? chipEstadoHta(h.e) : ''}<span class="chico gris">${h.um && h.um.f ? 'desde ' + fechaAR(h.um.f) : ''}</span></li>`).join('')}</ul></section>`).join('')
       || '<div class="vacio"><strong>No tiene herramientas a cargo</strong></div>'}`);
+}
+
+/** Informe en PDF de lo que tiene a cargo una persona (mismo orden que la pantalla). */
+async function descargarPdfCargo(ubic) {
+  const lista = todasHtas().filter(h => h.u === ubic && h.e !== 'BAJA').sort((a, b) => (a.tipo || '').localeCompare(b.tipo || '') || a.c.localeCompare(b.c));
+  const p = partesUbicacion(ubic);
+  try {
+    const { generarPdfCargo } = await import('../pdf-cargo.js');
+    const bytes = await generarPdfCargo({ lugar: p.lugar || ubic, grupo: p.lugar ? p.grupo : '', lista, emitidoPor: (S.perfil && S.perfil.nombre) || '' });
+    const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (bytes)], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `A cargo de ${(p.lugar || ubic).replace(/[\\/:*?"<>|]/g, '-')} ${new Date().toISOString().slice(0, 10)}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  } catch (err) { toast('No se pudo armar el informe: ' + err.message, 'error'); }
 }
 
 // ---------- Afuera ----------
@@ -253,4 +274,4 @@ function pintarRemitosHist() {
     : `<div class="vacio"><strong>Todavía no se importaron los remitos históricos</strong><span>${esDueno() ? 'Tocá "Importar archivo de remitos…" y elegí el archivo remitos-historicos.json.' : 'Los importa el administrador.'}</span></div>`}`);
 }
 
-export { supInventario, supCargo, supAfuera, supPertigas, supPanol, supRemitosHist, cargarHerramientas, todasHtas, listoHtas, pintarInventario, pintarPanol, pintarRemitosHist };
+export { descargarPdfCargo, supInventario, supCargo, supAfuera, supPertigas, supPanol, supRemitosHist, cargarHerramientas, todasHtas, listoHtas, pintarInventario, pintarPanol, pintarRemitosHist };

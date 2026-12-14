@@ -4,7 +4,8 @@
   "description": "Portal de Mantenimiento · CBA (EPEC, Depto. Redes Alta Tensión)",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:reglas": "cd tests/reglas && firebase emulators:exec --only firestore --project demo-portal \"node --test reglas.test.mjs\""
   },
   "engines": {
     "node": ">=20"

@@ -1,0 +1,243 @@
+rules_version = '2';
+
+// Reglas de seguridad de la base de datos compartida:
+// App Cuadrillas (OT) + App Poda (certificación de poda de privados).
+// Se pegan en Firebase: Firestore Database > Reglas > Publicar.
+//
+// Versión 9 (Portal 1.15.0): herramientas, pañol y remitos históricos (inv, inv_hist, remitos_hist).
+// Versión 13 (Portal 1.23.0): panel técnico: conexiones (versión de cada usuario) y tecnico (estado que deja el Apps Script).
+// Versión 12 (Portal 1.22.0): registro de errores de los usuarios (errores): cada usuario anota los suyos, solo los lee el administrador.
+// Versión 11 (Portal 1.21.0): revisión de datos personales.
+//   - La configuración solo la leen usuarios con perfil (no una cuenta suelta sin perfil).
+//   - Los recordatorios solo los guardan usuarios con perfil.
+//   - Los remitos del portal (nombres y teléfonos) solo los lee quien tiene "Emitir remitos".
+//   - Los remitos históricos pasan a habilitarse uno por uno ("Remitos históricos").
+// Versión 10 (Portal 1.16.0): remitos emitidos desde el portal (remitos) y permisos que se habilitan uno por uno.
+// Versión 8 (Portal 1.14.0): recordatorios personales en usuarios/{uid}/recordatorios.
+// Versión 7 (Mantenimiento 1.13.0): lectura de portal, termo_hist y veh_hist (los escribe el Apps Script).
+// Versión 6 (Mantenimiento 1.12.2 / Poda 1.6.1): un supervisor sin "App de poda" no puede usar
+//   la app de poda (no cambia estados, ni accesos, ni historial). Si tiene "Vanos peligrosos" o
+//   "Porcentaje de avance" puede seguir leyendo los tramos desde el panel.
+// Versión 5 (Mantenimiento 1.11.0): permisos por supervisor. Solo la cuenta de administrador
+//   cambia el campo "permisos" de los usuarios; lo que un supervisor tiene oculto en el panel
+//   tampoco lo puede modificar en la base (usuarios, colores, opciones, planillas, emitir OT,
+//   cerrar OT, poda privada).
+// Versión 4 (App Poda 1.6.0): suma poda_accesos (accesos cargados desde la app).
+// Versión 3 (etapa 3 de App Poda): suma poda_revisar.
+// Versión 2 (etapa 1): rol "inspector" y las colecciones lineas, poda_tramos y
+// poda_historial. Un inspector no cuenta como operario de cuadrilla.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function conSesion() {
+      return request.auth != null;
+    }
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function tienePerfil() {
+      return conSesion() && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+    function esSupervisor() {
+      return conSesion() && (
+        request.auth.token.email == 'angelsridi27@gmail.com' ||
+        (tienePerfil() && perfil().rol == 'supervisor' && perfil().activo == true)
+      );
+    }
+    // Operario de cuadrilla (cualquier perfil activo que no sea inspector de poda)
+    function esOperarioActivo() {
+      return tienePerfil() && perfil().activo == true && perfil().rol != 'inspector';
+    }
+    // Inspector de EPEC que certifica la poda de los privados
+    function esInspector() {
+      return tienePerfil() && perfil().activo == true && perfil().rol == 'inspector';
+    }
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+    function tocaCampos(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(campos);
+    }
+    // Dueño de la app: el único que cambia permisos; siempre tiene todo
+    function esDueno() {
+      return conSesion() && request.auth.token.email == 'angelsridi27@gmail.com';
+    }
+    // Supervisor con acceso a una parte del panel (por defecto todo, salvo lo que el dueño le sacó)
+    function puede(clave) {
+      return esDueno() ||
+        (esSupervisor() && !(clave in perfil().get('permisos', {}).get('ocultos', [])));
+    }
+    // Permisos que hay que habilitar uno por uno ("Emitir remitos" y "Remitos históricos")
+    function habilitado(clave) {
+      return esDueno() ||
+        (esSupervisor() && clave in perfil().get('permisos', {}).get('habilitados', []));
+    }
+    // App de poda: inspectores, y supervisores a los que no les sacaron "App de poda"
+    function usaPoda() {
+      return esInspector() || puede('appPoda');
+    }
+
+    // Registro de errores: cada usuario con sesión anota los suyos (sin poder leer ni cambiar los de nadie).
+    // Solo el administrador los lee y los borra.
+    match /errores/{id} {
+      allow create: if conSesion()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.fecha == request.time
+        && request.resource.data.keys().hasOnly(['uid', 'nombre', 'rol', 'version', 'pantalla', 'origen', 'mensaje', 'pila', 'navegador', 'enLinea', 'fecha'])
+        && request.resource.data.mensaje is string && request.resource.data.mensaje.size() <= 500
+        && request.resource.data.pila is string && request.resource.data.pila.size() <= 2000;
+      allow read, delete: if esDueno();
+    }
+
+    // Panel técnico: cada usuario anota con qué versión y navegador entra (solo el suyo).
+    match /conexiones/{uid} {
+      allow create, update: if conSesion() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['version', 'nombre', 'rol', 'navegador', 'fecha'])
+        && request.resource.data.fecha == request.time
+        && request.resource.data.version is string && request.resource.data.version.size() <= 20;
+      allow read: if esDueno();
+    }
+    // Estado del Apps Script (lo escribe PanelTecnico.gs con la cuenta dueña del proyecto).
+    match /tecnico/{doc} {
+      allow read: if esDueno();
+      allow write: if false;
+    }
+
+    // Colores por jornada y numeración de OT
+    match /config/{docId} {
+      allow read: if tienePerfil() || esDueno();
+      allow create: if esSupervisor();
+      allow delete: if esDueno();
+      allow update: if esDueno() || (esSupervisor()
+        && (!tocaCampos(['colores']) || puede('colores'))
+        && (!tocaCampos(['tachadoPodaPrivada', 'tachadoPodaPrivadaCambio']) || puede('opciones'))
+        && (!tocaCampos(['planillas']) || puede('planillasAdmin'))
+        && (!tocaCampos(['ultimaSecuencia']) || puede('emitir')));
+    }
+
+    // Usuarios: cada uno lee el suyo; el supervisor administra
+    // Los permisos (campo "permisos") solo los cambia el dueño.
+    match /usuarios/{uid} {
+      allow read: if conSesion() && (request.auth.uid == uid || esSupervisor());
+      allow create: if esDueno() || (puede('usuarios') && !('permisos' in request.resource.data));
+      allow update: if esDueno() || (puede('usuarios') && !tocaCampos(['permisos']));
+      allow delete: if esDueno() || puede('usuarios');
+    }
+
+    // Reclamos: los administra el supervisor (y la sincronización con la planilla).
+    // La cuadrilla solo puede cambiar el estado al marcar o deshacer un trabajo.
+    match /reclamos/{rid} {
+      allow read, create, delete: if esSupervisor();
+      allow update: if esSupervisor() ||
+        (esOperarioActivo() && soloCambia(['estado', 'fechaEjecucion', 'otNro', 'actualizado'])
+          && request.resource.data.estado in ['Pendiente', 'Realizado', 'En proceso']);
+    }
+
+    // Órdenes de trabajo (los prioritarios solo los cambia el supervisor)
+    match /ots/{otId} {
+      allow read: if esSupervisor() ||
+        (esOperarioActivo() && resource.data.cuadrilla == perfil().cuadrilla);
+      allow create: if puede('emitir');
+      allow delete: if puede('ots');
+      allow update: if puede('ots') || puede('mis') ||
+        (esOperarioActivo()
+          && resource.data.cuadrilla == perfil().cuadrilla
+          && resource.data.estado != 'cerrada'
+          && soloCambia(['marcas', 'obsJornadas', 'actualizado']));
+    }
+
+    // ---------------- App Poda ----------------
+
+    // Líneas: nombres equivalentes, accesos y link de la OT. Las carga la planilla APP_Poda.
+    match /lineas/{id} {
+      allow read: if usaPoda();
+      allow write: if puede('appPoda');
+    }
+
+    // Tramos con sus vanos. La planilla crea los vanos; el inspector solo cambia
+    // el estado de los que ya existen (no puede agregar ni quitar vanos).
+    match /poda_tramos/{id} {
+      allow read: if usaPoda() || puede('peligrosa') || puede('avance');
+      allow create, delete: if puede('appPoda');
+      allow update: if puede('appPoda') ||
+        (esInspector()
+          && soloCambia(['vanos', 'actualizado'])
+          && request.resource.data.vanos.keys().hasOnly(resource.data.vanos.keys())
+          && request.resource.data.vanos.size() == resource.data.vanos.size());
+    }
+
+    // Historial de cambios de estado: se agrega, nunca se modifica ni se borra.
+    match /poda_historial/{id} {
+      allow read: if usaPoda();
+      allow create: if usaPoda() && request.resource.data.por == request.auth.uid;
+    }
+
+    // Reclamos de poda que pueden coincidir con un vano certificado (los crea la planilla APP_Poda).
+    // El supervisor los confirma o descarta desde el panel de la app de cuadrillas.
+    match /poda_revisar/{id} {
+      allow read: if esSupervisor();
+      allow update, delete: if puede('privada');
+    }
+
+    // Accesos cargados, editados o borrados desde la app de poda.
+    // La sincronización de la planilla APP_Poda los pasa a la hoja Accesos y los marca como aplicados.
+    match /poda_accesos/{id} {
+      allow read: if usaPoda();
+      allow create: if usaPoda()
+        && request.resource.data.por == request.auth.uid
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.op in ['alta', 'edicion', 'baja'];
+    }
+
+    // Portal (v7): termografía, vehículos y piquetes. Los escribe solo el Apps Script
+    // (PortalDatos.gs, con la cuenta dueña del proyecto); los supervisores solo leen.
+    match /portal/{doc} {
+      allow read: if esSupervisor();
+      allow write: if false;
+    }
+    match /termo_hist/{id} {
+      allow read: if puede('termo');
+      allow write: if false;
+    }
+    match /veh_hist/{id} {
+      allow read: if puede('vehiculos');
+      allow write: if false;
+    }
+
+    // Recordatorios personales (v8): cada usuario lee y escribe solo los suyos; nadie más los ve.
+    match /usuarios/{uid}/recordatorios/{rid} {
+      allow read, delete: if conSesion() && request.auth.uid == uid;
+      allow create, update: if (tienePerfil() || esDueno()) && request.auth.uid == uid
+        && request.resource.data.texto is string && request.resource.data.texto.size() <= 200
+        && request.resource.data.fecha is string
+        && (!('nota' in request.resource.data) || request.resource.data.nota.size() <= 1000);
+    }
+
+    // Herramientas y pañol (v9): los escribe solo el Apps Script (InventarioDatos.gs).
+    match /inv/{doc} {
+      allow read: if puede('inventario') || puede('pertigas') || puede('panol');
+      allow write: if false;
+    }
+    match /inv_hist/{id} {
+      allow read: if puede('inventario') || puede('pertigas');
+      allow write: if false;
+    }
+    // Remitos históricos de la planilla vieja: los importa el administrador desde el portal.
+    // Tienen nombres de personas: solo quien tenga habilitado "Remitos históricos".
+    match /remitos_hist/{anio} {
+      allow read: if habilitado('remitosHist');
+      allow write: if esDueno();
+    }
+    // Remitos del portal (v10): los crea y anula solo el Apps Script (RemitosPortal.gs).
+    // Desde el portal solo se pueden marcar como firmados.
+    match /remitos/{id} {
+      // Tienen nombres y teléfonos: solo quien tiene habilitado "Emitir remitos".
+      allow read: if habilitado('remitos');
+      allow create, delete: if false;
+      allow update: if habilitado('remitos')
+        && resource.data.estado == 'emitido'
+        && request.resource.data.estado == 'firmado'
+        && soloCambia(['estado', 'firmadoPor', 'firmadoEn']);
+    }
+  }
+}

@@ -47,7 +47,13 @@ python -m unittest discover -s tests/pantalla -p "prueba_*.py" -v
 
 No tocan nada real: Firebase se reemplaza por el simulador de `tests/pantalla/simulador/` (arranca con los datos ficticios de `data/demo.json`), las llamadas al Apps Script las responde `script-falso.js`, y la prueba falla si el portal intenta conectarse a Firebase o al Apps Script verdaderos. Usuarios de prueba: el administrador y los de `data/demo.json` (por ejemplo `rojo.g`), todos con la contraseña `123456`.
 
-GitHub corre las dos tandas de pruebas solas en cada cambio (pestaña *Actions*).
+### Pruebas de las reglas de Firebase
+
+`firestore.rules` es la copia de las reglas que están publicadas en el proyecto real. `tests/reglas/reglas.test.mjs` las prueba con el emulador oficial de Firebase contra una base de mentira: que cada operario vea solo sus OT, que nadie se dé permisos a sí mismo, que los remitos con datos personales los lea solo quien tiene el permiso, que lo que escribe el Apps Script no se pueda tocar desde el portal, etc. Necesitan Java; en GitHub corren solas.
+
+Cuando se cambian las reglas: se edita `firestore.rules`, se sube, se espera el ✓ verde y recién ahí se pegan en Firebase.
+
+GitHub corre las tres tandas de pruebas solas en cada cambio (pestaña *Actions*).
 
 ## Publicar una versión nueva
 

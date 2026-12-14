@@ -1,6 +1,6 @@
 // Acceso a Firebase: autenticación y base de datos (Firestore) con modo sin conexión.
 import { initializeApp, deleteApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
   createUserWithEmailAndPassword, updatePassword
@@ -75,7 +75,7 @@ const app = initializeApp(firebaseConfig);
 // App Check antes que la base: así todos los pedidos ya salen con su comprobante
 if (CLAVE_APP_CHECK && typeof location !== 'undefined' && location.hostname !== 'localhost') {
   try {
-    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(CLAVE_APP_CHECK), isTokenAutoRefreshEnabled: true });
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(CLAVE_APP_CHECK), isTokenAutoRefreshEnabled: true });
   } catch (e) { console.warn('App Check no se pudo iniciar', e); }
 }
 export const auth = getAuth(app);

@@ -21,10 +21,10 @@ const FIREBASE_PRUEBA = {
 };
 export const firebaseConfig = ES_PRUEBA ? FIREBASE_PRUEBA : FIREBASE_REAL;
 
-// App Check (reCAPTCHA v3): demuestra que los pedidos a la base salen del portal publicado y no de
-// otro lado. La clave del sitio es pública (va en la página); la secreta se carga solo en Firebase.
+// App Check (Fraud Defense, antes reCAPTCHA Enterprise: el reCAPTCHA clásico quedó obsoleto): demuestra que los pedidos a la base salen del portal publicado y no de
+// otro lado. Cada proyecto de Firebase tiene su propia clave (es pública: va en la página).
 // Vacía = App Check apagado. Mientras Firebase no lo "exija", solo mide.
-const APP_CHECK = { real: '', prueba: '' };
+const APP_CHECK = { real: '6LeXqUcuAAAAADLaDwBgeWFlif4fLXrV4C9NvBGL', prueba: '6LequEcuAAAAAIv0mHlF48UCGzifVhmG8cVa-8_s' };
 export const CLAVE_APP_CHECK = ES_PRUEBA ? APP_CHECK.prueba : APP_CHECK.real;
 
 // Cuenta que siempre tiene permisos de supervisor (debe coincidir con firestore.rules).

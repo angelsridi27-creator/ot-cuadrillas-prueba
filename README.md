@@ -58,5 +58,6 @@ GitHub corre las tres tandas de pruebas solas en cada cambio (pestaña *Actions*
 ## Publicar una versión nueva
 
 1. Subir el número en `js/config.js` (`VERSION_APP`) y el mismo en `sw.js` (`VERSION`).
-2. Correr `npm test`.
-3. Subir los archivos cambiados. GitHub Pages publica solo.
+2. Agregar arriba de todo en `js/novedades.js` la entrada de la versión: número, fecha, un nombre corto y qué trae, en palabras del usuario. Cada cambio dice para quién es: `todos` (cuadrillas y supervisores), `sup` o `admin` (solo el administrador). Es lo que ve cada uno en la pantalla Novedades y en el aviso que sale después de actualizar.
+3. Correr `npm test` (avisa si falta la entrada de la versión nueva).
+4. Subir los archivos cambiados. GitHub Pages publica solo.

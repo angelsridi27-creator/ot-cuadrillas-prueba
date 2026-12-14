@@ -176,6 +176,21 @@ async function fichaVehiculo(id) {
   } catch (err) { panelMain(`<p class="error">${esc(err.message)}</p>`); }
 }
 
+// Historial de reparaciones en columnas, como la hoja del vehículo en la planilla (lo más nuevo arriba)
+function tablaReparaciones(filas) {
+  const f = x => x && /^\d{4}-/.test(x) ? fechaAR(x) : esc(x || '—');
+  const hayTotal = filas.some(x => x.total != null);
+  return `<div class="tabla-caja"><table class="tabla tabla-rep">
+    <thead><tr><th class="num">N°</th><th>Turno</th><th>Fuera de servicio</th><th>Entregado</th><th>Motivo / trabajo realizado</th><th>Taller</th><th>Remito</th><th class="num">Días F/S</th>${hayTotal ? '<th class="num">Días total</th>' : ''}</tr></thead>
+    <tbody>${filas.map(x => `<tr${x.es && /^\d{4}-/.test(x.es) ? '' : ' class="fila-abierta"'}>
+      <td class="num mono">${esc(x.n)}</td><td class="mono">${f(x.turno)}</td><td class="mono">${f(x.fs)}</td>
+      <td class="mono">${x.es && /^\d{4}-/.test(x.es) ? fechaAR(x.es) : '<span class="chico">En taller</span>'}</td>
+      <td class="rep-motivo">${esc(x.motivo || '—')}</td><td>${esc(x.taller || '—')}</td>
+      <td class="mono">${x.remito && x.remito !== '-' ? esc(x.remito) : '—'}</td>
+      <td class="num mono">${x.dias ?? '—'}</td>${hayTotal ? `<td class="num mono">${x.total ?? '—'}</td>` : ''}
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
 function pintarFichaVehiculo(v, h) {
   if (!v) return panelMain('<a class="volver-portal" href="#/sup/vehiculos">‹ Vehículos</a><div class="vacio"><strong>No se encontró ese vehículo</strong></div>');
   const c = CATEGORIA_VEHICULO[v.cat] || CATEGORIA_VEHICULO.sin_dato;
@@ -201,11 +216,7 @@ function pintarFichaVehiculo(v, h) {
       <div class="kpi-portal kpi-fijo"><span>Días fuera de servicio en total</span><strong>${diasTot}</strong></div>
     </div>
     <section class="tarjeta"><h2 class="sub-portal">Historial de reparaciones</h2>
-      ${filas.length ? `<ol class="linea-tiempo">${filas.map(x => `<li>
-        <div class="lt-cab"><strong>${esc(x.motivo || 'Intervención')}</strong>${x.dias != null ? chip(x.dias + ' días F/S', '#5F6B66', '#EEF1EF') : ''}</div>
-        <div class="chico">${[x.turno && /^\d{4}-/.test(x.turno) ? 'Turno ' + fechaAR(x.turno) : '', x.fs && /^\d{4}-/.test(x.fs) ? 'Fuera de servicio ' + fechaAR(x.fs) : '', x.es && /^\d{4}-/.test(x.es) ? 'Entregado ' + fechaAR(x.es) : 'Sin fecha de entrega'].filter(Boolean).join(' · ')}</div>
-        <div class="chico gris">${[x.taller, x.remito && x.remito !== '-' ? 'Remito ' + x.remito : '', 'Intervención ' + x.n].filter(Boolean).map(esc).join(' · ')}</div>
-      </li>`).join('')}</ol>` : '<p class="nota">Este vehículo no tiene historial de reparaciones cargado.</p>'}
+      ${filas.length ? tablaReparaciones(filas) : '<p class="nota">Este vehículo no tiene historial de reparaciones cargado.</p>'}
     </section>`);
 }
 

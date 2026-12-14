@@ -625,3 +625,9 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--verde); }
 .inicio-acceso svg { color: var(--verde); }
 .inicio-acceso:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.08); }
 @media (max-width: 760px) { .inicio-accesos { grid-template-columns: repeat(2, 1fr); } .inicio-hero { min-height: 170px; } }
+
+/* Historial de reparaciones en columnas (1.25.1) */
+.tabla-rep td { vertical-align: top; }
+.tabla-rep .rep-motivo { min-width: 220px; max-width: 420px; }
+.tabla-rep tr.fila-abierta td { background: var(--ambar-fondo); }
+.tabla-rep tr.fila-abierta td .chico { color: var(--ambar-tinta); font-weight: 600; }

@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.25.1', fecha: '2026-12-14', nombre: 'Historial de vehículos en columnas', cambios: [
+    { para: 'sup', txt: 'En la ficha de cada vehículo, el historial de reparaciones se ve en columnas como en la planilla: N°, turno, fuera de servicio, entregado, motivo, taller, remito y días. Lo que sigue en el taller se marca en ámbar.' }
+  ] },
   { version: '1.25.0', fecha: '2026-12-14', nombre: 'Pantalla de inicio', cambios: [
     { para: 'sup', txt: 'Al entrar aparece la pantalla de Inicio: saludo, el clima de hoy y mañana con avisos para trabajo en línea (tormenta, viento, calor) y accesos grandes a lo que más se usa.' }
   ] },

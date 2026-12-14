@@ -327,6 +327,16 @@ class PruebasDePantalla(unittest.TestCase):
         s.goto(self.base); s.wait_for_selector('.inicio-acceso')
         self.assertNotIn('Emitir remito', s.inner_text('.inicio-accesos'))
 
+    def test_historial_vehiculo_en_columnas(self):
+        # El historial de reparaciones se ve como la hoja del vehículo: una fila por intervención
+        p = self.abrir()
+        self.ir(p, '#/sup/vehiculos/C-397', '.tabla-rep')
+        cab = p.locator('.tabla-rep th').all_inner_texts()
+        self.assertEqual(cab[:5], ['N°', 'TURNO', 'FUERA DE SERVICIO', 'ENTREGADO', 'MOTIVO / TRABAJO REALIZADO'])
+        filas = p.locator('.tabla-rep tbody tr')
+        self.assertEqual(filas.count(), 3)
+        self.assertIn('Tren delantero', filas.nth(0).inner_text())   # lo más nuevo arriba
+
     def test_supervisor_sin_permiso_no_ve_remitos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
         self.ir(p, '#/sup/g-herramientas', '.hub-grilla')

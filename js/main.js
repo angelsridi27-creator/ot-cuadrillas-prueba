@@ -7,6 +7,7 @@ import { vistaCargando, vistaLogin, vistaInspector, vistaSinPerfil } from './vis
 import { vistaMisOts, vistaOt, pintarOt, vistaCierre } from './vistas/cuadrilla.js';
 import { vistaSupervisor } from './vistas/panel.js';
 import { vistaRecordatorios, iniciarRecordatorios } from './vistas/recordatorios.js';
+import { vistaNovedades, avisarNovedades } from './vistas/novedades.js';
 import './acciones.js';
 import { instalarRegistroDeErrores, enviarPendientes, navegador } from './errores.js'; // registra los clics, cambios y formularios
 
@@ -30,6 +31,7 @@ function enrutar() {
   const r = ruta();
   if (r.a === 'ot' && r.b) return r.c === 'cierre' ? vistaCierre(r.b) : vistaOt(r.b);
   if (r.a === 'rec') return vistaRecordatorios();
+  if (r.a === 'novedades') return esSup() ? navegar('#/sup/novedades') : vistaNovedades();
   if (r.a === 'sup' && esSup()) return vistaSupervisor(r.b || primeraSeccion(), r.c ? decodeURIComponent(r.c) : '');
   if (esSup() && r.a === '') return navegar('#/sup/' + primeraSeccion());
   if (esSup() && r.a === 'mis' && !puede('mis')) return navegar('#/sup/' + primeraSeccion());
@@ -75,7 +77,7 @@ let revisarSub = null;
 db.alCambiarSesion(async user => {
   S.user = user;
   if (configSub) { configSub(); configSub = null; }
-  if (!user) { S.perfil = null; iniciarRecordatorios(null); return enrutar(); }
+  if (!user) { S.perfil = null; iniciarRecordatorios(null); document.querySelector('.aviso-novedades')?.remove(); return enrutar(); }
   vistaCargando('Cargando tu usuario…');
   S.perfil = await db.obtenerPerfil(user);
   // Permisos y estado del propio usuario en vivo: si el administrador los cambia, se aplican al instante
@@ -125,6 +127,8 @@ db.alCambiarSesion(async user => {
     if ((cambioTachado || cambioPlanillas) && r.a === 'sup') enrutar();
   });
   enrutar();
+  // Después de una actualización, aviso de lo nuevo (una sola vez)
+  if (S.perfil && S.perfil.activo !== false && S.perfil.rol !== 'inspector') avisarNovedades(esSup() ? '#/sup/novedades' : '#/novedades');
   // Precarga el generador de PDF para que funcione después sin señal
   if (navigator.onLine) setTimeout(() => import('./pdf.js').catch(() => {}), 4000);
 });

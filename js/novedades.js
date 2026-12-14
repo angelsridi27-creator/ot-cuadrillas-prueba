@@ -1,0 +1,81 @@
+// Versiones del portal con nombre y lo que trae cada una (registro de cambios).
+// Al publicar una versión nueva, agregar su entrada ARRIBA de todo, con el mismo número que VERSION_APP.
+//   para: 'todos' (cuadrillas y supervisores), 'sup' (supervisores) o 'admin' (solo el administrador)
+import { compararVersion } from './logica.js';
+
+export const NOVEDADES = [
+  { version: '1.24.0', fecha: '2026-12-14', nombre: 'Novedades', cambios: [
+    { para: 'todos', txt: 'Nueva pantalla de Novedades: lo que trae cada versión del portal. Se abre tocando el número de versión.' },
+    { para: 'todos', txt: 'Después de una actualización aparece un aviso con lo nuevo, una sola vez.' }
+  ] },
+  { version: '1.23.0', fecha: '2026-12-14', nombre: 'Panel técnico', cambios: [
+    { para: 'admin', txt: 'Panel técnico: con qué versión y navegador entra cada usuario, estado de las sincronizaciones del Apps Script y de la copia de seguridad.' }
+  ] },
+  { version: '1.22.0', fecha: '2026-12-13', nombre: 'Registro de errores', cambios: [
+    { para: 'todos', txt: 'Si algo falla en el portal, queda anotado solo para poder arreglarlo.' },
+    { para: 'admin', txt: 'Pantalla Errores registrados: qué falló, a quién, en qué pantalla y con qué versión.' }
+  ] },
+  { version: '1.21.0', fecha: '2026-12-11', nombre: 'Alta de usuarios', cambios: [
+    { para: 'admin', txt: 'Los usuarios nuevos se crean desde el portal a través del Apps Script (el registro libre quedó cerrado).' },
+    { para: 'sup', txt: 'Remitos históricos pasa a ser un permiso que se habilita por usuario.' }
+  ] },
+  { version: '1.20.0', fecha: '2026-12-11', nombre: 'Orden interno', cambios: [
+    { para: 'admin', txt: 'El código quedó dividido en una pantalla por archivo. Para el usuario no cambia nada.' }
+  ] },
+  { version: '1.19.1', fecha: '2026-12-11', nombre: 'Pruebas de pantalla', cambios: [
+    { para: 'sup', txt: 'OT emitidas ya no se sale de la pantalla en el celular.' },
+    { para: 'admin', txt: 'GitHub recorre el portal solo en cada cambio (pruebas de pantalla).' }
+  ] },
+  { version: '1.19.0', fecha: '2026-12-11', nombre: 'Datos de demostración', cambios: [
+    { para: 'admin', txt: 'En el portal de prueba, botón para cargar o vaciar datos ficticios.' }
+  ] },
+  { version: '1.18.0', fecha: '2026-12-11', nombre: 'Portal de prueba', cambios: [
+    { para: 'admin', txt: 'Segundo portal con su propia base para probar antes de publicar (franja naranja arriba).' }
+  ] },
+  { version: '1.17.3', fecha: '2026-12-10', nombre: 'Ajustes del modo oscuro', cambios: [
+    { para: 'sup', txt: 'Las filas de alerta se leen bien en modo oscuro.' },
+    { para: 'sup', txt: 'Se quitó por ahora el envío del remito firmado a SharePoint.' }
+  ] },
+  { version: '1.17.2', fecha: '2026-12-10', nombre: 'Vencimiento de la ITV', cambios: [
+    { para: 'sup', txt: 'La ITV de cada vehículo se toma de su propia hoja.' }
+  ] },
+  { version: '1.17.1', fecha: '2026-12-10', nombre: 'Burbujas de estado', cambios: [
+    { para: 'todos', txt: 'Las burbujas de estado tienen reborde y se distinguen mejor.' }
+  ] },
+  { version: '1.17.0', fecha: '2026-12-10', nombre: 'Modo oscuro', cambios: [
+    { para: 'todos', txt: 'Modo oscuro, con el botón de sol y luna.' },
+    { para: 'sup', txt: 'Las tablas tienen filas alternadas para leerlas mejor.' }
+  ] },
+  { version: '1.16.0', fecha: '2026-12-10', nombre: 'Remitos desde el portal', cambios: [
+    { para: 'sup', txt: 'Emitir remitos de herramientas y pañol desde el portal, con su PDF.' }
+  ] },
+  { version: '1.15.1', fecha: '2026-12-10', nombre: 'Pantallas de grupo', cambios: [
+    { para: 'sup', txt: 'Al tocar un grupo del menú se abre una pantalla con todas sus opciones.' }
+  ] },
+  { version: '1.15.0', fecha: '2026-12-10', nombre: 'Herramientas y pañol', cambios: [
+    { para: 'sup', txt: 'Inventario de herramientas, a cargo de quién están, pértigas, pañol y remitos históricos.' }
+  ] },
+  { version: '1.14.0', fecha: '2026-12-09', nombre: 'Recordatorios', cambios: [
+    { para: 'todos', txt: 'Recordatorios personales con la campanita.' }
+  ] },
+  { version: '1.10.1', fecha: '2026-12-04', nombre: 'Mantenimiento General CBA', cambios: [
+    { para: 'todos', txt: 'Nuevo nombre del portal.' }
+  ] }
+];
+
+const VE = { todos: ['todos'], sup: ['todos', 'sup'], admin: ['todos', 'sup', 'admin'] };
+
+// Quién lee: 'admin', 'sup' o 'todos' (cuadrilla)
+export const tipoLector = ({ dueno, sup }) => dueno ? 'admin' : sup ? 'sup' : 'todos';
+
+// Las versiones con solo los cambios que le interesan a ese lector (sin versiones vacías)
+export function novedadesPara(tipo, lista = NOVEDADES) {
+  const ve = VE[tipo] || VE.todos;
+  return lista.map(v => ({ ...v, cambios: v.cambios.filter(c => ve.includes(c.para)) })).filter(v => v.cambios.length);
+}
+
+// Las que todavía no vio: más nuevas que la última versión vista
+export function novedadesNuevas(vistaHasta, tipo, lista = NOVEDADES) {
+  if (!vistaHasta) return [];
+  return novedadesPara(tipo, lista).filter(v => compararVersion(v.version, vistaHasta) > 0);
+}

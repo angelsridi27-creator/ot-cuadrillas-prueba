@@ -115,3 +115,21 @@ describe('Reglas de Firebase', () => {
     assert.match(reglas, /match \/errores\/\{id\}/);
   });
 });
+
+describe('Control de tipos', () => {
+  const pkg = JSON.parse(leer('package.json'));
+  const index = leer('index.html');
+  test('los tipos de Firebase y pdf-lib son de la misma versión que carga el portal', () => {
+    const fb = (index.match(/firebasejs\/([\d.]+)\/firebase-app\.js/) || [])[1];
+    const pdf = (index.match(/pdf-lib@([\d.]+)/) || [])[1];
+    assert.equal(pkg.devDependencies.firebase, fb, `index.html carga Firebase ${fb}: poné la misma versión en package.json`);
+    assert.equal(pkg.devDependencies['pdf-lib'], pdf, `index.html carga pdf-lib ${pdf}: poné la misma versión en package.json`);
+    assert.ok(sw.includes(`firebasejs/${fb}/`), 'sw.js precarga otra versión de Firebase que index.html');
+  });
+  test('el control revisa todos los archivos de js/ y la forma de los datos', () => {
+    const cfg = JSON.parse(leer('tsconfig.json'));
+    assert.equal(cfg.compilerOptions.checkJs, true);
+    assert.ok(cfg.include.includes('js/**/*.js') && cfg.include.includes('tipos/**/*.d.ts'));
+    assert.ok(leer('tipos/portal.d.ts').includes('interface OT'));
+  });
+});

@@ -572,3 +572,9 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--verde); }
 /* Entorno de prueba (ot-cuadrillas-prueba): franja fija arriba */
 .es-prueba body { padding-top: 22px; }
 .es-prueba body::before { content: 'ENTORNO DE PRUEBA · datos de prueba, no son los reales'; position: fixed; top: 0; left: 0; right: 0; z-index: 9999; height: 22px; display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(-45deg, #E8590C 0 14px, #D9480F 14px 28px); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .04em; pointer-events: none; }
+
+/* Panel técnico: semáforo */
+.tec-luz { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; border: 1px solid rgba(0,0,0,.35); }
+.tec-verde { background: #2e9b4a; }
+.tec-amarillo { background: #e0a800; }
+.tec-rojo { background: #d0342c; }

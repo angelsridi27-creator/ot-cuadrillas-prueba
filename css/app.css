@@ -844,3 +844,16 @@ body { -webkit-font-smoothing: antialiased; font-size: 14px; }
 :root[data-tema="oscuro"] .kpi-portal.kpi-color { background: var(--sup); }
 :root[data-tema="oscuro"] .kpi-portal.kpi-color strong { color: color-mix(in srgb, var(--c) 45%, #fff) !important; }
 :root[data-tema="oscuro"] .kpi-portal.kpi-color::before { background: color-mix(in srgb, var(--c) 60%, #fff); }
+
+/* Todas las tarjetas de números con el mismo estilo: fondo claro, barra de color a la izquierda.
+   Las que filtran (botones) se pintan con su color suave cuando están elegidas. */
+.kpi-portal { position: relative; overflow: hidden; background: var(--sup); border: 1px solid var(--borde); border-radius: 12px; padding: 12px 16px 12px 18px; color: var(--tinta); transition: background .15s, border-color .15s; }
+.kpi-portal::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c, var(--borde-fuerte, #86948E)); }
+.kpi-portal span { color: var(--gris); font-size: 12.5px; font-weight: 500; }
+.kpi-portal strong { color: var(--c, var(--tinta)); font-size: 26px; line-height: 1.15; }
+button.kpi-portal:hover { border-color: var(--c, var(--borde)); }
+.kpi-portal.activo { background: var(--f, var(--sup-2)); border-color: var(--c); box-shadow: none; }
+.kpi-portal.kpi-fijo { background: var(--sup); border-color: var(--borde); color: var(--tinta); }
+:root[data-tema="oscuro"] .kpi-portal, :root[data-tema="oscuro"] .kpi-portal.kpi-fijo { background: var(--sup); color: var(--tinta); }
+:root[data-tema="oscuro"] .kpi-portal.activo { background: color-mix(in srgb, var(--c, #23855F) 22%, var(--sup)); }
+:root[data-tema="oscuro"] .kpi-portal::before { background: color-mix(in srgb, var(--c, #86948E) 60%, #fff); }

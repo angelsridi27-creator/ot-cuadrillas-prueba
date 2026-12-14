@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el teléfono para que abra sin señal.
 // Los datos (OT, marcas) los maneja Firestore con su propia caché sin conexión.
-const VERSION = 'cuadrillas-v1.28.1';
+const VERSION = 'cuadrillas-v1.29.0';
 const APP = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/main.js', './js/nucleo.js', './js/acciones.js', './js/errores.js', './js/vistas/errores.js', './js/vistas/tecnico.js', './js/vistas/novedades.js', './js/vistas/inicio.js', './js/vistas/buscar.js', './js/vistas/registro.js', './img/inicio.svg', './js/vistas/acceso.js', './js/vistas/cuadrilla.js', './js/vistas/panel.js', './js/vistas/portal.js', './js/vistas/recordatorios.js', './js/vistas/herramientas.js', './js/vistas/remitos.js', './js/vistas/demo.js', './js/vistas/gestion.js',
@@ -11,6 +11,7 @@ const CDN = [
   'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js',
   'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js',
   'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js',
+  'https://www.gstatic.com/firebasejs/11.0.2/firebase-app-check.js',
   'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm'
 ];
 const HOSTS_CDN = ['www.gstatic.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];

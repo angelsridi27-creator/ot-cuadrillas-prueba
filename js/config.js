@@ -21,6 +21,12 @@ const FIREBASE_PRUEBA = {
 };
 export const firebaseConfig = ES_PRUEBA ? FIREBASE_PRUEBA : FIREBASE_REAL;
 
+// App Check (reCAPTCHA v3): demuestra que los pedidos a la base salen del portal publicado y no de
+// otro lado. La clave del sitio es pública (va en la página); la secreta se carga solo en Firebase.
+// Vacía = App Check apagado. Mientras Firebase no lo "exija", solo mide.
+const APP_CHECK = { real: '', prueba: '' };
+export const CLAVE_APP_CHECK = ES_PRUEBA ? APP_CHECK.prueba : APP_CHECK.real;
+
 // Cuenta que siempre tiene permisos de supervisor (debe coincidir con firestore.rules).
 export const CORREO_ADMIN = 'angelsridi27@gmail.com';
 
@@ -47,4 +53,4 @@ export const TITULO_APP = 'Portal de Mantenimiento · CBA';
 export const NOMBRE_DUENO = 'Angel Sridi';
 export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 
-export const VERSION_APP = '1.28.1';
+export const VERSION_APP = '1.29.0';

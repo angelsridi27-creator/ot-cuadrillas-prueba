@@ -83,7 +83,7 @@ class PruebasDePantalla(unittest.TestCase):
         if url.startswith(self.base):
             if re.search(r'/(index\.html)?(\?.*)?$', url.split('#')[0]):
                 html = route.fetch().text()
-                html = re.sub(r'https://www\.gstatic\.com/firebasejs/[\d.]+/firebase-(app|auth|firestore)\.js',
+                html = re.sub(r'https://www\.gstatic\.com/firebasejs/[\d.]+/firebase-(app|auth|firestore|app-check)\.js',
                               r'./tests/pantalla/simulador/firebase-\1.js', html)
                 return route.fulfill(body=html, content_type='text/html; charset=utf-8')
             return route.continue_()

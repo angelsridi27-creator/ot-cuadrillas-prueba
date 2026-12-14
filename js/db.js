@@ -1,5 +1,6 @@
 // Acceso a Firebase: autenticación y base de datos (Firestore) con modo sin conexión.
 import { initializeApp, deleteApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
   createUserWithEmailAndPassword, updatePassword
@@ -9,7 +10,7 @@ import {
   doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot as onSnapshotFb, collection, query, where,
   writeBatch, serverTimestamp, deleteField, deleteDoc, addDoc, orderBy, limit
 } from 'firebase/firestore';
-import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA, NOMBRE_DUENO } from './config.js';
+import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA, NOMBRE_DUENO, CLAVE_APP_CHECK } from './config.js';
 
 // Escuchas en vivo: si una falla y nadie la atiende (o falla por algo que no sea un permiso esperado),
 // se avisa al registro de errores (js/errores.js) además de llamar al manejador propio.
@@ -71,6 +72,12 @@ const SIN_SCRIPT = 'En el entorno de prueba no se puede: pasa por el Apps Script
 import { COLORES_DEFECTO, categoriaOT, textoInicialOT, compararPiquetes, hoyISO, horaLocal, fechaAR, formatoNroOT, ESTADO_PRIVADO, textoPiquete } from './logica.js';
 
 const app = initializeApp(firebaseConfig);
+// App Check antes que la base: así todos los pedidos ya salen con su comprobante
+if (CLAVE_APP_CHECK && typeof location !== 'undefined' && location.hostname !== 'localhost') {
+  try {
+    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(CLAVE_APP_CHECK), isTokenAutoRefreshEnabled: true });
+  } catch (e) { console.warn('App Check no se pudo iniciar', e); }
+}
 export const auth = getAuth(app);
 const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })

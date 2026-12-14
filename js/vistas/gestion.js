@@ -169,7 +169,13 @@ async function supUsuarios() {
   try { S.usuarios = await db.listarUsuarios(); } catch (e) { panelMain(`<p class="error">${esc(e.message)}</p>`); return; }
   const cuadrillas = [...new Set(S.usuarios.map(u => u.cuadrilla).filter(Boolean))];
   panelMain(`
-    <div class="panel-cab"><h1>Usuarios</h1></div>
+    <div class="panel-cab"><div><h1>Usuarios</h1><p class="gris">Quién puede entrar al portal y a la app de cuadrillas, con qué rol y en qué cuadrilla.</p></div></div>
+    <div class="kpis-portal">
+      ${kpiFijo('Supervisores', S.usuarios.filter(u => u.rol === 'supervisor' && u.activo !== false).length, '#0B5D44')}
+      ${kpiFijo('Operarios', S.usuarios.filter(u => u.rol !== 'supervisor' && u.rol !== 'inspector' && u.activo !== false).length, '#1F5FA8', cuadrillas.length + ' cuadrilla' + (cuadrillas.length === 1 ? '' : 's'))}
+      ${kpiFijo('Inspectores de poda', S.usuarios.filter(u => u.rol === 'inspector' && u.activo !== false).length, '#8A5300')}
+      ${kpiFijo('Desactivados', S.usuarios.filter(u => u.activo === false).length, '#53625C')}
+    </div>
     <div class="dos-col">
       <section class="tarjeta ancha">
         ${S.usuarios.length ? `<div class="tabla-caja"><table class="tabla">
@@ -289,7 +295,7 @@ function supOpciones() {
   const on = S.config.tachadoPodaPrivada;
   const c = S.config.tachadoPodaPrivadaCambio;
   panelMain(`
-    <div class="panel-cab"><h1>Opciones</h1></div>
+    <div class="panel-cab"><div><h1>Opciones</h1><p class="gris">Ajustes generales de cómo funcionan las OT.</p></div></div>
     <div class="tarjeta angosta">
       <div class="fila-esp"><strong>Tachar en las OT la poda que certifican los inspectores</strong>
         <span class="estado ${on ? 'estado-cert' : ''}">${on ? 'Activado' : 'Desactivado'}</span></div>
@@ -306,7 +312,7 @@ function supOpciones() {
 function supColores() {
   const cs = S.config.colores;
   panelMain(`
-    <div class="panel-cab"><h1>Colores por período</h1></div>
+    <div class="panel-cab"><div><h1>Colores por período</h1><p class="gris">Con qué color se tacha cada período de trabajo en las OT.</p></div></div>
     <form class="tarjeta angosta" data-form="colores">
       <p class="gris">Cada período de trabajo de una OT se tacha con un color: el primero con el 1, el segundo con el 2, y así hasta 5. Los días con menos de 3 días libres entre sí son el mismo período. La poda hecha por empresas privadas se tacha siempre en negro, así que no conviene usar negro acá.</p>
       ${[0, 1, 2, 3, 4].map(i => `<label class="fila-color">Período ${i + 1}<input type="color" name="c${i}" value="${esc(cs[i] || COLORES_DEFECTO[i])}"></label>`).join('')}

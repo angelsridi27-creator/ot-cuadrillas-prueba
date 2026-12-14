@@ -4,6 +4,11 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.29.0', fecha: '2026-12-14', nombre: 'Diseño en todas las pantallas', cambios: [
+    { para: 'sup', txt: 'Todas las tarjetas de números (inventario, pértigas, pañol, remitos, vehículos, puntos calientes) tienen el estilo nuevo; las que filtran se pintan al elegirlas.' },
+    { para: 'sup', txt: 'Usuarios, Opciones y Colores con cabecera nueva; Usuarios suma tarjetas con cuántos supervisores, operarios e inspectores hay.' },
+    { para: 'admin', txt: 'Preparado App Check (seguridad de la base): se activa cuando se cargue la clave de reCAPTCHA.' }
+  ] },
   { version: '1.28.1', fecha: '2026-12-14', nombre: 'Informe de herramientas a cargo', cambios: [
     { para: 'sup', txt: 'En "A cargo de…", al entrar a una persona aparece el botón "Generar informe (PDF)" con todas las herramientas que tiene, desde cuándo y lugar para las firmas.' },
     { para: 'sup', txt: 'Porcentaje de avance de poda: se puede ordenar por mayor avance primero.' },

@@ -564,3 +564,11 @@ export const ESTADOS_REMITO = {
   error: { texto: 'Con error', color: '#C62828', fondo: '#FDECEC' }
 };
 export const remitosSinFirmar = lista => (lista || []).filter(r => r.estado === 'emitido').length;
+
+/** Compara dos versiones "1.9.0" y "1.10.0" (negativo si a es más vieja que b). */
+export function compararVersion(a, b) {
+  const pa = String(a || '0').split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b || '0').split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
+}

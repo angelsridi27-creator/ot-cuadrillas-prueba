@@ -1,14 +1,14 @@
 // Interfaz de la app: arranque y router. Las pantallas están en js/vistas/, las acciones en js/acciones.js.
 import * as db from './db.js';
 import { activarPrivados, codigoDeLinea } from './logica.js';
-import { ES_PRUEBA } from './config.js';
+import { ES_PRUEBA, VERSION_APP } from './config.js';
 import { S, app, aplicarTema, esSup, esDueno, puede, primeraSeccion, limpiarSubs, conservarScroll, avisoConexion, avisoInstalar } from './nucleo.js';
 import { vistaCargando, vistaLogin, vistaInspector, vistaSinPerfil } from './vistas/acceso.js';
 import { vistaMisOts, vistaOt, pintarOt, vistaCierre } from './vistas/cuadrilla.js';
 import { vistaSupervisor } from './vistas/panel.js';
 import { vistaRecordatorios, iniciarRecordatorios } from './vistas/recordatorios.js';
 import './acciones.js';
-import { instalarRegistroDeErrores, enviarPendientes } from './errores.js'; // registra los clics, cambios y formularios
+import { instalarRegistroDeErrores, enviarPendientes, navegador } from './errores.js'; // registra los clics, cambios y formularios
 
 // ---------------- Router ----------------
 
@@ -89,6 +89,10 @@ db.alCambiarSesion(async user => {
     });
   }
   enviarPendientes();   // errores de antes de iniciar sesión
+  // Para el panel técnico: con qué versión y navegador entra cada uno
+  db.registrarConexion(user.uid, { version: VERSION_APP, navegador: navegador(),
+    nombre: String((S.perfil && S.perfil.nombre) || user.email || '').slice(0, 80),
+    rol: String((S.perfil && S.perfil.rol) || 'sin perfil').slice(0, 20) }).catch(() => {});
   iniciarRecordatorios(S.perfil && S.perfil.rol !== 'inspector' ? user.uid : null);
   if (revisarSub) { revisarSub(); revisarSub = null; }
   if (esSup()) {

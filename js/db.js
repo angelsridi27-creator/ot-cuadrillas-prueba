@@ -588,3 +588,31 @@ export async function borrarErrores(ids) {
     await lote.commit();
   }
 }
+
+// ---------------- Panel técnico (solo el administrador) ----------------
+
+/** Cada vez que alguien abre el portal queda anotado con qué versión y desde qué navegador. */
+export function registrarConexion(uid, datos) {
+  return setDoc(doc(db, 'conexiones', uid), { ...datos, fecha: serverTimestamp() });
+}
+
+const msDe = f => !f ? 0 : typeof f.toDate === 'function' ? f.toDate().getTime() : new Date(f).getTime();
+
+export async function listarConexiones() {
+  const s = await getDocs(collection(db, 'conexiones'));
+  return s.docs.map(d => ({ uid: d.id, ...d.data() })).map(c => ({ ...c, ms: msDe(c.fecha) })).sort((a, b) => b.ms - a.ms);
+}
+
+/** Estado que deja el Apps Script (PanelTecnico.gs) y la última vez que cambió cada dato que trae. */
+export async function leerEstadoTecnico() {
+  const leer = async (col, id) => { try { const s = await getDoc(doc(db, col, id)); return s.exists() ? s.data() : null; } catch (e) { return null; } };
+  const [script, termo, vehiculos, panol, inv] = await Promise.all([
+    leer('tecnico', 'estado'), leer('portal', 'termografia'), leer('portal', 'vehiculos'), leer('inv', 'panol'), leer('inv', 'resumen')]);
+  return {
+    script: script ? { ...script, ms: msDe(script.fecha) } : null,
+    datos: [
+      ['Puntos calientes (RAT - Termografía)', termo], ['Vehículos', vehiculos],
+      ['Pañol', panol], ['Inventario de herramientas', inv]
+    ].map(([nombre, d]) => ({ nombre, existe: !!d, ms: d ? msDe(d.actualizado) : 0 }))
+  };
+}

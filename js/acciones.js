@@ -12,6 +12,7 @@ import { pintarInventario, pintarPanol, pintarRemitosHist } from './vistas/herra
 import { descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos } from './vistas/remitos.js';
 import { accionDemo } from './vistas/demo.js';
 import { pintarErrores, idsErrores } from './vistas/errores.js';
+import { pintarTecnico } from './vistas/tecnico.js';
 import { supEmitir, pintarEmitir, supUsuarios, supPlanillas } from './vistas/gestion.js';
 import { navegar, refrescarAvisos } from './main.js';
 
@@ -49,6 +50,7 @@ app.addEventListener('click', async e => {
   if (acc === 'nada') { e.stopPropagation(); return; }
   if (acc === 'demo-cargar' || acc === 'demo-vaciar') { accionDemo(acc === 'demo-cargar', el); return; }
   if (acc === 'err-actualizar') { pintarErrores(); return; }
+  if (acc === 'tec-actualizar') { pintarTecnico(); return; }
   if (acc === 'err-borrar') {
     const ids = idsErrores();
     if (!ids.length || !confirm(`¿Borrar los ${ids.length} errores registrados? No se pueden recuperar.`)) return;

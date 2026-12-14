@@ -17,7 +17,7 @@ function textoDe(err) {
   return (err.code ? err.code + ': ' : '') + (err.message || String(err));
 }
 
-function navegador() {
+export function navegador() {
   const ua = navigator.userAgent || '';
   const so = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows'
     : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Otro';

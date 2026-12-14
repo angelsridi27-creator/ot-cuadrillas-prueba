@@ -335,3 +335,12 @@ describe('Fechas', () => {
     assert.equal(L.fechaAR(''), '');
   });
 });
+
+describe('Versiones (panel técnico)', () => {
+  test('compara número por número, no como texto', () => {
+    assert.ok(L.compararVersion('1.9.0', '1.10.0') < 0);
+    assert.ok(L.compararVersion('1.22.0', '1.22.0') === 0);
+    assert.ok(L.compararVersion('2.0.0', '1.99.9') > 0);
+    assert.ok(L.compararVersion('', '1.0.0') < 0);
+  });
+});

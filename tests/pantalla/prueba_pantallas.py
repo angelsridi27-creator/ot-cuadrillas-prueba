@@ -396,6 +396,19 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('Recordatorio enviado', p.inner_text('.tabla-reg'))
         self.assertIn('Gustavo Rojo', p.inner_text('.tabla-reg'))
 
+    def test_menu_celular(self):
+        # En el celular el menú está guardado: se abre con el botón de arriba y se cierra al elegir algo
+        p = self.abrir(ancho=390, alto=844)
+        self.ir(p, '#/sup/inicio', '.nav-movil')
+        self.assertFalse(p.is_visible('.panel-nav a[href="#/sup/vehiculos"]') and p.evaluate("document.querySelector('.panel-nav').getBoundingClientRect().right > 10"))
+        p.click('[data-accion=menu-movil]')
+        p.wait_for_timeout(350)
+        self.assertGreater(p.evaluate("document.querySelector('.panel-nav').getBoundingClientRect().right"), 200)
+        p.click('.panel-nav a[href="#/sup/vehiculos"]')
+        p.wait_for_selector('.tabla-caja')
+        self.assertIn('Vehículos', p.inner_text('.nav-movil strong'))
+        self.assertFalse(p.evaluate("document.querySelector('.panel').classList.contains('menu-abierto')"))
+
     def test_supervisor_sin_permiso_no_ve_remitos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
         self.ir(p, '#/sup/g-herramientas', '.hub-grilla')

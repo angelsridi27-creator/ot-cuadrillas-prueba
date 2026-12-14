@@ -4,6 +4,10 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.28.0', fecha: '2026-12-14', nombre: 'Menú del celular', cambios: [
+    { para: 'sup', txt: 'En el celular, el menú se abre con el botón ☰ de arriba y se desliza desde el costado; la barra muestra dónde estás, el buscador y la campanita.' },
+    { para: 'sup', txt: 'Cada pantalla muestra arriba del título el grupo del menú al que pertenece.' }
+  ] },
   { version: '1.27.0', fecha: '2026-12-14', nombre: 'Nuevo diseño', cambios: [
     { para: 'todos', txt: 'Nuevo diseño del portal: colores, tipografía y modo oscuro renovados.' },
     { para: 'sup', txt: 'Menú lateral nuevo: secciones Operación, Recursos y Sistema, con íconos, buscador y tu usuario abajo.' },

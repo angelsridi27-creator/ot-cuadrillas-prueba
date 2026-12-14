@@ -34,8 +34,24 @@ const ICONOS_NAV = {
   buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-3.5-3.5',
   poda: 'M12 22V12M12 12C12 7 8 4 4 4c0 5 3 8 8 8zM12 12c0-4 3-7 8-7 0 4-3 7-8 7z',
   licencias: 'M8 2v4M16 2v4M3 9h18M5 5h14v16H5z',
+  menu: 'M4 6h16M4 12h16M4 18h16',
   punto: 'M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2'
 };
+
+// Cabecera de cada pantalla: el grupo del menú arriba del título (ej.: "Cuadrillas y OT" sobre "Órdenes de trabajo")
+function ponerEtiquetaGrupo(cont, grupo) {
+  const h1 = cont.querySelector('.panel-cab h1');
+  if (!grupo || !h1 || (h1.previousElementSibling && h1.previousElementSibling.classList.contains('cab-grupo'))) return;
+  const e = document.createElement('span');
+  e.className = 'cab-grupo';
+  e.textContent = grupo;
+  // si el título está suelto en la cabecera (que es una fila), se arma una columna con etiqueta + título
+  if (h1.parentElement && h1.parentElement.classList.contains('panel-cab')) {
+    const col = document.createElement('div');
+    h1.before(col);
+    col.append(e, h1);
+  } else h1.before(e);
+}
 
 function vistaSupervisor(seccion, id = '') {
   asegurarRemitos();
@@ -84,9 +100,23 @@ function vistaSupervisor(seccion, id = '') {
   const ic = n => `<svg class="nav-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONOS_NAV[n] || ICONOS_NAV.punto}"/></svg>`;
   const nombre = (S.perfil && S.perfil.nombre) || 'Administrador';
   const iniciales = nombre.split(/\s+/).filter(p => /^[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(p)).slice(0, 2).map(p => p[0].toUpperCase()).join('') || 'A';
+  // Grupo y título de la sección actual (para la barra del celular y la etiqueta de la cabecera)
+  const limpio = t => String(t).replace(/<[^>]*>/g, '').replace(/\s*↗$/, '').trim();
+  const gActual = grupos.find(g => g.solo ? g.solo[0] === seccion : g.items.some(it => it.sub ? it.items.some(([k]) => k === seccion) : it[0] === seccion));
+  const itActual = gActual && !gActual.solo && gActual.items.flatMap(it => it.sub ? it.items : [it]).find(([k]) => k === seccion);
+  const tituloActual = itActual ? limpio(itActual[1]) : gActual ? limpio(gActual.solo ? gActual.solo[1] : gActual.titulo)
+    : seccion.startsWith('g-') ? limpio((grupos.find(g => 'g-' + g.id === seccion) || {}).titulo || '') : seccion === 'buscar' ? 'Buscar' : seccion === 'novedades' ? 'Novedades' : 'Portal';
+  const grupoActual = gActual && !gActual.solo ? gActual.titulo : '';
   const abierto = g => (seccion === 'g-' + g.id && !matchMedia('(max-width: 760px)').matches) || g.items.some(it => it.sub ? it.items.some(([k]) => k === seccion) : it[0] === seccion); // se abre solo el grupo de la sección actual
   render(`
   <div class="panel">
+    <div class="nav-movil">
+      <button class="btn-icono" data-accion="menu-movil" aria-label="Abrir el menú" aria-expanded="false">${ic('menu')}</button>
+      <strong>${esc(tituloActual)}</strong>
+      <a class="btn-icono" href="#/sup/buscar/" aria-label="Buscar">${ic('buscar')}</a>
+      <a class="btn-icono campana" href="#/sup/recordatorios" aria-label="Recordatorios">${ic('recordatorios')}${globoRec()}</a>
+    </div>
+    <div class="nav-fondo" data-accion="menu-cerrar" aria-hidden="true"></div>
     <nav class="panel-nav" aria-label="Secciones">
       <div class="panel-marca">
         <img class="marca-icono" src="icons/icono.svg" alt="" width="36" height="36">
@@ -111,7 +141,7 @@ function vistaSupervisor(seccion, id = '') {
   </div>`);
   // Cada tabla del panel lleva su botón para bajarla a Excel (también las que se dibujan después)
   const principal = document.getElementById('panel-main');
-  new MutationObserver(() => ponerBotonesExcel(principal)).observe(principal, { childList: true, subtree: true });
+  new MutationObserver(() => { ponerBotonesExcel(principal); ponerEtiquetaGrupo(principal, grupoActual); }).observe(principal, { childList: true, subtree: true });
   // Tocar un grupo del menú abre su pantalla con todas sus opciones en tarjetas
   document.querySelectorAll('.menu-grupo > summary').forEach(sm => sm.addEventListener('click', e => {
     const gid = sm.parentElement.dataset.grupo;

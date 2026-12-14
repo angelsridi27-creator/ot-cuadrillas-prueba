@@ -61,6 +61,13 @@ app.addEventListener('click', async e => {
     pintarErrores(); return;
   }
   if (acc === 'registro-actualizar') { supRegistro(); return; }
+  if (acc === 'menu-movil' || acc === 'menu-cerrar') {
+    const p = document.querySelector('.panel');
+    const abrir = acc === 'menu-movil' && !(p && p.classList.contains('menu-abierto'));
+    if (p) p.classList.toggle('menu-abierto', abrir);
+    const b = document.querySelector('[data-accion=menu-movil]'); if (b) b.setAttribute('aria-expanded', String(abrir));
+    return;
+  }
   if (acc === 'excel') {
     const tabla = el.parentElement && el.parentElement.nextElementSibling && el.parentElement.nextElementSibling.querySelector('table');
     if (!tabla) return;

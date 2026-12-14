@@ -814,3 +814,22 @@ body { -webkit-font-smoothing: antialiased; font-size: 14px; }
 .inicio-clima .clima-dia { border: 0; padding: 0; border-radius: 0; gap: 6px; background: none; }
 .inicio-hero .cl-fuente { font-size: 11px; line-height: 16px; color: #CFE3DA; }
 .inicio-clima .clima-aviso { padding: 5px 10px; font-size: 13px; }
+
+/* ---------- Celular: barra arriba y menú como panel lateral (1.28.0) ---------- */
+.nav-movil, .nav-fondo { display: none; }
+.cab-grupo { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--gris); margin-bottom: 4px; }
+@media (max-width: 760px) {
+  .nav-movil { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 150; width: 100%; box-sizing: border-box; background: var(--nav); color: #fff; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; }
+  .nav-movil strong { flex: 1; min-width: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-movil .btn-icono { width: 44px; height: 44px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 12px; background: rgba(255,255,255,.1); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .nav-movil .btn-icono .nav-ico { width: 20px; height: 20px; }
+  .nav-movil .campana .globo { background: #E8A33D; color: #2B1B00; }
+  .panel-nav { position: fixed; top: 0; bottom: 0; left: 0; z-index: 210; width: min(86vw, 320px); max-width: none; min-width: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; overflow-y: auto; padding: calc(16px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom)); transform: translateX(-105%); transition: transform .22s ease; box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+  .panel.menu-abierto .panel-nav { transform: none; }
+  .panel.menu-abierto .nav-fondo { display: block; position: fixed; inset: 0; z-index: 200; background: rgba(6,20,15,.5); }
+  .nav-sec { display: block; }
+  .menu-items { flex-direction: column; margin-left: 21px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,.14); }
+  .nav-usuario { margin-top: auto; }
+  .panel-main { padding-top: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .panel-nav { transition: none; } }

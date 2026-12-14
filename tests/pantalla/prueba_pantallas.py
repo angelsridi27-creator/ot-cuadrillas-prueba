@@ -35,7 +35,7 @@ DUENO = {'uid': 'u-angelsridi27@gmail.com', 'email': 'angelsridi27@gmail.com'}
 PROHIBIDOS = ('gstatic.com', 'googleapis.com', 'firebaseio.com', 'script.google.com', 'firebaseapp.com')
 SECCIONES = ['ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas']
+             'recordatorios', 'errores', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas']
 
 
 class _Servidor(http.server.SimpleHTTPRequestHandler):
@@ -210,6 +210,32 @@ class PruebasDePantalla(unittest.TestCase):
         llamada = p.evaluate('window.__llamadas[0]')
         self.assertEqual((llamada['action'], llamada['op'], llamada['usuario'], llamada['rol']), ('adminUsuario', 'crear', 'nueva.p', 'operario'))
         self.assertIn('idToken', llamada)
+
+    def test_registro_de_errores(self):
+        # Un error en la página de un usuario queda anotado con su usuario, la pantalla y la versión
+        p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(p, '#/sup/ots')
+        p.evaluate("setTimeout(() => { throw new Error('falla de prueba del registro') })")
+        p.evaluate("setTimeout(() => { throw new Error('falla de prueba del registro') })")   # repetido: se anota una vez
+        p.wait_for_function("Object.values(window.__DB.errores || {}).length > 0", timeout=5000)
+        p.wait_for_timeout(300)
+        errores = p.evaluate("Object.values(window.__DB.errores)")
+        self.errores.clear()   # los errores de la página los provocó la prueba a propósito
+        self.assertEqual(len(errores), 1)
+        e = errores[0]
+        self.assertIn('falla de prueba del registro', e['mensaje'])
+        self.assertEqual((e['uid'], e['origen'], e['pantalla']), ('uS2', 'página', '#/sup/ots'))
+        self.assertRegex(e['version'], r'^\d+\.\d+\.\d+$')
+        # Un supervisor no ve la pantalla de errores; el administrador sí, con el error en la lista
+        self.assertEqual(p.locator('a[href="#/sup/errores"]').count(), 0)
+        dueno = self.abrir()
+        self.ir(dueno, '#/sup/errores', '[data-errores]')
+        dueno.evaluate("e => { window.__DB.errores = { x1: { ...e, fecha: new Date().toISOString() } } }", e)
+        dueno.click('[data-accion=err-actualizar]')
+        dueno.wait_for_selector('[data-errores] table')
+        self.assertIn('falla de prueba del registro', dueno.inner_text('[data-errores]'))
+        dueno.click('[data-accion=err-borrar]')
+        dueno.wait_for_selector('text=No hay errores registrados')
 
     def test_supervisor_sin_permiso_no_ve_remitos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})

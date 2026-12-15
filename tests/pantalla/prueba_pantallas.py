@@ -471,6 +471,18 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('Ctrl', q.inner_text('.aviso-version'))
         self.assertIn('99.0.0', q.inner_text('.aviso-version'))
 
+    def test_remitos_en_una_sola_pantalla(self):
+        # Un solo "Remitos" en el menú; adentro se elige entre los del portal y los históricos
+        p = self.abrir()
+        self.ir(p, '#/sup/remitosp', '.seg-remitos')
+        textos = p.locator('.panel-nav a').all_inner_texts()
+        self.assertEqual(len([t for t in textos if t.strip().startswith('Remitos')]), 1)
+        self.assertNotIn('Remitos históricos', ' '.join(textos))
+        p.click('.seg-remitos a:has-text("Históricos")')
+        p.wait_for_selector('.seg-remitos .activo:has-text("Históricos")')
+        self.assertIn('/sup/remitos', p.url)
+        self.assertEqual(p.locator('.panel-nav a[aria-current="page"]').inner_text().strip()[:7], 'Remitos')
+
     def test_menu_celular(self):
         # En el celular el menú está guardado: se abre con el botón de arriba y se cierra al elegir algo
         p = self.abrir(ancho=390, alto=844)

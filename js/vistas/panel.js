@@ -78,8 +78,10 @@ function vistaSupervisor(seccion, id = '') {
     { id: 'herramientas', sec: puede('vehiculos') ? '' : 'Recursos', titulo: 'Herramientas y pañol', items: [
       ...(puede('inventario') ? [['inv', 'Inventario'], ['cargo', 'A cargo de…'], ['afuera', 'Afuera y a reparar']] : []),
       ...(puede('pertigas') ? [['pertigas', 'Pértigas']] : []), ...(puede('panol') ? [['panol', 'Pañol']] : []),
-      ...(puede('remitos') ? [['remito', 'Emitir remito'], ['remitosp', `Remitos${globoRem()}`], ['destinatarios', 'Destinatarios']] : []),
-      ...(puede('remitosHist') ? [['remitos', 'Remitos históricos']] : [])] },
+      ...(puede('remitos') ? [['remito', 'Emitir remito']] : []),
+      // Una sola entrada "Remitos": adentro se elige entre los del portal y los históricos
+      ...(puede('remitos') || puede('remitosHist') ? [[puede('remitos') ? 'remitosp' : 'remitos', `Remitos${puede('remitos') ? globoRem() : ''}`]] : []),
+      ...(puede('remitos') ? [['destinatarios', 'Destinatarios']] : [])] },
     { id: 'planillas', titulo: 'Planillas', items: [
       ...planillasVisibles().map(p => [p.url, `${esc(p.nombre || 'Planilla')} ↗`]),
       ...(puede('planillasAdmin') ? [['planillas', S.config.planillas && S.config.planillas.length ? 'Administrar planillas' : '+ Agregar planillas']] : [])] },
@@ -98,18 +100,19 @@ function vistaSupervisor(seccion, id = '') {
     ? `<a href="${esc(k)}" target="_blank" rel="noopener">${t}</a>`
     : k.startsWith('#')
     ? `<a href="${k}">${t}</a>`
-    : `<a href="#/sup/${k}" ${k === seccion ? 'aria-current="page"' : ''}>${t}</a>`;
+    : `<a href="#/sup/${k}" ${k === seccion || (k === 'remitosp' && seccion === 'remitos') ? 'aria-current="page"' : ''}>${t}</a>`;
   const ic = n => `<svg class="nav-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONOS_NAV[n] || ICONOS_NAV.punto}"/></svg>`;
   const nombre = (S.perfil && S.perfil.nombre) || 'Administrador';
   const iniciales = nombre.split(/\s+/).filter(p => /^[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(p)).slice(0, 2).map(p => p[0].toUpperCase()).join('') || 'A';
   // Grupo y título de la sección actual (para la barra del celular y la etiqueta de la cabecera)
   const limpio = t => String(t).replace(/<[^>]*>/g, '').replace(/\s*↗$/, '').trim();
-  const gActual = grupos.find(g => g.solo ? g.solo[0] === seccion : g.items.some(it => it.sub ? it.items.some(([k]) => k === seccion) : it[0] === seccion));
-  const itActual = gActual && !gActual.solo && gActual.items.flatMap(it => it.sub ? it.items : [it]).find(([k]) => k === seccion);
+  const secM = seccion === 'remitos' && puede('remitos') ? 'remitosp' : seccion;
+  const gActual = grupos.find(g => g.solo ? g.solo[0] === secM : g.items.some(it => it.sub ? it.items.some(([k]) => k === secM) : it[0] === secM));
+  const itActual = gActual && !gActual.solo && gActual.items.flatMap(it => it.sub ? it.items : [it]).find(([k]) => k === secM);
   const tituloActual = itActual ? limpio(itActual[1]) : gActual ? limpio(gActual.solo ? gActual.solo[1] : gActual.titulo)
     : seccion.startsWith('g-') ? limpio((grupos.find(g => 'g-' + g.id === seccion) || {}).titulo || '') : seccion === 'buscar' ? 'Buscar' : seccion === 'novedades' ? 'Novedades' : 'Portal';
   const grupoActual = gActual && !gActual.solo ? gActual.titulo : '';
-  const abierto = g => (seccion === 'g-' + g.id && !matchMedia('(max-width: 760px)').matches) || g.items.some(it => it.sub ? it.items.some(([k]) => k === seccion) : it[0] === seccion); // se abre solo el grupo de la sección actual
+  const abierto = g => (seccion === 'g-' + g.id && !matchMedia('(max-width: 760px)').matches) || g.items.some(it => it.sub ? it.items.some(([k]) => k === secM) : it[0] === secM); // se abre solo el grupo de la sección actual
   render(`
   <div class="panel">
     <div class="nav-movil">

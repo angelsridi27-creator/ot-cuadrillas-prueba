@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el teléfono para que abra sin señal.
 // Los datos (OT, marcas) los maneja Firestore con su propia caché sin conexión.
-const VERSION = 'cuadrillas-v1.30.0';
+const VERSION = 'cuadrillas-v1.30.1';
 const APP = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/main.js', './js/nucleo.js', './js/acciones.js', './js/errores.js', './js/vistas/errores.js', './js/vistas/tecnico.js', './js/vistas/novedades.js', './js/vistas/inicio.js', './js/vistas/buscar.js', './js/vistas/registro.js', './img/inicio.svg', './js/vistas/acceso.js', './js/vistas/cuadrilla.js', './js/vistas/panel.js', './js/vistas/portal.js', './js/vistas/recordatorios.js', './js/vistas/herramientas.js', './js/vistas/remitos.js', './js/vistas/demo.js', './js/vistas/gestion.js',

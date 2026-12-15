@@ -5,6 +5,7 @@ import { S, esc, esDueno, puede, toast } from '../nucleo.js';
 import { fechaActualizado, linkHoja, chip } from './portal.js';
 import { chipEstadoRem } from './remitos.js';
 import { panelMain, kpiFijo } from './gestion.js';
+import { selectorRemitos } from './remitos.js';
 
 // ================= Herramientas, pértigas, pañol y remitos históricos =================
 // Datos de solo lectura: los copia el Apps Script InventarioDatos.gs desde las planillas (por ahora, las copias de prueba).
@@ -265,7 +266,8 @@ function pintarRemitosHist() {
   const MAX = 150;
   const importar = esDueno() ? `<label class="btn btn-secundario">Importar archivo de remitos…<input type="file" accept=".json,application/json" data-importar-remitos hidden></label>` : '';
   panelMain(`
-    <div class="panel-cab"><div><h1>Remitos históricos</h1><p class="gris">${todos.length} remitos de la planilla "Remito Tipo Materiales" (solo consulta).</p></div>${importar}</div>
+    <div class="panel-cab"><div><h1>Remitos</h1><p class="gris">${todos.length} remitos históricos de la planilla "Remito Tipo Materiales" (solo consulta).</p></div>${importar}</div>
+    ${selectorRemitos('hist')}
     ${todos.length ? `<div class="av-controles">
       <input type="search" data-filtro-rh="q" placeholder="Buscar persona, destino, artículo, código…" value="${esc(f.q)}">
       <select data-filtro-rh="anio"><option value="">Todos los años</option>${anios.map(a => `<option value="${a}" ${f.anio === a ? 'selected' : ''}>${a === 'sin-fecha' ? 'Sin fecha' : a}</option>`).join('')}</select></div>

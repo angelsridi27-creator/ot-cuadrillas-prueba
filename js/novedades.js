@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.30.1', fecha: '2026-12-15', nombre: 'Remitos en un solo lugar', cambios: [
+    { para: 'sup', txt: 'Un solo "Remitos" en el menú: arriba se elige entre los emitidos desde el portal y los históricos de la planilla vieja.' }
+  ] },
   { version: '1.30.0', fecha: '2026-12-14', nombre: 'Destinatarios y remito sin tipo', cambios: [
     { para: 'sup', txt: 'Remitos: nueva base de Destinatarios (Herramientas y pañol → Destinatarios), cargada desde la planilla de remitos. Desde ahora los datos de cada persona, sector, taller o laboratorio se mantienen en el portal.' },
     { para: 'sup', txt: 'Emitir remito: ya no se elige un tipo. Se elige el destinatario y sus datos se completan solos; si es un taller o el laboratorio, las herramientas quedan "En reparación" o "En laboratorio".' },

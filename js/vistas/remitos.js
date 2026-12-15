@@ -235,6 +235,13 @@ async function emitirRN() {
 }
 
 // ---------- Lista y detalle ----------
+/** Selector de la pantalla Remitos: los emitidos desde el portal o los históricos de la planilla vieja. */
+function selectorRemitos(actual) {
+  if (!(puede('remitos') && puede('remitosHist'))) return '';
+  const op = (v, ruta, t) => `<a class="seg-op ${actual === v ? 'activo' : ''}" href="#/sup/${ruta}" ${actual === v ? 'aria-current="page"' : ''}>${t}</a>`;
+  return `<nav class="seg-remitos" aria-label="Qué remitos ver">${op('portal', 'remitosp', 'Del portal')}${op('hist', 'remitos', 'Históricos (planilla vieja)')}</nav>`;
+}
+
 function supRemitos(id) {
   S.remVer = id || '';
   S.remAnular = null;
@@ -254,6 +261,7 @@ function pintarRemitos() {
   panelMain(`<div data-pantalla-remitos>
     <div class="panel-cab"><div><h1>Remitos</h1><p class="gris">Emitidos desde el portal. Un remito queda <b>sin firmar</b> hasta que se marca como firmado.</p></div>
       <a class="btn btn-primario" href="#/sup/remito">+ Emitir remito</a></div>
+    ${selectorRemitos('portal')}
     <div class="kpis-portal">${k('todos', 'Todos')}${k('emitido', 'Sin firmar', 'emitido')}${k('firmado', 'Firmados', 'firmado')}${n('anulado') ? k('anulado', 'Anulados', 'anulado') : ''}</div>
     <div class="av-controles"><input type="search" data-filtro-rem="q" placeholder="Buscar número, persona, código…" value="${esc(f.q)}"></div>
     ${lista.length ? `<ul class="rem-lista">${lista.map(r => `<li><a href="#/sup/remitosp/${esc(r.id)}">
@@ -261,7 +269,7 @@ function pintarRemitos() {
       <span>${r.fecha ? fechaAR(r.fecha) : ''} · <b>${esc((r.destino && (r.destino.nombre || r.destino.senor)) || '')}</b>${r.destino && r.destino.nombre && r.destino.senor ? ' <span class="gris">(' + esc(r.destino.senor) + ')</span>' : ''}</span>
       <span class="chico gris">${(r.items || []).length} artículo${(r.items || []).length === 1 ? '' : 's'}: ${esc((r.items || []).slice(0, 4).map(i => i.c || i.m || i.d).join(', '))}${(r.items || []).length > 4 ? '…' : ''} · por ${esc(r.emisor ? r.emisor.nombre : '')}</span>
     </a></li>`).join('')}</ul>`
-      : `<div class="vacio"><strong>${todos.length ? 'Ningún remito coincide' : 'Todavía no se emitió ningún remito desde el portal'}</strong><span>${todos.length ? '' : 'Los remitos viejos están en "Remitos históricos".'}</span></div>`}
+      : `<div class="vacio"><strong>${todos.length ? 'Ningún remito coincide' : 'Todavía no se emitió ningún remito desde el portal'}</strong><span>${todos.length ? '' : 'Los remitos viejos están en "Históricos", arriba.'}</span></div>`}
   </div>`);
 }
 function fichaRemito(id) {
@@ -296,4 +304,4 @@ function fichaRemito(id) {
   </div>`);
 }
 
-export { elegirDestRN, cambiarDestRN, pintarDestRN, globoRem, asegurarRemitos, supRemitoNuevo, supRemitos, chipEstadoRem, descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos };
+export { selectorRemitos, elegirDestRN, cambiarDestRN, pintarDestRN, globoRem, asegurarRemitos, supRemitoNuevo, supRemitos, chipEstadoRem, descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos };

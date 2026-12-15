@@ -1,6 +1,7 @@
 // Remitos del portal: emitir, lista y detalle.
 import * as db from '../db.js';
-import { hoyISO, fechaAR, TIPOS_REMITO, tipoRemito, proximoRemitoHta, avisosItemRemito, ESTADOS_REMITO, remitosSinFirmar } from '../logica.js';
+import { hoyISO, fechaAR, tipoRemito, tipoPorDestino, textoDestinatario, proximoRemitoHta, avisosItemRemito, ESTADOS_REMITO, remitosSinFirmar } from '../logica.js';
+import { asegurarDestinatarios } from './destinatarios.js';
 import { S, esc, esSup, puede, toast } from '../nucleo.js';
 import { chip } from './portal.js';
 import { cargarHerramientas, todasHtas, listoHtas } from './herramientas.js';
@@ -43,31 +44,31 @@ async function descargarPdfRemito(r) {
 
 // ---------- Emitir ----------
 function remitoVacio() {
-  return { id: nuevoIdRemito(), tipo: 'entrega', fecha: hoyISO(), estado: 'OPERATIVO', obs: '', q: '', items: [],
+  return { id: nuevoIdRemito(), destId: '', dq: '', fecha: hoyISO(), obs: '', q: '', items: [],
     destino: { senor: '', nombre: '', tel: '', localidad: '', domicilio: '', cp: '', provincia: '', cuit: '', ubic: '', div: '' } };
 }
 function supRemitoNuevo() {
   if (!S.rn) S.rn = remitoVacio();
   panelMain('<p class="nota">Cargando herramientas y pañol…</p>');
+  asegurarDestinatarios(pintarRemitoNuevo);
   cargarHerramientas(pintarRemitoNuevo);
   S.subs.push(db.escucharInv('panol', d => { S.panol = d; pintarRemitoNuevo(); }));
 }
 const htaDe = id => todasHtas().find(h => h.id === id);
 const stockDe = m => ((S.panol && S.panol.stock) || []).find(x => x.m === m);
+/** Destinatario elegido, clase, tipo interno y estado de las herramientas (el remito no muestra el tipo). */
+function destRN() { return (S.destinatarios || []).find(d => d.id === S.rn.destId) || null; }
+function tipoRN(items) {
+  const d = destRN();
+  return tipoPorDestino(d ? d.clase : 'persona', items || itemsRN());
+}
 function itemsRN() {
   return S.rn.items.map(it => it.k === 'hta' ? { ...it, h: htaDe(it.id) || {} } : it.k === 'panol' ? { ...it, s: stockDe(it.m), st: (stockDe(it.m) || {}).st } : it);
 }
 function pintarRemitoNuevo() {
-  if (!S.rn || !document.getElementById('panel-main') || !listoHtas() || S.panol === undefined) return;
-  if (document.querySelector('[data-form=remito-nuevo]')) { pintarItemsRN(); return; } // ya está el formulario: no se pierde lo escrito
-  const r = S.rn, d = r.destino;
-  const ubics = (S.invRes && S.invRes.ubicaciones) || [];
-  const estados = (S.invRes && S.invRes.estados) || ['OPERATIVO'];
-  const divs = [...new Set(((S.panol && S.panol.divisiones) || []).filter(Boolean))];
-  const previos = (S.remitos || []).filter(x => x.destino);
-  const nombres = [...new Set(previos.map(x => x.destino.nombre).filter(Boolean))];
-  const senores = [...new Set(previos.map(x => x.destino.senor).filter(Boolean))];
-  const campo = (t, k, extra = '') => `<label>${t}<input data-rn="destino.${k}" value="${esc(d[k])}" ${extra}></label>`;
+  if (!S.rn || !document.getElementById('panel-main') || !listoHtas() || S.panol === undefined || S.destinatarios === undefined) return;
+  if (document.querySelector('[data-form=remito-nuevo]')) { pintarDestRN(); pintarItemsRN(); return; } // ya está el formulario: no se pierde lo escrito
+  const r = S.rn;
   const prueba = S.invRes && S.invRes.planilla === '1EjuJg0qeFVc0LOYW96xBKTP5d8T_ntYs9szfl7gisyw';
   panelMain(`
     <div class="panel-cab"><div><h1>Emitir remito</h1>
@@ -75,30 +76,12 @@ function pintarRemitoNuevo() {
       <a class="btn btn-secundario" href="#/sup/remitosp">Ver remitos</a></div>
     <form class="rem-form" data-form="remito-nuevo" novalidate>
       <section class="tarjeta">
-        <h2 class="sub-portal">1 · Tipo</h2>
-        <div class="segmentado rem-tipos">${TIPOS_REMITO.map(t => `<button type="button" class="${r.tipo === t.id ? 'activo' : ''}" data-accion="rn-tipo" data-valor="${t.id}">${t.nombre}</button>`).join('')}</div>
-        <p class="chico gris" data-rn-ayuda>${esc(tipoRemito(r.tipo).ayuda)}</p>
+        <h2 class="sub-portal">1 · Para quién</h2>
+        <div data-rn-dest></div>
         <label class="rem-fecha">Fecha<input type="date" data-rn="fecha" value="${esc(r.fecha)}" required></label>
       </section>
       <section class="tarjeta">
-        <h2 class="sub-portal">2 · Para quién</h2>
-        <div class="rem-campos">
-          <label>Nombre <span class="gris">(quien recibe)</span><input data-rn="destino.nombre" list="rn-nombres" value="${esc(d.nombre)}" placeholder="ej.: Leonardo Petitti S.4401"></label>
-          <label>Señor/es <span class="gris">(sector o cuadrilla)</span><input data-rn="destino.senor" list="rn-senores" value="${esc(d.senor)}" placeholder="ej.: TcT Córdoba"></label>
-          ${campo('Teléfono', 'tel', 'inputmode="tel"')}${campo('Localidad', 'localidad')}
-        </div>
-        <datalist id="rn-nombres">${nombres.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-        <datalist id="rn-senores">${senores.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-        <details class="rem-mas"><summary>Más datos (domicilio, C.P., provincia, CUIT)</summary>
-          <div class="rem-campos">${campo('Domicilio', 'domicilio')}${campo('C.P.', 'cp')}${campo('Provincia', 'provincia')}${campo('CUIT', 'cuit')}</div></details>
-        <div class="rem-campos">
-          <label>Dónde quedan las herramientas<select data-rn="destino.ubic"><option value="">Elegí la ubicación…</option>${ubics.map(u => `<option ${d.ubic === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
-          <label>Estado de las herramientas<select data-rn="estado">${estados.filter(e => e !== 'BAJA').map(e => `<option ${r.estado === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>
-          ${divs.length ? `<label>División <span class="gris">(para el pañol)</span><select data-rn="destino.div"><option value="">—</option>${divs.map(x => `<option ${d.div === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}
-        </div>
-      </section>
-      <section class="tarjeta">
-        <h2 class="sub-portal">3 · Qué se entrega</h2>
+        <h2 class="sub-portal">2 · Qué se entrega</h2>
         <div class="rem-buscar"><input type="search" data-rn-buscar value="${esc(r.q)}" placeholder="Buscá por código interno, matrícula o descripción…" autocomplete="off" aria-label="Buscar artículo"></div>
         <div data-rn-res></div>
         <div data-rn-items></div>
@@ -108,9 +91,51 @@ function pintarRemitoNuevo() {
       </section>
       <div data-rn-pie></div>
     </form>`);
+  pintarDestRN();
   pintarResultadosRN();
   pintarItemsRN();
 }
+
+/** Bloque "Para quién": buscador de la base de destinatarios o la ficha del elegido. */
+function pintarDestRN() {
+  const el = document.querySelector('[data-rn-dest]'); if (!el || !S.rn) return;
+  const r = S.rn, d = destRN();
+  if (!d) {
+    const q = (r.dq || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const activos = (S.destinatarios || []).filter(x => x.activo !== false);
+    const res = q.length < 2 ? [] : activos.filter(x => textoDestinatario(x).includes(q)).slice(0, 8);
+    el.innerHTML = `${activos.length ? '' : `<p class="nota">La base de destinatarios está vacía. <a href="#/sup/destinatarios">Cargá los destinatarios</a> para poder emitir.</p>`}
+      <div class="rem-buscar"><input type="search" data-rn-dest-buscar value="${esc(r.dq)}" placeholder="Buscá por nombre, sector o empresa…" autocomplete="off" aria-label="Buscar destinatario"></div>
+      ${q.length >= 2 ? `<ul class="rem-res">${res.map(x => `<li><button type="button" data-accion="rn-dest" data-id="${esc(x.id)}">
+        <b>${esc(x.senor || x.nombre)}</b><span>${esc(x.senor ? x.nombre || '' : '')}<br><span class="chico gris">${esc([x.tel, x.localidad].filter(Boolean).join(' · '))}</span></span><i></i></button></li>`).join('')}
+        <li><a class="btn-res" href="#/sup/destinatarios" data-accion="dest-nuevo">+ <span>No está en la lista: agregar un destinatario nuevo</span></a></li></ul>` : ''}`;
+    return;
+  }
+  const ubics = (S.invRes && S.invRes.ubicaciones) || [];
+  const divs = [...new Set(((S.panol && S.panol.divisiones) || []).filter(Boolean))];
+  el.innerHTML = `<div class="rem-dest-elegido">
+      <div><b>${esc(d.senor || d.nombre)}</b>${d.senor && d.nombre ? ' · ' + esc(d.nombre) : ''}
+        <p class="chico gris">${esc([d.tel, d.domicilio, d.localidad, d.provincia, d.cuit ? 'CUIT ' + d.cuit : ''].filter(Boolean).join(' · ') || 'Sin más datos cargados')}</p></div>
+      <div class="rem-dest-acc"><a class="enlace" href="#/sup/destinatarios">Editar datos</a>
+        <button type="button" class="btn btn-secundario btn-chico" data-accion="rn-dest-cambiar">Cambiar</button></div>
+    </div>
+    <div class="rem-campos">
+      <label>Nombre <span class="gris">(quien recibe, en este remito)</span><input data-rn="destino.nombre" value="${esc(r.destino.nombre)}"></label>
+      <label>Dónde quedan las herramientas<select data-rn="destino.ubic"><option value="">Elegí la ubicación…</option>${[...new Set([...(r.destino.ubic ? [r.destino.ubic] : []), ...ubics])].map(u => `<option ${r.destino.ubic === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
+      ${divs.length ? `<label>División <span class="gris">(para el pañol)</span><select data-rn="destino.div"><option value="">—</option>${divs.map(x => `<option ${r.destino.div === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}
+    </div>`;
+}
+
+/** Elige un destinatario de la base: completa los datos del remito. */
+function elegirDestRN(id) {
+  const d = (S.destinatarios || []).find(x => x.id === id); if (!d || !S.rn) return;
+  const t = tipoRemito(tipoPorDestino(d.clase, itemsRN()));
+  S.rn.destId = id; S.rn.dq = '';
+  S.rn.destino = { senor: d.senor || '', nombre: d.nombre || '', tel: d.tel || '', localidad: d.localidad || '', domicilio: d.domicilio || '',
+    cp: d.cp || '', provincia: d.provincia || '', cuit: d.cuit || '', ubic: d.ubic || t.ubic || '', div: d.div || '' };
+  pintarDestRN(); pintarItemsRN();
+}
+function cambiarDestRN() { if (!S.rn) return; S.rn.destId = ''; pintarDestRN(); pintarItemsRN(); document.querySelector('[data-rn-dest-buscar]')?.focus(); }
 function pintarResultadosRN() {
   if (!S.rn) return;
   const el = document.querySelector('[data-rn-res]'); if (!el) return;
@@ -138,7 +163,7 @@ function pintarItemsRN() {
   const el = document.querySelector('[data-rn-items]'); if (!el) return;
   const items = itemsRN();
   const r = S.rn;
-  const avisos = items.map(it => avisosItemRemito(it, r.tipo, r.destino.ubic));
+  const avisos = items.map(it => avisosItemRemito(it, tipoRN(items), r.destino.ubic));
   el.innerHTML = items.length ? `<div class="tabla-caja"><table class="tabla rem-items"><thead><tr><th>#</th><th>Artículo</th><th>Cant.</th><th></th></tr></thead><tbody>
     ${items.map((it, i) => {
       const av = avisos[i].map(a => `<span class="rem-aviso ${a.bloquea ? 'bloquea' : ''}">${esc(a.t)}</span>`).join('');
@@ -162,7 +187,7 @@ function pintarItemsRN() {
 function problemasRN(items, avisos) {
   const r = S.rn, p = [];
   if (!items.length) p.push('Agregá al menos un artículo.');
-  if (!r.destino.nombre.trim() && !r.destino.senor.trim()) p.push('Completá a quién se entrega.');
+  if (!destRN()) p.push('Elegí a quién va el remito.');
   if (items.some(it => it.k === 'hta') && !r.destino.ubic) p.push('Elegí dónde quedan las herramientas.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.fecha)) p.push('Elegí la fecha.');
   if (avisos.some(a => a.some(x => x.bloquea))) p.push('Corregí los artículos marcados en rojo.');
@@ -171,7 +196,7 @@ function problemasRN(items, avisos) {
 function pintarPieRN(items, avisos) {
   if (!S.rn) return;
   items = items || itemsRN();
-  avisos = avisos || items.map(it => avisosItemRemito(it, S.rn.tipo, S.rn.destino.ubic));
+  avisos = avisos || items.map(it => avisosItemRemito(it, tipoRN(items), S.rn.destino.ubic));
   const el = document.querySelector('[data-rn-pie]'); if (!el) return;
   const p = problemasRN(items, avisos);
   const nH = items.filter(it => it.k === 'hta').length;
@@ -183,17 +208,21 @@ function pintarPieRN(items, avisos) {
 }
 async function emitirRN() {
   const items = itemsRN();
-  const avisos = items.map(it => avisosItemRemito(it, S.rn.tipo, S.rn.destino.ubic));
+  const tipo = tipoRN(items);
+  const avisos = items.map(it => avisosItemRemito(it, tipo, S.rn.destino.ubic));
   if (problemasRN(items, avisos).length || S.rnEnviando) return;
-  const r = S.rn;
+  const r = S.rn, dest = destRN();
   const htas = items.filter(it => it.k === 'hta');
-  if (!confirm(`¿Emitir el remito (${tipoRemito(r.tipo).nombre}) para ${r.destino.nombre || r.destino.senor}?\n\n${items.length} artículo${items.length === 1 ? '' : 's'}${htas.length ? `; ${htas.length} herramienta${htas.length === 1 ? '' : 's'} pasa${htas.length === 1 ? '' : 'n'} a "${r.destino.ubic}"` : ''}. Se registra en las planillas al instante.`)) return;
-  const payload = { tipo: r.tipo, fecha: r.fecha, estado: r.estado, obs: r.obs.trim(), destino: { ...r.destino },
+  if (!confirm(`¿Emitir el remito para ${r.destino.nombre || r.destino.senor}?\n\n${items.length} artículo${items.length === 1 ? '' : 's'}${htas.length ? `; ${htas.length} herramienta${htas.length === 1 ? '' : 's'} pasa${htas.length === 1 ? '' : 'n'} a "${r.destino.ubic}"` : ''}. Se registra en las planillas al instante.`)) return;
+  // El tipo no se muestra: lo deduce el destinatario y solo sirve para las planillas (movimiento y estado de las herramientas)
+  const payload = { tipo, fecha: r.fecha, estado: tipoRemito(tipo).estado, obs: r.obs.trim(), destino: { ...r.destino, destId: r.destId },
     items: items.map(it => it.k === 'hta' ? { k: 'hta', c: it.h.c || it.id } : it.k === 'panol' ? { k: 'panol', m: it.m, q: Number(it.q) } : { k: 'libre', d: it.d.trim(), q: Number(it.q) || 1 }) };
   S.rnEnviando = true; pintarPieRN();
   try {
     const rem = await db.emitirRemito(r.id, payload);
     S.rn = null; S.rnEnviando = false;
+    // la primera vez que se elige una ubicación para ese destinatario, queda guardada para la próxima
+    if (dest && !dest.ubic && payload.destino.ubic && htas.length) db.ponerUbicDestinatario(dest.id, payload.destino.ubic).catch(() => {});
     toast(`Remito ${rem.nro} registrado`, 'ok');
     navegar('#/sup/remitosp/' + (rem.id || r.id));
     descargarPdfRemito(rem);
@@ -229,7 +258,7 @@ function pintarRemitos() {
     <div class="av-controles"><input type="search" data-filtro-rem="q" placeholder="Buscar número, persona, código…" value="${esc(f.q)}"></div>
     ${lista.length ? `<ul class="rem-lista">${lista.map(r => `<li><a href="#/sup/remitosp/${esc(r.id)}">
       <div class="rem-l-cab"><b class="mono">${esc(r.nro)}</b>${chipEstadoRem(r.estado)}</div>
-      <span>${esc(r.tipoNombre || '')} · ${r.fecha ? fechaAR(r.fecha) : ''} · <b>${esc((r.destino && (r.destino.nombre || r.destino.senor)) || '')}</b>${r.destino && r.destino.nombre && r.destino.senor ? ' <span class="gris">(' + esc(r.destino.senor) + ')</span>' : ''}</span>
+      <span>${r.fecha ? fechaAR(r.fecha) : ''} · <b>${esc((r.destino && (r.destino.nombre || r.destino.senor)) || '')}</b>${r.destino && r.destino.nombre && r.destino.senor ? ' <span class="gris">(' + esc(r.destino.senor) + ')</span>' : ''}</span>
       <span class="chico gris">${(r.items || []).length} artículo${(r.items || []).length === 1 ? '' : 's'}: ${esc((r.items || []).slice(0, 4).map(i => i.c || i.m || i.d).join(', '))}${(r.items || []).length > 4 ? '…' : ''} · por ${esc(r.emisor ? r.emisor.nombre : '')}</span>
     </a></li>`).join('')}</ul>`
       : `<div class="vacio"><strong>${todos.length ? 'Ningún remito coincide' : 'Todavía no se emitió ningún remito desde el portal'}</strong><span>${todos.length ? '' : 'Los remitos viejos están en "Remitos históricos".'}</span></div>`}
@@ -242,7 +271,7 @@ function fichaRemito(id) {
   const dato = (t, x) => x ? `<div><span class="chico gris">${t}</span><strong>${esc(x)}</strong></div>` : '';
   panelMain(`<div data-pantalla-remitos>
     <a class="volver-portal" href="#/sup/remitosp">‹ Remitos</a>
-    <div class="panel-cab"><div><span class="etiqueta">${esc(r.tipoNombre || '')}</span><h1 class="mono">${esc(r.nro)}</h1>
+    <div class="panel-cab"><div><span class="etiqueta">Remito</span><h1 class="mono">${esc(r.nro)}</h1>
       <p>${chipEstadoRem(r.estado)} <span class="gris chico">Emitido por ${esc(r.emisor ? r.emisor.nombre : '')}${r.firmadoPor ? ' · firmado, marcado por ' + esc(r.firmadoPor.nombre) : ''}</span></p></div>
       <div class="rem-acciones">
         <button class="btn btn-secundario" data-accion="rem-pdf" data-id="${esc(r.id)}">Descargar PDF</button>
@@ -267,4 +296,4 @@ function fichaRemito(id) {
   </div>`);
 }
 
-export { globoRem, asegurarRemitos, supRemitoNuevo, supRemitos, chipEstadoRem, descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos };
+export { elegirDestRN, cambiarDestRN, pintarDestRN, globoRem, asegurarRemitos, supRemitoNuevo, supRemitos, chipEstadoRem, descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos };

@@ -4,6 +4,13 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.30.0', fecha: '2026-12-14', nombre: 'Destinatarios y remito sin tipo', cambios: [
+    { para: 'sup', txt: 'Remitos: nueva base de Destinatarios (Herramientas y pañol → Destinatarios), cargada desde la planilla de remitos. Desde ahora los datos de cada persona, sector, taller o laboratorio se mantienen en el portal.' },
+    { para: 'sup', txt: 'Emitir remito: ya no se elige un tipo. Se elige el destinatario y sus datos se completan solos; si es un taller o el laboratorio, las herramientas quedan "En reparación" o "En laboratorio".' },
+    { para: 'sup', txt: 'Cada tabla se puede bajar en Excel o en PDF.' },
+    { para: 'todos', txt: 'Si tenés abierta una versión vieja del portal, aparece un aviso para actualizar (Ctrl + F5).' },
+    { para: 'admin', txt: 'Mensaje para todos: el administrador lo escribe en el Inicio y lo ven todos los usuarios.' }
+  ] },
   { version: '1.29.0', fecha: '2026-12-14', nombre: 'Diseño en todas las pantallas', cambios: [
     { para: 'sup', txt: 'Todas las tarjetas de números (inventario, pértigas, pañol, remitos, vehículos, puntos calientes) tienen el estilo nuevo; las que filtran se pintan al elegirlas.' },
     { para: 'sup', txt: 'Usuarios, Opciones y Colores con cabecera nueva; Usuarios suma tarjetas con cuántos supervisores, operarios e inspectores hay.' },

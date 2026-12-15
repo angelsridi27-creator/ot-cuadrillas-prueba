@@ -7,6 +7,7 @@ import { enlaceVersion } from './novedades.js';
 import { vistaCargando } from './acceso.js';
 import { botonCampana } from './recordatorios.js';
 import { navegar } from '../main.js';
+import { mensajeHtml, iniciarMensaje } from './mensaje.js';
 
 // ---------------- Vistas: cuadrilla ----------------
 
@@ -44,6 +45,7 @@ function barraAvance(ot) {
 
 function vistaMisOts() {
   const p = S.perfil;
+  iniciarMensaje();
   /** @param {OT[]|null} ots */
   const pintar = (ots, cargando = false) => {
     const abiertas = (ots || []).filter(o => o.estado !== 'cerrada');
@@ -57,6 +59,7 @@ function vistaMisOts() {
       })}
       <div data-avisos>${avisoConexion()}${avisoInstalar()}</div>
       <main class="scroll contenido">
+        <div data-mensaje>${mensajeHtml()}</div>
         ${cargando ? '<p class="nota">Cargando órdenes…</p>' : ''}
         ${!cargando && !abiertas.length ? '<div class="vacio"><strong>No tenés órdenes asignadas</strong><span>Cuando el supervisor emita una OT para tu cuadrilla, aparece acá.</span></div>' : ''}
         ${abiertas.map(ot => {

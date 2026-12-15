@@ -78,7 +78,7 @@ async function fichaHerramienta(id) {
   const delPortal = puede('remitos') ? (S.remitos || []).filter(r => (r.items || []).some(i => i.k === 'hta' && i.id === h.id)) : [];
   const remPortal = delPortal.length ? `<section class="tarjeta"><h2 class="sub-portal">Remitos del portal</h2><ul class="rem-lista">${delPortal.map(r => `<li><a href="#/sup/remitosp/${esc(r.id)}">
     <div class="rem-l-cab"><b class="mono">${esc((r.items.find(i => i.id === h.id) || {}).nr || r.nro)}</b>${chipEstadoRem(r.estado)}</div>
-    <span>${esc(r.tipoNombre)} · ${r.fecha ? fechaAR(r.fecha) : ''} · ${esc(r.destino.nombre || r.destino.senor)}</span></a></li>`).join('')}</ul></section>` : '';
+    <span>${r.fecha ? fechaAR(r.fecha) : ''} · ${esc(r.destino.nombre || r.destino.senor)}</span></a></li>`).join('')}</ul></section>` : '';
   const histRem = puede('remitosHist') ? `<section class="tarjeta"><h2 class="sub-portal">En remitos históricos</h2><div data-inv-remitos><p class="nota">Buscando…</p></div></section>` : '';
   panelMain(`
     <a class="volver-portal" href="#/sup/${h.pertiga ? 'pertigas' : 'inv'}">‹ ${h.pertiga ? 'Pértigas' : 'Inventario'}</a>

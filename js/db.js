@@ -662,6 +662,70 @@ export async function importarRemitosHist(remitos) {
   return Object.keys(porAnio).length;
 }
 
+// ---------------- Destinatarios de remitos ----------------
+// Base propia del portal (reglas v15): la ven y la editan quienes tienen habilitado "Emitir remitos".
+
+/**
+ * @param {(lista: Destinatario[]) => void} cb
+ * @param {(err: Error) => void} [onError]
+ */
+export function escucharDestinatarios(cb, onError) {
+  return onSnapshot(collection(db, 'destinatarios'),
+    s => cb(s.docs.map(d => /** @type {Destinatario} */ ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.senor || a.nombre || '').localeCompare(b.senor || b.nombre || '', 'es'))),
+    onError || (() => {}));
+}
+
+const CAMPOS_DEST = ['clase', 'senor', 'nombre', 'tel', 'localidad', 'domicilio', 'cp', 'provincia', 'cuit', 'ubic', 'div', 'notas'];
+const limpiarDest = d => {
+  /** @type {Record<string, any>} */
+  const o = {};
+  CAMPOS_DEST.forEach(k => { o[k] = String(d[k] ?? '').trim().slice(0, 300); });
+  if (!['persona', 'deposito', 'taller', 'laboratorio'].includes(o.clase)) o.clase = 'persona';
+  o.activo = d.activo !== false;
+  return o;
+};
+
+/** Crea (sin id) o actualiza un destinatario. Devuelve el id. */
+export async function guardarDestinatario(id, datos) {
+  /** @type {Record<string, any>} */
+  const o = { ...limpiarDest(datos), actualizado: serverTimestamp(), por: (auth.currentUser && auth.currentUser.email) || '' };
+  if (id) { await setDoc(doc(db, 'destinatarios', id), o, { merge: true }); anotar('Destinatario modificado', o.nombre || o.senor, id); return id; }
+  const ref = await addDoc(collection(db, 'destinatarios'), { ...o, creado: serverTimestamp() });
+  anotar('Destinatario nuevo', o.nombre || o.senor, ref.id);
+  return ref.id;
+}
+
+/** Solo el ubic de un destinatario (se guarda solo la primera vez que se emite con una ubicación elegida). */
+export async function ponerUbicDestinatario(id, ubic) {
+  await setDoc(doc(db, 'destinatarios', id), { ubic: String(ubic).slice(0, 300) }, { merge: true });
+}
+
+/** Carga inicial desde el archivo armado con la planilla de remitos (solo si la base está vacía). */
+export async function importarDestinatarios(lista) {
+  const actuales = await getDocs(collection(db, 'destinatarios'));
+  if (!actuales.empty) throw new Error('La base ya tiene destinatarios: la carga inicial solo se hace una vez.');
+  for (let i = 0; i < lista.length; i += 400) {
+    const b = writeBatch(db);
+    lista.slice(i, i + 400).forEach(d => b.set(doc(collection(db, 'destinatarios')), { ...limpiarDest(d), creado: serverTimestamp(), importado: true }));
+    await b.commit();
+  }
+  anotar('Destinatarios importados', lista.length + ' destinatarios');
+  return lista.length;
+}
+
+// ---------------- Mensaje del administrador (Inicio) ----------------
+
+/** @param {(m: {texto?: string, desde?: string, hasta?: string, por?: string} | null) => void} cb */
+export function escucharMensaje(cb) {
+  return onSnapshot(doc(db, 'avisos', 'mensaje'), s => cb(s.exists() ? /** @type {any} */ (s.data()) : null), () => cb(null));
+}
+/** Solo el administrador. texto vacío = sin mensaje. */
+export async function guardarMensaje(texto, hasta = '') {
+  await setDoc(doc(db, 'avisos', 'mensaje'), { texto: String(texto).trim().slice(0, 600), hasta: String(hasta || ''), por: (autor && autor.nombre) || NOMBRE_DUENO, en: serverTimestamp() });
+  anotar(texto ? 'Mensaje para todos' : 'Mensaje quitado', String(texto).slice(0, 80));
+}
+
 // ---------------- Remitos del portal ----------------
 // Los emite y anula el Apps Script (RemitosPortal.gs), que escribe en las planillas y guarda el remito en "remitos".
 
@@ -700,7 +764,7 @@ async function llamarRemitos(cuerpo) {
 export async function emitirRemito(id, remito) {
   const r = await llamarRemitos({ op: 'emitir', id, remito });
   const d = remito.destino || /** @type {any} */ ({});
-  anotar('Remito emitido', `${(r && r.nro) || ''} · ${remito.tipoNombre || remito.tipo || ''} · ${d.nombre || d.senor || ''} · ${(remito.items || []).length} renglón(es)`, id);
+  anotar('Remito emitido', `${(r && r.nro) || ''} · ${d.nombre || d.senor || ''} · ${(remito.items || []).length} renglón(es)`, id);
   return r;
 }
 
@@ -732,7 +796,7 @@ export async function marcarRemitoFirmado(id, quien) {
 // Nunca corre contra la base real: además de este control, la base real no tiene reglas que lo permitan.
 
 const COLECCIONES_DEMO = ['reclamos', 'ots', 'poda_tramos', 'poda_revisar', 'lineas', 'config', 'portal', 'termo_hist',
-  'veh_hist', 'inv', 'inv_hist', 'remitos', 'remitos_hist'];
+  'veh_hist', 'inv', 'inv_hist', 'remitos', 'remitos_hist', 'destinatarios', 'avisos'];
 
 function soloPrueba() {
   if (!ES_PRUEBA || firebaseConfig.projectId !== 'ot-cuadrillas-prueba') throw new Error('Esto solo funciona en el entorno de prueba.');

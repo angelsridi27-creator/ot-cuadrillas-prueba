@@ -37,6 +37,8 @@ before(async () => {
       'reclamos/r1': { estado: 'Pendiente', linea: 'L1' },
       'remitos/rem1': { estado: 'emitido', destino: { nombre: 'Persona', tel: '000' } },
       'remitos_hist/2025': { lista: [] },
+      'destinatarios/d1': { clase: 'persona', senor: 'Sector', nombre: 'Persona', tel: '000', activo: true },
+      'avisos/mensaje': { texto: 'Hola a todos' },
       'config/general': { colores: ['#000'] },
       'inv/panol': { stock: [] },
       'portal/termografia': { activos: [] },
@@ -122,6 +124,26 @@ describe('Datos personales (remitos)', () => {
   test('los remitos históricos se habilitan uno por uno', async () => {
     await assertFails(getDoc(doc(supTodo, 'remitos_hist/2025')));
     await assertSucceeds(getDoc(doc(dueno, 'remitos_hist/2025')));
+  });
+});
+
+describe('Destinatarios y mensaje (v15)', () => {
+  test('los destinatarios los ven y editan solo quienes tienen "Emitir remitos"', async () => {
+    await assertFails(getDoc(doc(supTodo, 'destinatarios/d1')));
+    await assertFails(getDoc(doc(op1, 'destinatarios/d1')));
+    await assertSucceeds(getDoc(doc(supRemitos, 'destinatarios/d1')));
+    await assertSucceeds(setDoc(doc(supRemitos, 'destinatarios/d2'), { clase: 'taller', senor: 'Taller', activo: true }));
+    await assertFails(setDoc(doc(supRemitos, 'destinatarios/d3'), { clase: 'inventada', senor: 'X' }));
+    await assertFails(setDoc(doc(supRemitos, 'destinatarios/d4'), { clase: 'persona', senor: 'X', otraCosa: 1 }));
+    await assertFails(setDoc(doc(supTodo, 'destinatarios/d5'), { clase: 'persona', senor: 'X' }));
+    await assertFails(deleteDoc(doc(supRemitos, 'destinatarios/d1')));
+  });
+  test('el mensaje lo leen todos con perfil y lo escribe solo el dueño', async () => {
+    await assertSucceeds(getDoc(doc(op1, 'avisos/mensaje')));
+    await assertSucceeds(getDoc(doc(supTodo, 'avisos/mensaje')));
+    await assertFails(getDoc(doc(sinPerfil, 'avisos/mensaje')));
+    await assertFails(setDoc(doc(supTodo, 'avisos/mensaje'), { texto: 'Trucho' }));
+    await assertSucceeds(setDoc(doc(dueno, 'avisos/mensaje'), { texto: 'Nuevo' }));
   });
 });
 

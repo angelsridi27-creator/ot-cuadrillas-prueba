@@ -295,6 +295,15 @@ describe('Remitos', () => {
     assert.equal(L.tipoRemito('laboratorio').ubic, 'LABORATORIO / UNC');
     assert.equal(L.tipoRemito('inventado').id, 'entrega');
   });
+  test('el tipo interno sale del destinatario', () => {
+    assert.equal(L.tipoPorDestino('persona'), 'entrega');
+    assert.equal(L.tipoPorDestino('taller'), 'reparacion');
+    assert.equal(L.tipoPorDestino('laboratorio'), 'laboratorio');
+    assert.equal(L.tipoPorDestino('deposito', [{ k: 'hta', h: { e: 'OPERATIVO' } }]), 'devolucion');
+    assert.equal(L.tipoPorDestino('deposito', [{ k: 'hta', h: { e: 'EN LABORATORIO' } }]), 'recepcion');
+    assert.equal(L.tipoPorDestino('inventada'), 'entrega');
+    assert.equal(L.textoDestinatario({ senor: 'RAT División Córdoba', nombre: 'Pérez' }), 'rat division cordoba perez');
+  });
   test('una herramienta dada de baja no se puede emitir', () => {
     const av = L.avisosItemRemito({ k: 'hta', h: { e: 'BAJA' } }, 'entrega', 'X');
     assert.ok(av.some(a => a.bloquea));
@@ -382,4 +391,13 @@ describe('Pantalla de inicio: clima y saludo', async () => {
     assert.equal(saludoDeHora(new Date(2026, 0, 1, 22)), 'Buenas noches');
     assert.equal(saludoDeHora(new Date(2026, 0, 1, 3)), 'Buenas noches');
   });
+});
+
+import { compararVersiones } from '../js/version.js';
+test('comparar versiones del aviso de actualización', () => {
+  assert.equal(compararVersiones('1.30.0', '1.29.0'), 1);
+  assert.equal(compararVersiones('1.29.0', '1.30.0'), -1);
+  assert.equal(compararVersiones('1.30.0', '1.30.0'), 0);
+  assert.equal(compararVersiones('1.30.1', '1.30.0'), 1);
+  assert.equal(compararVersiones('2.0.0', '1.99.9'), 1);
 });

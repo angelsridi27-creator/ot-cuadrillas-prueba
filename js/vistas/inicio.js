@@ -5,6 +5,7 @@ import { resumenClima, saludoDeHora, estadoRecordatorio, textoFechaRecordatorio,
 import { VERSION_APP } from '../config.js';
 import { novedadesPara, tipoLector } from '../novedades.js';
 import { panelMain } from './gestion.js';
+import { mensajeHtml, iniciarMensaje } from './mensaje.js';
 
 // Dónde se toma el clima (Córdoba capital) y cada cuánto se vuelve a pedir
 const CLIMA = { lat: -31.42, lon: -64.19, lugar: 'Córdoba', cadaMin: 30 };
@@ -37,6 +38,7 @@ function supInicio() {
   const nov = novedadesPara(tipoLector({ dueno: esDueno(), sup: esSup() }))[0];
   panelMain(`
     <div class="ini-top"><span>Inicio</span><a class="ini-nov" href="#/sup/novedades">Novedades de la v${esc(VERSION_APP)}</a></div>
+    <div data-mensaje="editor">${mensajeHtml(true)}</div>
     <section class="inicio-hero">
       <img class="inicio-fondo" src="img/inicio.svg" alt="">
       <div class="inicio-hero-txt">
@@ -64,6 +66,7 @@ function supInicio() {
     S.iniOyente = true;
     document.addEventListener('recordatorios', () => { const c = document.querySelector('[data-ini-hoy]'); if (c) c.innerHTML = paraHoyHtml(); });
   }
+  iniciarMensaje();
   actualizarClima();
 }
 

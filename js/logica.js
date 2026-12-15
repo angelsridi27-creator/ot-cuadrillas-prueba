@@ -596,6 +596,41 @@ export const TIPOS_REMITO = [
 ];
 export const tipoRemito = id => TIPOS_REMITO.find(t => t.id === id) || TIPOS_REMITO[0];
 
+/**
+ * Clase de cada destinatario de remitos. El remito no muestra un "tipo": quien lo lee sabe qué es por el
+ * destinatario. La clase solo se usa por dentro, para el estado y la ubicación de las herramientas y para
+ * el movimiento que se anota en las planillas.
+ */
+export const CLASES_DESTINO = [
+  { id: 'persona', corto: 'Persona o sector', nombre: 'Persona, cuadrilla o sector', ayuda: 'Se le entregan herramientas o materiales.' },
+  { id: 'deposito', corto: 'Depósito', nombre: 'Oficina técnica o depósito propio', ayuda: 'Las herramientas vuelven al depósito.' },
+  { id: 'taller', corto: 'Taller', nombre: 'Taller (reparación)', ayuda: 'Las herramientas quedan "En reparación".' },
+  { id: 'laboratorio', corto: 'Laboratorio', nombre: 'Laboratorio (ensayos)', ayuda: 'Las herramientas quedan "En laboratorio".' }
+];
+export const claseDestino = id => CLASES_DESTINO.find(c => c.id === id) || CLASES_DESTINO[0];
+
+/**
+ * Tipo interno del remito según el destinatario: persona → entrega, taller → reparación, laboratorio → ensayo,
+ * depósito → recepción si alguna herramienta volvía de un taller o del laboratorio, si no, devolución.
+ * @param {string} clase
+ * @param {{k: string, h?: {e?: string}}[]} [items]
+ */
+export function tipoPorDestino(clase, items = []) {
+  if (clase === 'taller') return 'reparacion';
+  if (clase === 'laboratorio') return 'laboratorio';
+  if (clase === 'deposito') {
+    const vuelve = items.some(it => it.k === 'hta' && it.h && ['EN REPARACION', 'EN LABORATORIO'].includes(String(it.h.e || '').toUpperCase()));
+    return vuelve ? 'recepcion' : 'devolucion';
+  }
+  return 'entrega';
+}
+
+/** Texto de búsqueda de un destinatario (sin acentos, en minúsculas). */
+export function textoDestinatario(d) {
+  return [d.senor, d.nombre, d.tel, d.localidad, d.div].filter(Boolean).join(' ')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 /** Número de remito que tendría el próximo movimiento de una herramienta (el definitivo lo da la planilla). */
 export function proximoRemitoHta(h) {
   const id = String(h.c || '').replace(/\s+/g, '').replace(/[\/#?\[\]]/g, '_');

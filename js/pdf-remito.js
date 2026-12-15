@@ -65,7 +65,6 @@ export async function generarPdfRemito(r) {
     L.texto('Nro', xr + 8, y + 28, 126, 11, { size: 8, alinear: 'izq', pad: 0 });
     L.texto(r.nro || '', xr + 8, y + 40, 126, 16, { size: 11, bold: true, alinear: 'izq', pad: 0 });
     L.texto(`FECHA: ${r.fecha ? fechaAR(r.fecha) : ''}`, xr + 8, y + 62, 126, 12, { size: 8.5, alinear: 'izq', pad: 0 });
-    L.texto(r.tipoNombre || '', xr + 8, y + 76, 126, 12, { size: 8, bold: true, alinear: 'izq', pad: 0, color: GRIS_TEXTO });
     y += 104;
     // Señor/es
     L.rect(M, y, CW, 84, { grosor: 0.8 });

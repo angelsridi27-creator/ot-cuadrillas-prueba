@@ -152,6 +152,25 @@ interface ItemRemito {
   [campo: string]: any;
 }
 
+/** destinatarios/{id}: a quién se le hacen remitos (base propia del portal desde 1.30.0). */
+interface Destinatario {
+  id?: string;
+  clase: 'persona' | 'deposito' | 'taller' | 'laboratorio' | string;
+  senor?: string;
+  nombre?: string;
+  tel?: string;
+  localidad?: string;
+  domicilio?: string;
+  cp?: string;
+  provincia?: string;
+  cuit?: string;
+  ubic?: string;
+  div?: string;
+  notas?: string;
+  activo?: boolean;
+  [campo: string]: any;
+}
+
 /** remitos/{id}: remito emitido desde el portal (lo guarda el Apps Script RemitosPortal.gs). */
 interface Remito {
   id?: string;

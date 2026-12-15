@@ -36,7 +36,7 @@ const planillasVisibles = () => (S.config.planillas || []).filter(p => puedeVerP
 // Secciones del panel en orden (para elegir a dónde entra un supervisor) y su permiso
 const SECCIONES_PANEL = [['ots', 'ots'], ['emitir', 'emitir'], ['privada', 'privada'], ['mapa', 'mapa'], ['peligrosa', 'peligrosa'], ['avance', 'avance'],
   ['termo', 'termo'], ['vehiculos', 'vehiculos'],
-  ['inv', 'inventario'], ['cargo', 'inventario'], ['afuera', 'inventario'], ['pertigas', 'pertigas'], ['panol', 'panol'], ['remito', 'remitos'], ['remitosp', 'remitos'], ['remitos', 'remitosHist'],
+  ['inv', 'inventario'], ['cargo', 'inventario'], ['afuera', 'inventario'], ['pertigas', 'pertigas'], ['panol', 'panol'], ['remito', 'remitos'], ['remitosp', 'remitos'], ['destinatarios', 'remitos'], ['remitos', 'remitosHist'],
   ['planillas', 'planillasAdmin'], ['usuarios', 'usuarios'], ['colores', 'colores'], ['opciones', 'opciones'], ['registro', 'registro']];
 const permisoDeSeccion = s => (SECCIONES_PANEL.find(([k]) => k === s) || [s, s])[1];
 const primeraSeccion = () => {

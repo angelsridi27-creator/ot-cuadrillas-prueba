@@ -5,6 +5,8 @@ rules_version = '2';
 // Se pegan en Firebase: Firestore Database > Reglas > Publicar.
 //
 // Versión 9 (Portal 1.15.0): herramientas, pañol y remitos históricos (inv, inv_hist, remitos_hist).
+// Versión 15 (Portal 1.30.0): base de destinatarios de remitos (destinatarios: solo quien tiene habilitado "Emitir remitos";
+//   no se borran, se dan de baja) y mensaje del administrador para todos en el Inicio (avisos: lo leen todos, lo escribe el dueño).
 // Versión 14 (Portal 1.26.0): registro de actividad (registro: se agrega, nunca se cambia ni se borra; lo leen el
 //   administrador y quien tenga habilitado "Registro de actividad") y recordatorios que un supervisor le manda a otro usuario.
 // Versión 13 (Portal 1.23.0): panel técnico: conexiones (versión de cada usuario) y tecnico (estado que deja el Apps Script).
@@ -258,6 +260,20 @@ service cloud.firestore {
     }
     // Remitos del portal (v10): los crea y anula solo el Apps Script (RemitosPortal.gs).
     // Desde el portal solo se pueden marcar como firmados.
+    // Destinatarios de remitos (v15): nombres y teléfonos, igual que los remitos.
+    match /destinatarios/{id} {
+      allow read: if habilitado('remitos');
+      allow create, update: if habilitado('remitos')
+        && request.resource.data.clase in ['persona', 'deposito', 'taller', 'laboratorio']
+        && request.resource.data.keys().hasOnly(['clase', 'senor', 'nombre', 'tel', 'localidad', 'domicilio', 'cp', 'provincia',
+             'cuit', 'ubic', 'div', 'notas', 'activo', 'actualizado', 'creado', 'por', 'importado']);
+      allow delete: if esDueno();
+    }
+    // Mensaje del administrador para todos (v15)
+    match /avisos/{doc} {
+      allow read: if tienePerfil() || esDueno();
+      allow write: if esDueno();
+    }
     match /remitos/{id} {
       // Tienen nombres y teléfonos: solo quien tiene habilitado "Emitir remitos".
       allow read: if habilitado('remitos');

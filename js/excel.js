@@ -105,14 +105,35 @@ export function armarXlsx(nombreHoja, encabezados, filas) {
  * @param {string} titulo  nombre de la pantalla (para el archivo y la hoja)
  */
 export function tablaAExcel(tabla, titulo) {
+  const { encabezados, filas } = leerTabla(tabla);
+  return bajar(armarXlsx(titulo, encabezados, filas), titulo, 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+
+/** La misma tabla como PDF (A4 apaisado). pdf-lib se carga recién cuando hace falta. */
+export async function tablaAPdf(tabla, titulo) {
+  const { encabezados, filas } = leerTabla(tabla);
+  const { armarPdfTabla } = await import('./pdf-tabla.js');
+  return bajar(await armarPdfTabla(titulo, encabezados, filas), titulo, 'pdf', 'application/pdf');
+}
+
+/** Encabezados y filas visibles de una tabla, como texto (sin la columna de botones). */
+function leerTabla(tabla) {
   const texto = c => /** @type {HTMLElement} */ (c).innerText.replace(/\s*\n\s*/g, ' · ').trim();
-  const encabezados = [...tabla.querySelectorAll('thead th')].map(texto);
-  const filas = [...tabla.querySelectorAll('tbody tr')].filter(tr => !(/** @type {HTMLElement} */ (tr).hidden))
+  let encabezados = [...tabla.querySelectorAll('thead th')].map(texto);
+  let filas = [...tabla.querySelectorAll('tbody tr')].filter(tr => !(/** @type {HTMLElement} */ (tr).hidden))
     .map(tr => [...tr.children].map(texto));
-  const bytes = armarXlsx(titulo, encabezados, filas);
+  // una última columna sin título y llena de botones ("Editar", "Ver") no va al archivo
+  const u = encabezados.length - 1;
+  if (u > 0 && !encabezados[u] && filas.every(r => !r[u] || /^(Editar|Ver|Abrir|Quitar)$/i.test(r[u]))) {
+    encabezados = encabezados.slice(0, u); filas = filas.map(r => r.slice(0, u));
+  }
+  return { encabezados, filas };
+}
+
+function bajar(bytes, titulo, ext, tipo) {
   const hoy = new Date(), f = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
-  const nombre = `${titulo.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim()} ${f}.xlsx`;
-  const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (bytes)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const nombre = `${titulo.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim()} ${f}.${ext}`;
+  const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (bytes)], { type: tipo }));
   const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   return nombre;
@@ -131,7 +152,9 @@ export function ponerBotonesExcel(cont) {
     const barra = document.createElement('div');
     barra.className = 'tabla-excel';
     barra.innerHTML = '<button type="button" class="btn btn-chico" data-accion="excel" title="Descargar esta tabla como planilla de Excel">'
-      + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Excel</button>';
+      + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Excel</button>'
+      + '<button type="button" class="btn btn-chico" data-accion="pdf-tabla" title="Descargar esta tabla como PDF">'
+      + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> PDF</button>';
     c.before(barra);
   });
 }

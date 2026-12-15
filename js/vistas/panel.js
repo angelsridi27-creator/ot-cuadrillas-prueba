@@ -14,6 +14,7 @@ import { supTermo, supVehiculos, supMapa } from './portal.js';
 import { globoRec, supRecordatorios } from './recordatorios.js';
 import { supInventario, supCargo, supAfuera, supPertigas, supPanol, supRemitosHist } from './herramientas.js';
 import { globoRem, asegurarRemitos, supRemitoNuevo, supRemitos } from './remitos.js';
+import { supDestinatarios } from './destinatarios.js';
 import { supDemo } from './demo.js';
 import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
@@ -77,7 +78,7 @@ function vistaSupervisor(seccion, id = '') {
     { id: 'herramientas', sec: puede('vehiculos') ? '' : 'Recursos', titulo: 'Herramientas y pañol', items: [
       ...(puede('inventario') ? [['inv', 'Inventario'], ['cargo', 'A cargo de…'], ['afuera', 'Afuera y a reparar']] : []),
       ...(puede('pertigas') ? [['pertigas', 'Pértigas']] : []), ...(puede('panol') ? [['panol', 'Pañol']] : []),
-      ...(puede('remitos') ? [['remito', 'Emitir remito'], ['remitosp', `Remitos${globoRem()}`]] : []),
+      ...(puede('remitos') ? [['remito', 'Emitir remito'], ['remitosp', `Remitos${globoRem()}`], ['destinatarios', 'Destinatarios']] : []),
       ...(puede('remitosHist') ? [['remitos', 'Remitos históricos']] : [])] },
     { id: 'planillas', titulo: 'Planillas', items: [
       ...planillasVisibles().map(p => [p.url, `${esc(p.nombre || 'Planilla')} ↗`]),
@@ -171,6 +172,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'remitos') return supRemitosHist();
   if (seccion === 'remito') return supRemitoNuevo();
   if (seccion === 'remitosp') return supRemitos(id);
+  if (seccion === 'destinatarios') return supDestinatarios();
   if (seccion === 'emitir') return supEmitir();
   if (seccion === 'usuarios') return supUsuarios();
   if (seccion === 'colores') return supColores();
@@ -207,6 +209,7 @@ const DESC_SECCION = {
   remitos: 'Los remitos viejos de la planilla, con buscador.',
   remito: 'Remito nuevo: herramientas, pañol o lo que sea, con su PDF.',
   remitosp: 'Los remitos emitidos desde el portal: sin firmar, firmados y anulados.',
+  destinatarios: 'A quién se le hacen remitos: datos de cada persona, sector, taller o laboratorio.',
   usuarios: 'Altas, roles y permisos de cada usuario.',
   colores: 'Colores de los estados en las OT y el mapa.',
   registro: 'Quién hizo qué y cuándo: OT, remitos, usuarios, permisos y configuración.',

@@ -1,5 +1,6 @@
 // Interfaz de la app: arranque y router. Las pantallas están en js/vistas/, las acciones en js/acciones.js.
 import * as db from './db.js';
+import { vigilarVersion } from './version.js';
 import { activarPrivados, codigoDeLinea } from './logica.js';
 import { ES_PRUEBA, VERSION_APP } from './config.js';
 import { S, app, aplicarTema, esSup, esDueno, puede, primeraSeccion, limpiarSubs, conservarScroll, avisoConexion, avisoInstalar } from './nucleo.js';
@@ -62,6 +63,7 @@ window.addEventListener('unhandledrejection', e => avisoReinicio(e.reason && (e.
 
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.instalar = e; refrescarAvisos(); });
 
+vigilarVersion();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW', err)));
 }

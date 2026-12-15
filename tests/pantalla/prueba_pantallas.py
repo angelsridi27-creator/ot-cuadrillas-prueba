@@ -177,7 +177,13 @@ class PruebasDePantalla(unittest.TestCase):
     def test_remito_emitir_y_anular(self):
         p = self.abrir()
         self.ir(p, '#/sup/remito', '[data-form=remito-nuevo]')
-        p.fill('[data-rn="destino.nombre"]', 'Persona de prueba')
+        # El remito no tiene tipo: se elige el destinatario de la base
+        self.assertEqual(p.locator('.rem-tipos').count(), 0)
+        p.fill('[data-rn-dest-buscar]', 'persona de')
+        p.wait_for_timeout(200)
+        p.click('[data-accion=rn-dest]')
+        p.wait_for_selector('.rem-dest-elegido')
+        self.assertEqual(p.input_value('[data-rn="destino.ubic"]'), 'RAT - Córdoba / Cap. Godoy')
         p.fill('[data-rn-buscar]', 'chapa')
         p.wait_for_timeout(300)
         p.locator('.rem-res button').first.click()
@@ -193,6 +199,8 @@ class PruebasDePantalla(unittest.TestCase):
         p.wait_for_selector('[data-accion=rem-anular]')
         llamada = p.evaluate('window.__llamadas[0]')
         self.assertEqual(llamada['op'], 'emitir')
+        self.assertEqual(llamada['remito']['tipo'], 'entrega')
+        self.assertEqual(llamada['remito']['destino']['tel'], '351-000-0001')
         self.assertEqual(llamada['remito']['items'][0]['q'], 3)
         # Anular pide motivo
         p.click('[data-accion=rem-anular]')
@@ -204,6 +212,25 @@ class PruebasDePantalla(unittest.TestCase):
         p.wait_for_timeout(600)
         estados = p.evaluate("Object.values(window.__DB.remitos).map(r => r.estado)")
         self.assertIn('anulado', estados)
+
+    def test_destinatarios_y_remito_al_laboratorio(self):
+        # La base de destinatarios: alta de uno nuevo y, al elegir el laboratorio, las herramientas quedan "En laboratorio"
+        p = self.abrir()
+        self.ir(p, '#/sup/destinatarios', '.tabla')
+        self.assertGreaterEqual(p.locator('.tabla tbody tr').count(), 5)
+        p.click('[data-accion=dest-nuevo] >> nth=0')
+        p.wait_for_selector('[data-form=destinatario]')
+        p.fill('[data-form=destinatario] [name=senor]', 'Sector Nuevo de Prueba')
+        p.fill('[data-form=destinatario] [name=tel]', '351-999')
+        p.click('[data-form=destinatario] [type=submit]')
+        p.wait_for_timeout(400)
+        nombres = p.evaluate("Object.values(window.__DB.destinatarios).map(d => d.senor)")
+        self.assertIn('Sector Nuevo de Prueba', nombres)
+        self.ir(p, '#/sup/remito', '[data-form=remito-nuevo]')
+        p.fill('[data-rn-dest-buscar]', 'laboratorio')
+        p.wait_for_timeout(200)
+        p.click('[data-accion=rn-dest]')
+        self.assertEqual(p.input_value('[data-rn="destino.ubic"]'), 'LABORATORIO / UNC')
 
     def test_alta_de_usuario_pasa_por_el_apps_script(self):
         # En el portal real la cuenta la crea el Apps Script: el navegador no crea cuentas
@@ -344,9 +371,15 @@ class PruebasDePantalla(unittest.TestCase):
         p = self.abrir()
         self.ir(p, '#/sup/vehiculos', '.tabla-excel button')
         with p.expect_download(timeout=30000) as descarga:
-            p.click('.tabla-excel button')
+            p.click('.tabla-excel [data-accion=excel]')
         d = descarga.value
         self.assertTrue(d.suggested_filename.endswith('.xlsx'))
+        # La misma tabla también se puede bajar en PDF
+        with p.expect_download(timeout=30000) as descarga_pdf:
+            p.click('.tabla-excel [data-accion=pdf-tabla]')
+        self.assertTrue(descarga_pdf.value.suggested_filename.endswith('.pdf'))
+        self.assertEqual(Path(descarga_pdf.value.path()).read_bytes()[:5], b'%PDF-')
+        Path('/tmp/cap/tabla.pdf').write_bytes(Path(descarga_pdf.value.path()).read_bytes())
         contenido = Path(d.path()).read_bytes()
         self.assertEqual(contenido[:2], b'PK')
         try:
@@ -413,6 +446,31 @@ class PruebasDePantalla(unittest.TestCase):
         p.wait_for_timeout(300)
         pcts = [int(x.strip('%')) for x in p.locator('.av-tabla td.av-pct').all_inner_texts()]
         self.assertEqual(pcts, sorted(pcts, reverse=True))
+
+    def test_mensaje_para_todos(self):
+        # El administrador escribe un mensaje y queda en el Inicio
+        p = self.abrir()
+        self.ir(p, '#/sup/inicio', '.inicio-hero')
+        p.click('[data-accion=mensaje-editar]')
+        p.fill('[data-form=mensaje] textarea', 'Mañana no hay salida de cuadrillas.')
+        p.click('[data-form=mensaje] [type=submit]')
+        p.wait_for_selector('.ini-mensaje')
+        self.assertIn('Mañana no hay salida', p.inner_text('.ini-mensaje'))
+        self.assertEqual(p.evaluate("window.__DB.avisos.mensaje.texto"), 'Mañana no hay salida de cuadrillas.')
+
+    def test_aviso_de_version_nueva(self):
+        # Si la versión publicada es más nueva que la abierta, aparece el aviso de Ctrl + F5
+        p = self.abrir()
+        self.ir(p, '#/sup/inicio', '.inicio-hero')
+        self.assertEqual(p.locator('.aviso-version').count(), 0)
+        q = self.abrir()
+        def nueva(route):
+            texto = route.fetch().text()
+            route.fulfill(body=re.sub(r"VERSION_APP = '[\d.]+'", "VERSION_APP = '99.0.0'", texto), content_type='text/javascript')
+        q.route(re.compile(r'.*/js/config\.js\?v=\d+'), nueva)
+        self.ir(q, '#/sup/inicio', '.aviso-version')
+        self.assertIn('Ctrl', q.inner_text('.aviso-version'))
+        self.assertIn('99.0.0', q.inner_text('.aviso-version'))
 
     def test_menu_celular(self):
         # En el celular el menú está guardado: se abre con el botón de arriba y se cierra al elegir algo

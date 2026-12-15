@@ -1,6 +1,6 @@
 // Acciones: clics, cambios y formularios de toda la interfaz.
 import * as db from './db.js';
-import { hoyISO, fechaAR, secuenciaDeNro, codigoDeLinea, textoRelevamiento, fechaRelevISO, PERMISOS_PANEL, PERMISOS_OPT_IN, tipoRemito } from './logica.js';
+import { hoyISO, fechaAR, secuenciaDeNro, codigoDeLinea, textoRelevamiento, fechaRelevISO, PERMISOS_PANEL, PERMISOS_OPT_IN } from './logica.js';
 import { NRO_OT_PDF } from './config.js';
 import { S, app, temaActual, aplicarTema, esSup, esDueno, limpiarSubs, toast, conservarScroll, pend } from './nucleo.js';
 import { vistaLogin } from './vistas/acceso.js';
@@ -9,13 +9,15 @@ import { pintarAvance } from './vistas/panel.js';
 import { pintarTermo, pintarVehiculos } from './vistas/portal.js';
 import { actualizarGlobos, pintarRecordatorios, iniciarRecordatorios, resumenDestinatarios } from './vistas/recordatorios.js';
 import { pintarInventario, pintarPanol, pintarRemitosHist, descargarPdfCargo } from './vistas/herramientas.js';
-import { descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos } from './vistas/remitos.js';
+import { descargarPdfRemito, pintarResultadosRN, pintarItemsRN, pintarPieRN, emitirRN, pintarRemitos, elegirDestRN, cambiarDestRN, pintarDestRN } from './vistas/remitos.js';
+import { pintarDestinatarios, guardarFormDestinatario, bajaDestinatario, importarArchivoDest } from './vistas/destinatarios.js';
+import { pintarMensaje, guardarFormMensaje, quitarMensaje } from './vistas/mensaje.js';
 import { accionDemo } from './vistas/demo.js';
 import { pintarErrores, idsErrores } from './vistas/errores.js';
 import { pintarTecnico } from './vistas/tecnico.js';
 import { supEmitir, pintarEmitir, supUsuarios, supPlanillas } from './vistas/gestion.js';
 import { navegar, refrescarAvisos } from './main.js';
-import { tablaAExcel } from './excel.js';
+import { tablaAExcel, tablaAPdf } from './excel.js';
 import { supRegistro, pintarRegistro } from './vistas/registro.js';
 
 // ---------------- Acciones ----------------
@@ -69,14 +71,21 @@ app.addEventListener('click', async e => {
     const b = document.querySelector('[data-accion=menu-movil]'); if (b) b.setAttribute('aria-expanded', String(abrir));
     return;
   }
-  if (acc === 'excel') {
+  if (acc === 'excel' || acc === 'pdf-tabla') {
     const tabla = el.parentElement && el.parentElement.nextElementSibling && el.parentElement.nextElementSibling.querySelector('table');
     if (!tabla) return;
     const h1 = document.querySelector('#panel-main h1'), sec = el.closest('section');
     const h2 = sec && sec.querySelector('h2');
     const titulo = [h1 && h1.textContent.trim(), h2 && h2.textContent.trim()].filter(Boolean).join(' - ') || 'Portal';
-    try { const n = tablaAExcel(/** @type {HTMLTableElement} */ (tabla), titulo); toast('Descargado: ' + n); }
-    catch (err) { toast('No se pudo armar el Excel: ' + err.message, 'error'); }
+    if (acc === 'excel') {
+      try { const n = tablaAExcel(/** @type {HTMLTableElement} */ (tabla), titulo); toast('Descargado: ' + n); }
+      catch (err) { toast('No se pudo armar el Excel: ' + err.message, 'error'); }
+      return;
+    }
+    el.disabled = true;
+    try { const n = await tablaAPdf(/** @type {HTMLTableElement} */ (tabla), titulo); toast('Descargado: ' + n); }
+    catch (err) { toast('No se pudo armar el PDF: ' + err.message, 'error'); }
+    el.disabled = false;
     return;
   }
   if (acc === 'tema') {
@@ -84,16 +93,15 @@ app.addEventListener('click', async e => {
     aplicarTema(); return;
   }
   // ---- Remitos ----
-  if (acc === 'rn-tipo') {
-    const t = tipoRemito(el.dataset.valor);
-    S.rn.tipo = t.id; S.rn.estado = t.estado;
-    if (t.ubic) S.rn.destino.ubic = t.ubic;
-    el.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('activo', b === el));
-    const ay = document.querySelector('[data-rn-ayuda]'); if (ay) ay.textContent = t.ayuda;
-    const su = document.querySelector('[data-rn="destino.ubic"]'); if (su) su.value = S.rn.destino.ubic;
-    const se = document.querySelector('[data-rn="estado"]'); if (se) se.value = S.rn.estado;
-    pintarItemsRN(); return;
-  }
+  if (acc === 'mensaje-editar') { S.mensajeEditando = true; pintarMensaje(); document.querySelector('[data-form=mensaje] textarea')?.focus(); return; }
+  if (acc === 'mensaje-cancelar') { S.mensajeEditando = false; pintarMensaje(); return; }
+  if (acc === 'mensaje-quitar') { quitarMensaje(); return; }
+  if (acc === 'rn-dest') { elegirDestRN(el.dataset.id); return; }
+  if (acc === 'rn-dest-cambiar') { cambiarDestRN(); return; }
+  if (acc === 'dest-nuevo') { S.destEdit = 'nuevo'; if (location.hash.includes('/sup/destinatarios')) { document.querySelector('[data-form=destinatario]')?.remove(); pintarDestinatarios(); } return; }
+  if (acc === 'dest-editar') { S.destEdit = el.dataset.id; document.querySelector('[data-form=destinatario]')?.remove(); pintarDestinatarios(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (acc === 'dest-cancelar') { S.destEdit = null; document.querySelector('[data-form=destinatario]')?.remove(); pintarDestinatarios(); return; }
+  if (acc === 'dest-baja') { bajaDestinatario(el.dataset.id); return; }
   if (acc === 'rn-add') {
     const k = el.dataset.k, v = el.dataset.v;
     if (k === 'hta') S.rn.items.push({ k, id: v });
@@ -270,6 +278,22 @@ app.addEventListener('click', async e => {
 });
 
 app.addEventListener('input', e => {
+  if (e.target.matches('[data-rn-dest-buscar]') && S.rn) {
+    S.rn.dq = e.target.value;
+    const pos = /** @type {HTMLInputElement} */ (e.target).selectionStart;
+    pintarDestRN();
+    const n = /** @type {HTMLInputElement|null} */ (document.querySelector('[data-rn-dest-buscar]'));
+    if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+    return;
+  }
+  if (e.target.matches('[data-filtro-dest="q"]')) {
+    S.destFiltro.q = e.target.value;
+    const pos = /** @type {HTMLInputElement} */ (e.target).selectionStart;
+    pintarDestinatarios();
+    const n = /** @type {HTMLInputElement|null} */ (document.querySelector('[data-filtro-dest="q"]'));
+    if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+    return;
+  }
   if (e.target.matches('[data-rn]') && S.rn) {
     const [a, b] = e.target.dataset.rn.split('.');
     if (b) S.rn[a][b] = e.target.value; else S.rn[a] = e.target.value;
@@ -327,6 +351,8 @@ app.addEventListener('change', async e => {
   if (e.target.matches('[data-filtro-inv]') && e.target.dataset.filtroInv !== 'q') { S.invFiltro[e.target.dataset.filtroInv] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; pintarInventario(); return; }
   if (e.target.matches('[data-filtro-panol]') && e.target.dataset.filtroPanol !== 'q') { S.panolFiltro[e.target.dataset.filtroPanol] = e.target.value; pintarPanol(); return; }
   if (e.target.matches('[data-filtro-rh]') && e.target.dataset.filtroRh !== 'q') { S.rhFiltro[e.target.dataset.filtroRh] = e.target.value; pintarRemitosHist(); return; }
+  if (e.target.matches('[data-filtro-dest]') && e.target.dataset.filtroDest !== 'q') { S.destFiltro[e.target.dataset.filtroDest] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; pintarDestinatarios(); return; }
+  if (e.target.matches('[data-importar-dest]')) { importarArchivoDest(e.target); return; }
   if (e.target.matches('[data-importar-remitos]')) {
     const archivo = e.target.files && e.target.files[0]; if (!archivo) return;
     (async () => {
@@ -415,6 +441,8 @@ app.addEventListener('submit', async e => {
   const boton = f.querySelector('[type="submit"]');
   const ocupado = v => { if (boton) { boton.disabled = v; } };
 
+  if (f.dataset.form === 'destinatario') { await guardarFormDestinatario(f); return; }
+  if (f.dataset.form === 'mensaje') { await guardarFormMensaje(f); return; }
   if (f.dataset.form === 'buscar') {
     const q = String(d.q || '').trim();
     if (q) navegar('#/sup/buscar/' + encodeURIComponent(q));

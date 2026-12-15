@@ -4,6 +4,10 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.32.0', fecha: '2026-12-15', nombre: 'Licencias y recierres con diseño nuevo', cambios: [
+    { para: 'sup', txt: 'Licencias y recierres cambia de estética: los filtros en una columna a la izquierda, un titular que resume el período elegido, los números clave en una franja y el ranking como tabla.' },
+    { para: 'sup', txt: 'El mapa de calor pasa a una escala de ámbar a rojo (más licencias, más oscuro) y los gráficos usan los colores del portal: verde para F/S y ámbar para REE.' }
+  ] },
   { version: '1.31.0', fecha: '2026-12-15', nombre: 'Licencias y recierres en el portal', cambios: [
     { para: 'sup', txt: 'Nueva sección "Licencias y recierres": el mapa de calor de licencias y recierres por línea, con la evolución, la grilla línea × mes y la comparación de períodos, ahora dentro del portal y con su mismo tema claro u oscuro.' },
     { para: 'sup', txt: 'El acceso al tablero anterior sigue en el menú ("Tablero de licencias ↗") y en la cabecera de la sección nueva.' }

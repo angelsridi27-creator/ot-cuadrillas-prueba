@@ -1231,11 +1231,13 @@ d3.select('#foot').text(REC
   ? `Fuente: planilla EPEC Alertas (vanos verificados a mano), trazas KML de líneas y KMZ de estaciones${BM ? '; fondo: IGN y Vialidad Nacional' : ''}. Ver la pestaña Metodología para el detalle de cálculo y supuestos.`
   : `Fuente: planilla "Licencias para Analisis V2", trazas KML de líneas y KMZ de estaciones${BM ? '; fondo: IGN y Vialidad Nacional' : ''}. Solo se muestran licencias verificadas y con fecha de cancelación${(D.sinCan || D.sinVer) ? ` (quedan afuera ${[D.sinCan ? nI(D.sinCan) + ' sin cancelar' : '', D.sinVer ? nI(D.sinVer) + ' sin verificar' : ''].filter(Boolean).join(' y ')})` : ''}. Ver la pestaña Metodología para el detalle de cálculo y supuestos.`);
 d3.select('#devdate').text(`Mapa de calor de ${U.p} por línea · datos leídos el ` + D.generated);
-let rz; const onResize = () => { clearTimeout(rz); rz = setTimeout(() => { layout(); render(); }, 120); };
+// Solo importa el ancho: dentro del portal el marco cambia de alto con el contenido y eso no tiene que redibujar el mapa
+let rz, rzW = window.innerWidth; const onResize = () => { if (window.innerWidth === rzW) return; rzW = window.innerWidth; clearTimeout(rz); rz = setTimeout(() => { layout(); render(); }, 120); };
 window.addEventListener('resize', onResize);
 window.__onTema = () => { styleBase(); renderPts(); render(); if (S.view === 'comparar') renderCmp(); };
 window.__limpiar = () => {
   window.removeEventListener('hashchange', route); window.removeEventListener('resize', onResize);
+  clearTimeout(rz);   // un redibujo pendiente de la vista anterior no tiene que pisar la nueva
   window.__onTema = null;
   if (S.play) { clearTimeout(S.play.timer); S.play = null; }
   hideTip();

@@ -6,7 +6,8 @@
   const original = window.fetch.bind(window);
   window.__llamadas = [];
   window.fetch = async (url, opciones) => {
-    if (!String(url).includes('script.google.com')) return original(url, opciones);
+    // Los datos del tablero de licencias (?datos=1) los responde la prueba con datos de mentira
+    if (!String(url).includes('script.google.com') || String(url).includes('datos=1')) return original(url, opciones);
     const cuerpo = JSON.parse(opciones.body);
     window.__llamadas.push(cuerpo);
     await new Promise(r => setTimeout(r, 100));

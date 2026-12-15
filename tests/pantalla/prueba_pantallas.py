@@ -16,6 +16,7 @@ Requiere:        pip install playwright  y  python -m playwright install chromiu
 Variables opcionales:
   CHROME_PATH    usar un Chrome ya instalado en lugar del de Playwright
   PDF_LIB_LOCAL  ruta a una copia de pdf-lib.esm.js, para correr sin internet
+  D3_LOCAL       ruta a una copia de d3.min.js (tablero de licencias), para correr sin internet
 """
 import functools
 import json
@@ -40,7 +41,28 @@ CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
                          'wind_gusts_10m_max': [35, 62]}}
 SECCIONES = ['inicio', 'ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias']
+
+
+def _licencias_falsas():
+    """Lo que devuelve el Apps Script del tablero con ?datos=1: filas con índices de sus trazas y "ln"
+    con el nombre de cada traza. Se dan las trazas en orden inverso, para probar que el portal las pasa
+    a las de data/geo.json por el nombre."""
+    nombres = [l['n'] for l in json.loads((RAIZ / 'data' / 'geo.json').read_text(encoding='utf-8'))['lines']]
+    ln = list(reversed(nombres)) + ['LAT 66 KV TRAZA QUE NO ESTÁ EN EL PORTAL']
+    filas, rec = [], []
+    for k in range(240):
+        i = (k * 7) % len(nombres)
+        filas.append([k * 8, k % 2, 0.25 + (k % 5) * 0.3, 0, [i], 0, ln[i], str(4800 + k)])
+    filas.append([10, 0, 0.5, 0, [len(ln) - 1], 0, 'LAT SIN TRAZA', '9999'])
+    for k in range(60):
+        i = (k * 11) % len(nombres)
+        rec.append([1800 + k * 5, k % 2, 0, 0, [i], 0, ln[i], 'E' + str(k + 1),
+                    {'h': '10:15', 'e': 'MALVIN', 'o': '#', 'nv': 'D132KV LAT PRUEBA RE', 'f': 'RE', 'km': 12.5,
+                     'pct': None, 'd': 'MALVINAS', 'p': None, 'x': False, 'lg': 40.2}])
+    return {'rows': filas, 'cats': ['F/S', 'REE'], 'ests': ['Verificada', 'Pendiente', 'NO'], 'd0': '2021-01-01',
+            'sinFecha': 0, 'sinCan': 3, 'sinVer': 5, 'rec': {'rows': rec, 'sinFecha': 0, 'eventos': 60}, 'recError': '',
+            'generated': '15/12/2026 a las 02:10', 'ln': ln}
 
 
 class _Servidor(http.server.SimpleHTTPRequestHandler):
@@ -101,6 +123,11 @@ class PruebasDePantalla(unittest.TestCase):
             return route.fulfill(body='', content_type='text/css')
         if url.startswith('https://api.open-meteo.com/'):   # clima de mentira para la pantalla de inicio
             return route.fulfill(body=json.dumps(CLIMA_FALSO), content_type='application/json')
+        if url.startswith('https://script.google.com/macros/') and 'datos=1' in url:   # datos del tablero de licencias
+            return route.fulfill(body=json.dumps(_licencias_falsas()), content_type='application/json')
+        if url.startswith('https://cdnjs.cloudflare.com/ajax/libs/d3/'):   # d3 del tablero de licencias
+            local = os.environ.get('D3_LOCAL')
+            return route.fulfill(path=local, content_type='text/javascript') if local else route.continue_()
         if any(h in url for h in PROHIBIDOS):
             self.prohibidos.append(url)
         return route.abort()
@@ -167,6 +194,32 @@ class PruebasDePantalla(unittest.TestCase):
                 self.assertNotIn('Cargando…', texto)
                 self.assertGreater(len(texto.strip()), 20)
         self.assertEqual(p.locator('a[href="#/sup/demo"]').count(), 0, 'Datos de demostración no debe estar en el portal real')
+
+    def test_licencias_y_recierres(self):
+        p = self.abrir()
+        self.ir(p, '#/sup/licencias')
+        marco = p.frame_locator('iframe.licencias-marco')
+        marco.locator('#rank tbody tr').first.wait_for(timeout=15000)
+        self.assertIn('Tablero de licencias', p.inner_text('.panel-nav'), 'Tiene que seguir el acceso al tablero anterior')
+        self.assertEqual(p.locator('#panel-main a[href*="script.google.com"]').count(), 1)
+        # 240 licencias ubicadas; la de una traza que no está en el portal queda sin ubicar
+        self.assertEqual(marco.locator('#kLic').inner_text(), '241')
+        self.assertIn('1 licencias del período no se pudieron ubicar', marco.locator('#unm summary').inner_text())
+        self.assertGreater(marco.locator('#map path.ln').count(), 100)
+        # el marco toma el alto de su contenido (sin una segunda barra de desplazamiento)
+        alto = p.evaluate("document.querySelector('iframe.licencias-marco').getBoundingClientRect().height")
+        self.assertGreater(alto, 900)
+        # recierres
+        marco.locator('#fModo button', has_text='Recierres').click()
+        marco.locator('#kLic', has_text=re.compile(r'^60$')).wait_for()
+        # el tema lo pone el portal
+        p.click('.panel-nav [data-accion=tema]')
+        marco.locator('html[data-tema=oscuro]').wait_for(state='attached')
+        # otras vistas del tablero
+        for v in ('evolucion', 'grilla', 'comparar', 'metodologia'):
+            marco.locator(f'#tabs a[href="#{v}"]').click()
+            p.wait_for_timeout(150)
+            self.assertTrue(marco.locator(f'#v-{v}').is_visible(), v)
 
     def test_abrir_una_ot(self):
         p = self.abrir()

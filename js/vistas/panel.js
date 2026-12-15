@@ -16,6 +16,7 @@ import { supInventario, supCargo, supAfuera, supPertigas, supPanol, supRemitosHi
 import { globoRem, asegurarRemitos, supRemitoNuevo, supRemitos } from './remitos.js';
 import { supDestinatarios } from './destinatarios.js';
 import { supDemo } from './demo.js';
+import { supLicencias } from './licencias.js';
 import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
 
@@ -74,6 +75,8 @@ function vistaSupervisor(seccion, id = '') {
     // Trabajos que hacen empresas privadas (por ahora, la certificación de poda)
     { id: 'privados', titulo: 'Privados', items: [
       ...(puede('avance') ? [['avance', 'Porcentaje de avance de poda']] : [])] },
+    // Licencias y recierres de las líneas (tablero que antes estaba solo en el Apps Script)
+    ...(puede('licencias') ? [{ id: 'licencias', solo: ['licencias', 'Licencias y recierres'], items: [] }] : []),
     ...(puede('vehiculos') ? [{ id: 'vehiculos', sec: 'Recursos', solo: ['vehiculos', 'Vehículos'], items: [] }] : []),
     { id: 'herramientas', sec: puede('vehiculos') ? '' : 'Recursos', titulo: 'Herramientas y pañol', items: [
       ...(puede('inventario') ? [['inv', 'Inventario'], ['cargo', 'A cargo de…'], ['afuera', 'Afuera y a reparar']] : []),
@@ -166,6 +169,7 @@ function vistaSupervisor(seccion, id = '') {
       : 'Tu usuario no tiene acceso a esta sección.'} Pedile al administrador que lo revise.</span></div>`);
   }
   if (seccion === 'recordatorios') return supRecordatorios();
+  if (seccion === 'licencias') return supLicencias();
   if (seccion === 'registro') return supRegistro();
   if (seccion === 'inv') return supInventario(id);
   if (seccion === 'cargo') return supCargo(id);

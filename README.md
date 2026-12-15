@@ -11,7 +11,8 @@ Es una aplicación web instalable (PWA) que usa Firebase (inicio de sesión y ba
 | `index.html` | Página única del portal |
 | `js/main.js` | Arranque y router (qué pantalla mostrar según la dirección) |
 | `js/nucleo.js` | Estado compartido, utilidades, permisos, tema claro/oscuro, íconos |
-| `js/vistas/` | Una pantalla o grupo de pantallas por archivo: `acceso`, `cuadrilla` (celular), `panel` (menú del supervisor), `gestion` (OT, usuarios, opciones), `portal` (termografía, vehículos, mapa), `recordatorios` (propios y para otros usuarios), `herramientas` (inventario, pértigas, pañol), `remitos`, `inicio`, `buscar` (buscador general), `registro` (registro de actividad), `demo` |
+| `licencias/index.html` | Tablero de licencias y recierres (d3), que el panel muestra en la sección "Licencias y recierres". Los datos los entrega el Apps Script del tablero con `?datos=1`; las trazas salen de `data/geo.json` |
+| `js/vistas/` | Una pantalla o grupo de pantallas por archivo: `licencias` (marco del tablero), `acceso`, `cuadrilla` (celular), `panel` (menú del supervisor), `gestion` (OT, usuarios, opciones), `portal` (termografía, vehículos, mapa), `recordatorios` (propios y para otros usuarios), `herramientas` (inventario, pértigas, pañol), `remitos`, `inicio`, `buscar` (buscador general), `registro` (registro de actividad), `demo` |
 | `js/acciones.js` | Qué pasa al tocar botones, cambiar campos y enviar formularios |
 | `js/logica.js` | Cálculos sin Firebase ni pantalla (fechas, avance de OT, ITV, ensayos, remitos, permisos) |
 | `js/db.js` | Lectura y escritura en Firebase |

@@ -379,7 +379,6 @@ class PruebasDePantalla(unittest.TestCase):
             p.click('.tabla-excel [data-accion=pdf-tabla]')
         self.assertTrue(descarga_pdf.value.suggested_filename.endswith('.pdf'))
         self.assertEqual(Path(descarga_pdf.value.path()).read_bytes()[:5], b'%PDF-')
-        Path('/tmp/cap/tabla.pdf').write_bytes(Path(descarga_pdf.value.path()).read_bytes())
         contenido = Path(d.path()).read_bytes()
         self.assertEqual(contenido[:2], b'PK')
         try:

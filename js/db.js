@@ -944,6 +944,22 @@ export async function listarConexiones() {
   return s.docs.map(d => /** @type {Conexion} */ ({ uid: d.id, ...d.data(), ms: msDe(d.data().fecha) })).sort((a, b) => b.ms - a.ms);
 }
 
+/**
+ * Última vez que cambió un dato que viene de una planilla (para el "Actualizado" de cada pantalla).
+ * fuente: 'doc:col/id' (un documento con campo actualizado) o 'col:coleccion' (el más reciente de la colección).
+ * @returns {Promise<number>} milisegundos, o 0 si no se sabe
+ */
+export async function ultimoCambio(fuente) {
+  const [tipo, ruta] = fuente.split(':');
+  if (tipo === 'doc') {
+    const [c, id] = ruta.split('/');
+    const s = await getDoc(doc(db, c, id));
+    return s.exists() ? msDe(s.data().actualizado) : 0;
+  }
+  const s = await getDocs(query(collection(db, ruta), orderBy('actualizado', 'desc'), limit(1)));
+  return s.empty ? 0 : msDe(s.docs[0].data().actualizado);
+}
+
 /** Estado que deja el Apps Script (PanelTecnico.gs) y la última vez que cambió cada dato que trae. */
 export async function leerEstadoTecnico() {
   const leer = async (col, id) => { try { const s = await getDoc(doc(db, col, id)); return s.exists() ? s.data() : null; } catch (e) { return null; } };

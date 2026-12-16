@@ -437,3 +437,22 @@ describe('Licencias, francos y 63o', () => {
     assert.equal(L.TIPOS_FRANCOS.map(t => t.id).join(''), 'LFPV');
   });
 });
+
+import { controlCalidad } from '../js/logica.js';
+test('control de calidad de datos', () => {
+  const c = controlCalidad({
+    flota: [{ interno: '1', itvVto: '2027-01-01' }, { interno: '2', itvVto: '' }, { interno: '3', cat: 'baja' }],
+    htas: [{ c: 'A', u: 'RAT - Córdoba / Depósito', e: 'OPERATIVO' }, { c: 'B', u: '', e: 'OPERATIVO' }, { c: 'C', u: 'Lugar raro', e: 'OPERATIVO' },
+      { c: 'D', u: '', e: 'BAJA' }, { c: 'P', u: 'RAT - Córdoba / Depósito', pertiga: true, e: 'OPERATIVO' }],
+    ubicaciones: ['RAT - Córdoba / Depósito'],
+    reclamos: [{ tipo: 'poda', linea: 'X', lineas: [] }, { tipo: 'poda', linea: 'X', lineas: [] }, { tipo: 'poda', linea: 'Y', lineas: [1] }, { tipo: 'poda', linea: 'Z', lineas: [1], pos: [1, 2] }],
+    termo: { activos: [{ nombre: 'ET 1', pend: [{ r: 'Grapa', p: '' }, { r: 'Otro', p: 'inmediato' }] }] }
+  });
+  const por = Object.fromEntries(c.map(x => [x.id, x.filas]));
+  assert.deepEqual(por.itv.map(f => f[0]), ['2']);
+  assert.deepEqual(por.ubic.map(f => f[0]), ['B', 'C']);
+  assert.deepEqual(por.ensayo.map(f => f[0]), ['P']);
+  assert.deepEqual(por.equiv, [['X', 'Poda', '2']]);
+  assert.deepEqual(por.punto, [['Y', 'Poda', '1']]);
+  assert.deepEqual(por.termoPri, [['ET 1', 'Grapa', '']]);
+});

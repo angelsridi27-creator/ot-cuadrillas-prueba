@@ -807,3 +807,58 @@ export function textoDias(desde, hasta) {
   const a = Math.min(desde, hasta), b = Math.max(desde, hasta);
   return a === b ? String(a) : `${a} al ${b}`;
 }
+
+/**
+ * Control de calidad de datos (desde 1.34.0): lo que está mal o incompleto en las planillas y hace que el
+ * portal muestre menos de lo que debería. Cada control devuelve { id, titulo, ayuda, planilla, filas: [[...], ...], columnas }.
+ * @param {{ flota?: any[], htas?: any[], ubicaciones?: string[], reclamos?: any[], termo?: any }} d
+ */
+export function controlCalidad({ flota, htas, ubicaciones, reclamos, termo } = {}) {
+  const out = [];
+  if (flota) {
+    const sinItv = flota.filter(v => v.cat !== 'baja' && !/^\d{4}-\d{2}-\d{2}$/.test(v.itvVto || ''));
+    out.push({ id: 'itv', titulo: 'Vehículos sin fecha de vencimiento de ITV', planilla: 'Hoja de cada vehículo (LISTADO DE VEHÍCULO RAT NUEVO)',
+      ayuda: 'Sin la fecha, el portal no puede avisar cuándo vence y el vehículo figura como "no apto".',
+      columnas: ['Interno', 'Patente', 'Vehículo', 'Asignado'],
+      filas: sinItv.map(v => [v.interno || '', v.patente || '', [v.tipo, v.modelo].filter(Boolean).join(' '), v.asignada || v.ubicacion || '']) });
+  }
+  if (htas) {
+    const conocidas = new Set((ubicaciones || []).map(u => String(u).trim().toUpperCase()));
+    const activas = htas.filter(h => String(h.e || '').toUpperCase() !== 'BAJA');
+    const sinU = activas.filter(h => !String(h.u || '').trim());
+    const rara = conocidas.size ? activas.filter(h => String(h.u || '').trim() && !conocidas.has(String(h.u).trim().toUpperCase())) : [];
+    out.push({ id: 'ubic', titulo: 'Herramientas sin ubicación o con una ubicación que no está en la lista', planilla: 'Inventario Htas',
+      ayuda: 'No aparecen bien en "A cargo de…" ni en "Afuera y a reparar". La lista de ubicaciones válidas está en la hoja Configuraciones.',
+      columnas: ['Código', 'Herramienta', 'Ubicación cargada'],
+      filas: [...sinU.map(h => [h.c || '', h.d || '', '(vacía)']), ...rara.map(h => [h.c || '', h.d || '', h.u])] });
+    const pt = activas.filter(h => h.pertiga && !h.fe && !h.vto);
+    if (pt.length) out.push({ id: 'ensayo', titulo: 'Pértigas sin fecha de ensayo', planilla: 'Inventario Htas (pértigas)',
+      ayuda: 'Sin la fecha del último ensayo no se sabe si están vigentes.', columnas: ['Código', 'Pértiga', 'Dónde está'],
+      filas: pt.map(h => [h.c || '', h.d || '', h.u || '']) });
+  }
+  if (reclamos) {
+    const sinLinea = new Map(), sinPunto = new Map();
+    for (const r of reclamos) {
+      const nombre = r.et || r.linea || '(sin nombre)';
+      const clave = (r.tipo === 'termo' ? 'Termografía' : 'Poda') + '|' + nombre;
+      const ubicada = r.et ? r.etIdx >= 0 : (r.lineas && r.lineas.length);
+      if (!ubicada) sinLinea.set(clave, (sinLinea.get(clave) || 0) + 1);
+      else if (!r.et && !r.pos) sinPunto.set(clave, (sinPunto.get(clave) || 0) + 1);
+    }
+    const filas = m => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => { const [t, nom] = k.split('|'); return [nom, t, String(n)]; });
+    out.push({ id: 'equiv', titulo: 'Líneas o E.T. de los reclamos que no se encuentran en el mapa', planilla: 'RelevamientoCBA, APP_Poda y RAT - Termografía',
+      ayuda: 'El nombre no coincide con ninguna línea o E.T. del mapa (por ejemplo, está escrito de otra forma). Esos reclamos no se dibujan.',
+      columnas: ['Línea o E.T. como está escrita', 'Tipo', 'Reclamos'], filas: filas(sinLinea) });
+    out.push({ id: 'punto', titulo: 'Reclamos sin ubicación exacta (se dibujan en el medio de la línea)', planilla: 'RelevamientoCBA (piquetes) y APP_Poda',
+      ayuda: 'La línea se encontró, pero el vano o piquete no tiene coordenadas en el relevamiento.',
+      columnas: ['Línea', 'Tipo', 'Reclamos'], filas: filas(sinPunto) });
+  }
+  if (termo && termo.activos) {
+    const sinPri = [];
+    for (const a of termo.activos) for (const p of a.pend || []) if (!p.p) sinPri.push([a.nombre || '', p.r || '', p.f || '']);
+    if (sinPri.length) out.push({ id: 'termoPri', titulo: 'Puntos calientes sin prioridad', planilla: 'RAT - Termografía',
+      ayuda: 'Sin prioridad no se sabe si son de mantenimiento inmediato, programado o preventivo; en el mapa salen como baja.',
+      columnas: ['Línea o E.T.', 'Reclamo', 'Fecha'], filas: sinPri });
+  }
+  return out;
+}

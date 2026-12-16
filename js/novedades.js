@@ -4,6 +4,11 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.34.0', fecha: '2026-12-16', nombre: 'Ayuda, actualizado y calidad de datos', cambios: [
+    { para: 'sup', txt: 'Cada pantalla tiene un botón "?" junto al título que explica qué muestra, qué significa cada número y de qué planilla sale.' },
+    { para: 'sup', txt: 'Las pantallas que traen datos de planillas dicen de cuál y cuándo se actualizaron por última vez.' },
+    { para: 'sup', txt: 'Nueva pantalla Configuración → Calidad de datos: vehículos sin fecha de ITV, herramientas sin ubicación, pértigas sin ensayo, líneas de reclamos que no se encuentran en el mapa y puntos calientes sin prioridad.' }
+  ] },
   { version: '1.33.2', fecha: '2026-12-16', nombre: 'Informe más fácil de leer', cambios: [
     { para: 'sup', txt: 'PDF de licencias y francos: cuadrícula más marcada en todas las celdas y filas alternadas en un verde muy suave, para seguir cada agente de punta a punta.' }
   ] },

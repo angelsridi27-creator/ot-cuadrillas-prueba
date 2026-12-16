@@ -617,6 +617,19 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('/sup/remitos', p.url)
         self.assertEqual(p.locator('.panel-nav a[aria-current="page"]').inner_text().strip()[:7], 'Remitos')
 
+    def test_ayuda_actualizado_y_calidad(self):
+        # "?" con la ayuda, la línea de "Actualizado" y la pantalla de calidad de datos
+        p = self.abrir()
+        self.ir(p, '#/sup/avance', '.btn-ayuda')
+        p.click('.btn-ayuda')
+        p.wait_for_selector('.ayuda-pantalla')
+        self.assertIn('De dónde sale', p.inner_text('.ayuda-pantalla'))
+        p.wait_for_selector('.actualizado')
+        self.assertIn('APP_Poda', p.inner_text('.actualizado'))
+        self.ir(p, '#/sup/calidad', '.cal-control')
+        self.assertGreaterEqual(p.locator('.cal-control').count(), 3)
+        self.assertIn('Calidad de datos', ' '.join(p.locator('.panel-nav a').all_inner_texts()))
+
     def test_menu_celular(self):
         # En el celular el menú está guardado: se abre con el botón de arriba y se cierra al elegir algo
         p = self.abrir(ancho=390, alto=844)

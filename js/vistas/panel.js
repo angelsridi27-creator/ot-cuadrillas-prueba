@@ -15,6 +15,9 @@ import { globoRec, supRecordatorios } from './recordatorios.js';
 import { supInventario, supCargo, supAfuera, supPertigas, supPanol, supRemitosHist } from './herramientas.js';
 import { globoRem, asegurarRemitos, supRemitoNuevo, supRemitos } from './remitos.js';
 import { supDestinatarios } from './destinatarios.js';
+import { ponerActualizado } from './actualizado.js';
+import { ponerAyuda } from './ayuda.js';
+import { supCalidad } from './calidad.js';
 import { supDemo } from './demo.js';
 import { supLicencias } from './licencias.js';
 import { supFrancos } from './francos.js';
@@ -95,7 +98,7 @@ function vistaSupervisor(seccion, id = '') {
     { id: 'config', sec: 'Sistema', titulo: 'Configuración', items: [
       ...(puede('usuarios') ? [['usuarios', 'Usuarios']] : []), ...(puede('colores') ? [['colores', 'Colores']] : []),
       ...(puede('opciones') ? [['opciones', 'Opciones']] : []),
-      ...(puede('registro') ? [['registro', 'Registro de actividad']] : []),
+      ...(puede('registro') ? [['registro', 'Registro de actividad'], ['calidad', 'Calidad de datos']] : []),
       ...(esDueno() ? [['tecnico', 'Panel técnico'], ['errores', 'Errores registrados']] : []),
       ...(ES_PRUEBA && esDueno() ? [['demo', 'Datos de demostración']] : [])] }
   ].filter(g => g.solo || g.items.length);
@@ -153,7 +156,7 @@ function vistaSupervisor(seccion, id = '') {
   </div>`);
   // Cada tabla del panel lleva su botón para bajarla a Excel (también las que se dibujan después)
   const principal = document.getElementById('panel-main');
-  new MutationObserver(() => { ponerBotonesExcel(principal); ponerEtiquetaGrupo(principal, grupoActual); }).observe(principal, { childList: true, subtree: true });
+  new MutationObserver(() => { ponerBotonesExcel(principal); ponerEtiquetaGrupo(principal, grupoActual); ponerActualizado(principal, seccion); ponerAyuda(principal, seccion); }).observe(principal, { childList: true, subtree: true });
   // Tocar un grupo del menú abre su pantalla con todas sus opciones en tarjetas
   document.querySelectorAll('.menu-grupo > summary').forEach(sm => sm.addEventListener('click', e => {
     const gid = sm.parentElement.dataset.grupo;
@@ -185,6 +188,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'remito') return supRemitoNuevo();
   if (seccion === 'remitosp') return supRemitos(id);
   if (seccion === 'destinatarios') return supDestinatarios();
+  if (seccion === 'calidad') return supCalidad();
   if (seccion === 'emitir') return supEmitir();
   if (seccion === 'usuarios') return supUsuarios();
   if (seccion === 'colores') return supColores();
@@ -225,6 +229,7 @@ const DESC_SECCION = {
   usuarios: 'Altas, roles y permisos de cada usuario.',
   colores: 'Colores de los estados en las OT y el mapa.',
   registro: 'Quién hizo qué y cuándo: OT, remitos, usuarios, permisos y configuración.',
+  calidad: 'Lo que está incompleto o mal escrito en las planillas y no se ve bien en el portal.',
   opciones: 'Ajustes generales del portal.',
   tecnico: 'Versión de cada usuario, errores, sincronizaciones y copias de seguridad.',
   errores: 'Lo que falló en el portal de cada usuario, con la pantalla y la versión.',

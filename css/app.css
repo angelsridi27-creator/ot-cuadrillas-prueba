@@ -929,3 +929,18 @@ button.kpi-portal:hover { border-color: var(--c, var(--borde)); }
 :root[data-tema="oscuro"] .tabla.fr-grilla tbody tr td.fr-c.fr-fer:not([style]),
 :root[data-tema="oscuro"] .tabla.fr-grilla thead .fr-fer { background: #5A3A26; color: #F7CAAC; }
 @media (max-width: 760px) { .fr-caja { max-height: none; } .tabla.fr-grilla .fr-nombre { min-width: 120px; max-width: 140px; font-size: 12px; } }
+/* "Actualizado" bajo el título (1.34.0) */
+.actualizado { margin: 6px 0 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.punto-act { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); flex: none; }
+.punto-act.viejo { background: #E8A33D; }
+/* Ayuda de cada pantalla (1.34.0) */
+.btn-ayuda { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-height: 0; margin-left: 10px; padding: 0; border-radius: 50%; border: 1px solid var(--borde); background: var(--sup); color: var(--gris); font: 700 13px/1 Inter, system-ui, sans-serif; vertical-align: middle; cursor: pointer; }
+.btn-ayuda:hover, .btn-ayuda[aria-expanded="true"] { border-color: var(--verde); color: var(--verde); }
+.ayuda-pantalla { margin: -6px 0 18px; padding: 14px 18px; border-radius: 12px; border: 1px solid var(--borde); border-left: 4px solid #1F5FA8; background: var(--sup); font-size: 14px; }
+.ayuda-pantalla p { margin: 0 0 6px; } .ayuda-pantalla ul { margin: 0 0 6px; padding-left: 18px; } .ayuda-pantalla li { margin: 3px 0; }
+/* Calidad de datos (1.34.0) */
+.cal-control summary { display: flex; align-items: center; gap: 14px; cursor: pointer; list-style: none; }
+.cal-control summary::-webkit-details-marker { display: none; }
+.cal-n { min-width: 40px; height: 40px; padding: 0 8px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; flex: none; }
+.cal-n.mal { background: #FFF1D6; color: #8A5300; } .cal-n.bien { background: #E1F4EA; color: #17734A; }
+.cal-control details[open] summary { margin-bottom: 10px; }

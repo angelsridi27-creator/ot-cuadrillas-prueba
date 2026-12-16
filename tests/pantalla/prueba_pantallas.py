@@ -636,7 +636,7 @@ class PruebasDePantalla(unittest.TestCase):
         self.ir(p, '#/sup/termo/T3ea32bdf5ebb', '.grafico-dt')
         self.assertIn('Apoyo/vano 41', p.inner_text('.tarjeta:has(.grafico-dt)'))
         self.ir(p, '#/sup/tecnico', '.cons-fila')
-        self.assertIn('18.342', p.inner_text('.tarjeta:has(.cons-fila)'))
+        self.assertIn('podaAppSincronizar', p.inner_text('.tarjeta:has(.cons-fila)'))
 
     def test_menu_celular(self):
         # En el celular el menú está guardado: se abre con el botón de arriba y se cierra al elegir algo

@@ -40,34 +40,36 @@ async function pintarTecnico() {
   caja.innerHTML = [tarjetaConsumo(consumo), tarjetaVersiones(conexiones), tarjetaErrores(errores), tarjetaDatos(estado), tarjetaScript(estado)].join('');
 }
 
-/** Consumo del plan gratis: Firestore de hoy y minutos de Apps Script, con barra y últimos 7 días. */
+/** Consumo del plan gratis: minutos de Apps Script (total y por tarea). Las lecturas de Firestore, en la consola. */
 function tarjetaConsumo(c) {
-  if (c && c.error) return `<section class="tarjeta"><h2>Consumo del plan gratis</h2><p class="error">${esc(c.error)}</p></section>`;
-  if (!c) return `<section class="tarjeta"><h2>Consumo del plan gratis</h2>
-    <p>${punto('amarillo')} Todavía no llegó el consumo. Se ve acá cuando esté instalado <b>ConsumosPortal.gs</b> en el Apps Script.</p></section>`;
-  const L = c.limites || { lecturas: 50000, escrituras: 20000, borrados: 20000, minutosScript: 90 };
-  const fila = (nombre, usado, limite, dias, unidad = '') => {
-    if (usado == null) return '';
-    const pct = Math.min(100, Math.round(usado / limite * 100));
-    const color = pct >= 90 ? '#B3261E' : pct >= 70 ? '#E8A33D' : '#17734A';
-    const max = Math.max(1, ...(dias || []));
-    return `<div class="cons-fila">
-      <div class="cons-cab"><b>${nombre}</b><span>${Math.round(usado).toLocaleString('es-AR')}${unidad} de ${limite.toLocaleString('es-AR')}${unidad} · <b style="color:${color}">${pct} %</b></span></div>
-      <div class="cons-barra"><i style="width:${pct}%;background:${color}"></i></div>
-      ${dias && dias.length ? `<div class="cons-dias" title="Últimos 7 días">${dias.map(v => `<i style="height:${Math.max(2, Math.round(v / max * 26))}px" title="${Math.round(v).toLocaleString('es-AR')}${unidad}"></i>`).join('')}<span class="chico gris">7 días</span></div>` : ''}
-    </div>`;
-  };
-  const f = c.firestore || {}, s = c.script;
-  const alerta = [f.lecturas && f.lecturas.hoy / L.lecturas, f.escrituras && f.escrituras.hoy / L.escrituras, s && s.ult24 / L.minutosScript].some(x => x >= 0.7);
+  const consola = `https://console.firebase.google.com/project/${ES_PRUEBA ? 'ot-cuadrillas-prueba' : 'ot-cuadrillas'}/firestore/usage`;
+  const pieFs = `<p class="chico">Lecturas y escrituras de la base: Google no deja consultarlas por programa en el plan gratis. Se ven en la
+    <a href="${consola}" target="_blank" rel="noopener">consola de Firebase → Firestore → Uso ↗</a> (límite diario: 50.000 lecturas y 20.000 escrituras).</p>`;
+  if (c && c.error) return `<section class="tarjeta"><h2>Consumo del plan gratis</h2><p class="error">${esc(c.error)}</p>${pieFs}</section>`;
+  if (!c || !(c.script || c.errorScript)) return `<section class="tarjeta"><h2>Consumo del plan gratis</h2>
+    <p>${punto('amarillo')} Todavía no llegó el consumo de Apps Script. Se ve acá cuando esté instalado <b>ConsumosPortal.gs</b>.</p>${pieFs}</section>`;
+  const lim = (c.limites && c.limites.minutosScript) || 90;
+  const s = c.script;
+  if (!s) return `<section class="tarjeta"><h2>Consumo del plan gratis</h2><p class="error chico">Apps Script: ${esc(c.errorScript)}</p>${pieFs}</section>`;
+  const pct = Math.min(100, Math.round(s.ult24 / lim * 100));
+  const color = pct >= 90 ? '#B3261E' : pct >= 70 ? '#E8A33D' : '#17734A';
+  const max = Math.max(1, ...(s.dias || []));
+  const num = x => String(x).replace('.', ',');
+  const tareas = (s.tareas || []).filter(t => t.min24 > 0 || t.min7 > 0);
   return `<section class="tarjeta"><h2>Consumo del plan gratis</h2>
-    <p class="chico gris">Firestore cuenta por día desde la medianoche de California (4 o 5 de la mañana en Argentina, según la época del año). Los 90 minutos de Apps Script son para todos los scripts de tu cuenta juntos. Revisado ${fechaHora(c.ms)} (${hace(c.ms)}).</p>
-    ${alerta ? `<p class="nota">${punto('amarillo')} Algún consumo pasó el 70 % del límite. Si llega al 100 %, el portal deja de leer o guardar hasta el día siguiente.</p>` : ''}
-    ${c.errorFirestore ? `<p class="error chico">Firestore: ${esc(c.errorFirestore)}</p>` : ''}
-    ${f.lecturas ? fila('Lecturas de la base, hoy', f.lecturas.hoy, L.lecturas, f.lecturas.dias) : ''}
-    ${f.escrituras ? fila('Escrituras de la base, hoy', f.escrituras.hoy, L.escrituras, f.escrituras.dias) : ''}
-    ${f.borrados ? fila('Borrados de la base, hoy', f.borrados.hoy, L.borrados, f.borrados.dias) : ''}
-    ${c.errorScript ? `<p class="error chico">Apps Script: ${esc(c.errorScript)}</p>` : ''}
-    ${s ? fila('Tareas automáticas de Apps Script, últimas 24 h', s.ult24, L.minutosScript, s.dias, ' min') : ''}
+    <p class="chico gris">Minutos de tareas automáticas de Apps Script. El plan gratis de Gmail permite ${lim} por día, para todos los scripts de tu cuenta juntos;
+      si se pasan, las tareas se cortan con el error "Service using too much computer time" y quedan datos sin sincronizar. Revisado ${fechaHora(c.ms)} (${hace(c.ms)}).</p>
+    ${pct >= 70 ? `<p class="nota">${punto(pct >= 100 ? 'rojo' : 'amarillo')} ${pct >= 100 ? 'Se pasó el límite diario: algunas tareas se están cortando.' : 'Se está acercando al límite diario.'} Abajo está qué tarea consume más.</p>` : ''}
+    <div class="cons-fila">
+      <div class="cons-cab"><b>Últimas 24 h</b><span>${num(s.ult24)} min de ${lim} min · <b style="color:${color}">${Math.round(s.ult24 / lim * 100)} %</b></span></div>
+      <div class="cons-barra"><i style="width:${pct}%;background:${color}"></i></div>
+      ${s.dias && s.dias.length ? `<div class="cons-dias" title="Últimos 7 días">${s.dias.map(v => `<i style="height:${Math.max(2, Math.round(v / max * 26))}px;${v > lim ? 'background:#B3261E;opacity:.8' : ''}" title="${num(v)} min"></i>`).join('')}<span class="chico gris">7 días</span></div>` : ''}
+    </div>
+    ${tareas.length ? `<div class="tabla-caja"><table class="tabla"><thead><tr><th>Tarea (función)</th><th>Minutos 24 h</th><th>Corridas 24 h</th><th>Promedio</th><th>Fallaron</th><th>Minutos 7 días</th></tr></thead><tbody>
+      ${tareas.map(t => `<tr><td class="mono negrita">${esc(t.funcion)}</td><td><b>${num(t.min24)}</b> <span class="chico gris">(${Math.round(t.min24 / Math.max(s.ult24, 0.1) * 100)} %)</span></td>
+        <td>${t.n24}</td><td>${t.n24 ? num(Math.round(t.min24 / t.n24 * 60)) + ' s' : '—'}</td><td>${t.fallas24 ? `<b class="texto-rojo">${t.fallas24}</b>` : '0'}</td><td>${num(t.min7)}</td></tr>`).join('')}
+    </tbody></table></div>` : ''}
+    ${pieFs}
   </section>`;
 }
 

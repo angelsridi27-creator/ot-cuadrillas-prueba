@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.35.1', fecha: '2026-12-16', nombre: 'Consumo de Apps Script por tarea', cambios: [
+    { para: 'admin', txt: 'Panel técnico: el consumo de Apps Script se ve por tarea (minutos, corridas, promedio y las que fallaron). Las lecturas de la base se ven en la consola de Firebase, con link directo.' }
+  ] },
   { version: '1.35.0', fecha: '2026-12-16', nombre: 'Evolución del ΔT y consumos', cambios: [
     { para: 'sup', txt: 'Puntos calientes: en la ficha de cada línea o E.T., un gráfico con la evolución del ΔT de cada punto medido en más de una inspección, y cuáles empeoraron.' },
     { para: 'admin', txt: 'Panel técnico: consumo del plan gratis (lecturas, escrituras y borrados de la base de hoy y minutos de Apps Script), con aviso al pasar el 70 %.' },

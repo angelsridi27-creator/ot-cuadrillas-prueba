@@ -17,6 +17,7 @@ import { globoRem, asegurarRemitos, supRemitoNuevo, supRemitos } from './remitos
 import { supDestinatarios } from './destinatarios.js';
 import { supDemo } from './demo.js';
 import { supLicencias } from './licencias.js';
+import { supFrancos } from './francos.js';
 import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
 
@@ -36,6 +37,7 @@ const ICONOS_NAV = {
   buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-3.5-3.5',
   poda: 'M12 22V12M12 12C12 7 8 4 4 4c0 5 3 8 8 8zM12 12c0-4 3-7 8-7 0 4-3 7-8 7z',
   licencias: 'M8 2v4M16 2v4M3 9h18M5 5h14v16H5z',
+  francos: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M3 21v-1a6 6 0 0 1 12 0v1M16 3.1a4 4 0 0 1 0 7.8M21 21v-1a6 6 0 0 0-4-5.6',
   menu: 'M4 6h16M4 12h16M4 18h16',
   punto: 'M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2'
 };
@@ -85,6 +87,8 @@ function vistaSupervisor(seccion, id = '') {
       // Una sola entrada "Remitos": adentro se elige entre los del portal y los históricos
       ...(puede('remitos') || puede('remitosHist') ? [[puede('remitos') ? 'remitosp' : 'remitos', `Remitos${puede('remitos') ? globoRem() : ''}`]] : []),
       ...(puede('remitos') ? [['destinatarios', 'Destinatarios']] : [])] },
+    // Licencias, francos y 63o del personal (planilla mensual del sector)
+    ...(puede('francos') ? [{ id: 'francos', solo: ['francos', 'Licencias y francos'], items: [] }] : []),
     { id: 'planillas', titulo: 'Planillas', items: [
       ...planillasVisibles().map(p => [p.url, `${esc(p.nombre || 'Planilla')} ↗`]),
       ...(puede('planillasAdmin') ? [['planillas', S.config.planillas && S.config.planillas.length ? 'Administrar planillas' : '+ Agregar planillas']] : [])] },
@@ -170,6 +174,7 @@ function vistaSupervisor(seccion, id = '') {
   }
   if (seccion === 'recordatorios') return supRecordatorios();
   if (seccion === 'licencias') return supLicencias();
+  if (seccion === 'francos') return supFrancos(id);
   if (seccion === 'registro') return supRegistro();
   if (seccion === 'inv') return supInventario(id);
   if (seccion === 'cargo') return supCargo(id);

@@ -41,7 +41,7 @@ CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
                          'wind_gusts_10m_max': [35, 62]}}
 SECCIONES = ['inicio', 'ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos']
 
 
 def _licencias_falsas():
@@ -220,6 +220,79 @@ class PruebasDePantalla(unittest.TestCase):
             marco.locator(f'#tabs a[href="#{v}"]').click()
             p.wait_for_timeout(150)
             self.assertTrue(marco.locator(f'#v-{v}').is_visible(), v)
+
+    def _cargar_francos(self, p):
+        """Pone en el simulador dos meses de la planilla de licencias (datos inventados)."""
+        datos = (SIM / 'francos-demo.json').read_text(encoding='utf-8')
+        p.evaluate('d => { window.__DB.francos = JSON.parse(d); window.__emitir(); }', datos)
+
+    def test_licencias_y_francos(self):
+        p = self.abrir()
+        self.ir(p, '#/sup/inicio')
+        self._cargar_francos(p)
+        self.ir(p, '#/sup/francos/2027-03', '.fr-grilla')
+        texto = p.inner_text('#panel-main')
+        self.assertIn('Acosta, Mario', texto)
+        self.assertIn('Días de licencia anual', texto)
+        self.assertEqual(p.locator('.fr-grilla tbody tr:not(.fr-sep)').count(), 8)
+        self.assertEqual(p.locator('.fr-grilla tr.fr-sep').count(), 2, 'una separación entre cada grupo')
+        self.assertEqual(p.locator('.fr-grilla thead .fr-fer').count(), 4, 'feriados 23 y 24 en las dos filas de cabecera')
+        m = lambda ag: p.evaluate(f"window.__DB.francos['2027-03'].m['{ag}']")
+        # Franco el 2 de Esquivel
+        p.click('[data-fr-tipo=F]')
+        p.click('td.fr-c[data-ag="esquivel-juan"][data-d="2"]')
+        p.wait_for_timeout(100)
+        self.assertEqual(m('esquivel-juan')[1], 'F')
+        # 63o del 4 al 6 de Díaz, arrastrando con el mouse
+        p.click('[data-fr-tipo=P]')
+        a = p.locator('td.fr-c[data-ag="diaz-pedro"][data-d="4"]').bounding_box()
+        b = p.locator('td.fr-c[data-ag="diaz-pedro"][data-d="6"]').bounding_box()
+        p.mouse.move(a['x'] + 5, a['y'] + 5); p.mouse.down()
+        p.mouse.move(a['x'] + 30, a['y'] + 5); p.mouse.move(b['x'] + 5, b['y'] + 5); p.mouse.up()
+        p.wait_for_timeout(100)
+        self.assertEqual(m('diaz-pedro')[2:7], '.PPP.')
+        # Tocar de nuevo lo mismo lo borra
+        p.click('td.fr-c[data-ag="diaz-pedro"][data-d="5"]')
+        p.wait_for_timeout(100)
+        self.assertEqual(m('diaz-pedro')[2:7], '.P.P.')
+        # En un feriado no se carga
+        p.click('td.fr-c[data-ag="acosta-mario"][data-d="23"]')
+        p.wait_for_timeout(100)
+        self.assertEqual(m('acosta-mario')[22], '.')
+        # Feriado nuevo el 10
+        p.click('[data-fr-tipo=FER]')
+        p.click('[data-fr-fer="10"]')
+        p.wait_for_timeout(100)
+        self.assertEqual(p.evaluate("window.__DB.francos['2027-03'].fer")[9], 'F')
+        # Queda en el registro de actividad
+        acciones = p.evaluate("Object.values(window.__DB.registro || {}).map(r => r.accion + ' · ' + r.detalle)")
+        self.assertTrue(any('Permiso 63 "o" · Díaz, Pedro · 4 al 6 de Marzo 27' in a for a in acciones), acciones)
+        self.assertTrue(any(a.startswith('Feriados cambiados') for a in acciones), acciones)
+        # Cambio de mes
+        p.select_option('[data-fr-mes]', '2027-04')
+        p.wait_for_function("location.hash.endsWith('/francos/2027-04')")
+        p.wait_for_selector('td.fr-c[data-ag="benitez-luis"][data-d="1"][style]')
+        self.assertIn('Abril 27', p.inner_text('[data-fr-mes] option:checked'))
+
+    def test_licencias_y_francos_permisos(self):
+        p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(p, '#/sup/inicio')
+        self._cargar_francos(p)
+        self.assertEqual(p.locator('a[href="#/sup/francos"]').count(), 0, 'sin el permiso no aparece en el menú')
+        self.ir(p, '#/sup/francos')
+        self.assertIn('Sin acceso', p.inner_text('#panel-main'))
+        # Solo ver: la grilla sin herramientas de carga
+        p.evaluate("window.__DB.usuarios.uS2.permisos = { habilitados: ['francos'] }; window.__emitir();")
+        self.ir(p, '#/sup/francos/2027-03', '.fr-grilla')
+        self.assertEqual(p.locator('[data-fr-tipo]').count(), 0)
+        antes = p.evaluate("window.__DB.francos['2027-03'].m['esquivel-juan']")
+        p.click('td.fr-c[data-ag="esquivel-juan"][data-d="2"]')
+        p.wait_for_timeout(100)
+        self.assertEqual(p.evaluate("window.__DB.francos['2027-03'].m['esquivel-juan']"), antes)
+        # Con permiso de carga
+        p.evaluate("window.__DB.usuarios.uS2.permisos = { habilitados: ['francosCargar'] }; window.__emitir();")
+        self.ir(p, '#/sup/francos/2027-04', '.fr-grilla')
+        self.assertEqual(p.locator('[data-fr-tipo]').count(), 6)
 
     def test_abrir_una_ot(self):
         p = self.abrir()

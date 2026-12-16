@@ -791,6 +791,44 @@ export async function marcarRemitoFirmado(id, quien) {
   anotar('Remito firmado', nro, id);
 }
 
+// ---------------- Licencias, francos y 63o del personal ----------------
+// francos/indice: lista de meses y estado de la sincronización (lo escribe el Apps Script FrancosSync.gs).
+// francos/{AAAA-MM}: el mes. El portal solo cambia las marcas (m.<agente>), los feriados (fer), act y por.
+
+/**
+ * @param {(d: FrancosIndice|null) => void} cb
+ * @param {(e: any) => void} [onError]
+ */
+export function escucharFrancosIndice(cb, onError) {
+  return onSnapshot(doc(db, 'francos', 'indice'), s => cb(s.exists() ? /** @type {FrancosIndice} */ (s.data()) : null), onError || (() => {}));
+}
+
+/**
+ * @param {string} mes  '2027-03'
+ * @param {(d: FrancosMes|null, pendiente: boolean) => void} cb
+ * @param {(e: any) => void} [onError]
+ */
+export function escucharFrancosMes(mes, cb, onError) {
+  return onSnapshot(doc(db, 'francos', mes), { includeMetadataChanges: true },
+    s => cb(s.exists() ? /** @type {FrancosMes} */ ({ id: s.id, ...s.data() }) : null, !!(s.metadata && s.metadata.hasPendingWrites)),
+    onError || (() => {}));
+}
+
+/**
+ * Guarda marcas de uno o varios agentes y/o los feriados de un mes.
+ * @param {string} mes
+ * @param {{m?: Object<string, string>, fer?: string}} cambios
+ * @param {string} detalle  para el registro de actividad
+ */
+export function guardarFrancos(mes, cambios, detalle) {
+  /** @type {Object<string, any>} */
+  const upd = { act: serverTimestamp(), por: String((autor && autor.nombre) || (auth.currentUser && auth.currentUser.email) || '').slice(0, 80) };
+  Object.entries(cambios.m || {}).forEach(([id, txt]) => { upd['m.' + id] = txt; });
+  if (typeof cambios.fer === 'string') upd.fer = cambios.fer;
+  anotar(typeof cambios.fer === 'string' ? 'Feriados cambiados' : 'Licencias y francos cargados', detalle, 'francos/' + mes);
+  return updateDoc(doc(db, 'francos', mes), upd);
+}
+
 // ---------------- Datos de demostración (solo entorno de prueba) ----------------
 // data/demo.json tiene datos ficticios: { colección: { id: datos } } (inv e inv_hist incluidos).
 // Nunca corre contra la base real: además de este control, la base real no tiene reglas que lo permitan.

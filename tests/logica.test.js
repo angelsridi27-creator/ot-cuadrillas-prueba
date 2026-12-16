@@ -148,6 +148,14 @@ describe('Permisos', () => {
     assert.equal(L.puedeVer({ permisos: { habilitados: ['remitosHist'] } }, 'remitosHist', false), true);
     assert.equal(L.puedeVer({}, 'remitosHist', true), true);
   });
+  test('licencias del personal: ver y cargar se habilitan uno por uno; quien carga también ve', () => {
+    assert.equal(L.puedeVer({}, 'francos', false), false);
+    assert.equal(L.puedeVer({}, 'francosCargar', false), false);
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['francos'] } }, 'francos', false), true);
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['francos'] } }, 'francosCargar', false), false);
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['francosCargar'] } }, 'francos', false), true);
+    assert.equal(L.puedeVer({}, 'francosCargar', true), true);
+  });
   test('el administrador ve todo', () => {
     assert.equal(L.puedeVer({ permisos: { ocultos: ['inventario'] } }, 'inventario', true), true);
     assert.equal(L.puedeVer({}, 'remitos', true), true);
@@ -400,4 +408,32 @@ test('comparar versiones del aviso de actualización', () => {
   assert.equal(compararVersiones('1.30.0', '1.30.0'), 0);
   assert.equal(compararVersiones('1.30.1', '1.30.0'), 1);
   assert.equal(compararVersiones('2.0.0', '1.99.9'), 1);
+});
+
+describe('Licencias, francos y 63o', () => {
+  test('marcar un día o un rango, en cualquier orden', () => {
+    assert.equal(L.marcarDias('.......', 2, 2, 'L'), '.L.....');
+    assert.equal(L.marcarDias('.......', 5, 3, 'F'), '..FFF..');
+    assert.equal(L.marcarDias('..PP...', 2, 5, 'L'), '.LLLL..');
+  });
+  test('volver a marcar lo mismo lo borra; "." borra', () => {
+    assert.equal(L.marcarDias('..FFF..', 3, 5, 'F'), '.......');
+    assert.equal(L.marcarDias('..FFF..', 2, 5, 'F'), '.FFFF..');   // no todos tenían F: se completa
+    assert.equal(L.marcarDias('.LLPV..', 1, 7, '.'), '.......');
+  });
+  test('en los feriados no se marca, pero sí se borra', () => {
+    assert.equal(L.marcarDias('.......', 1, 5, 'L', '..F....'), 'LL.LL..');
+    assert.equal(L.marcarDias('..L....', 1, 5, '.', '..F....'), '.......');
+  });
+  test('fuera del mes no hace nada', () => {
+    assert.equal(L.marcarDias('...', 3, 9, 'P'), '..P');
+    assert.equal(L.marcarDias('...', 0, 1, 'P'), 'P..');
+  });
+  test('totales y textos', () => {
+    assert.deepEqual(L.contarFrancos('LLF.PV..L'), { L: 3, F: 1, P: 1, V: 1 });
+    assert.equal(L.idMes('2027-03-31'), '2027-03');
+    assert.equal(L.textoDias(7, 3), '3 al 7');
+    assert.equal(L.textoDias(4, 4), '4');
+    assert.equal(L.TIPOS_FRANCOS.map(t => t.id).join(''), 'LFPV');
+  });
 });

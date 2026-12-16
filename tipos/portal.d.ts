@@ -281,3 +281,30 @@ interface RenglonRegistro {
   fecha?: FechaFirebase;
   ms: number;
 }
+
+/** Un agente en la planilla de licencias: id (del nombre), nombre tal como está en la hoja y grupo (1, 2, …). */
+interface AgenteFrancos { id: string; n: string; g: number; }
+
+/**
+ * francos/{AAAA-MM}: un mes de la planilla de licencias, francos y 63o (lo sincroniza FrancosSync.gs).
+ * m: por agente, un carácter por día ('.', 'L' licencia anual, 'F' franco, 'P' 63 "o", 'V' viaje).
+ * fer: 'F' en los días feriados. sem: letra del día de la semana de cada día.
+ */
+interface FrancosMes {
+  id?: string;
+  t: string;
+  dias: number;
+  sem: string;
+  ag: AgenteFrancos[];
+  m: { [agente: string]: string };
+  fer: string;
+  act?: FechaFirebase;
+  por?: string;
+  sinc?: FechaFirebase;
+}
+
+/** francos/indice: los meses que hay en la planilla y cómo salió la última sincronización. */
+interface FrancosIndice {
+  meses: { id: string; t: string }[];
+  sync?: { en?: FechaFirebase; ok?: boolean; msg?: string };
+}

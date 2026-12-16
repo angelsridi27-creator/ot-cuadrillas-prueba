@@ -26,6 +26,8 @@ before(async () => {
       'usuarios/supTodo': { nombre: 'Sup Todo', rol: 'supervisor', activo: true },
       'usuarios/supSinUsuarios': { nombre: 'Sup', rol: 'supervisor', activo: true, permisos: { ocultos: ['usuarios', 'colores'] } },
       'usuarios/supRemitos': { nombre: 'Sup Rem', rol: 'supervisor', activo: true, permisos: { habilitados: ['remitos'] } },
+      'usuarios/supFrVer': { nombre: 'Sup Ver', rol: 'supervisor', activo: true, permisos: { habilitados: ['francos'] } },
+      'usuarios/supFrCargar': { nombre: 'Sup Carga', rol: 'supervisor', activo: true, permisos: { habilitados: ['francosCargar'] } },
       'usuarios/supRegistro': { nombre: 'Sup Reg', rol: 'supervisor', activo: true, permisos: { habilitados: ['registro'] } },
       'usuarios/op1': { nombre: 'Op 1', rol: 'operario', activo: true, cuadrilla: 'C1' },
       'usuarios/op2': { nombre: 'Op 2', rol: 'operario', activo: true, cuadrilla: 'C2' },
@@ -38,6 +40,8 @@ before(async () => {
       'remitos/rem1': { estado: 'emitido', destino: { nombre: 'Persona', tel: '000' } },
       'remitos_hist/2025': { lista: [] },
       'destinatarios/d1': { clase: 'persona', senor: 'Sector', nombre: 'Persona', tel: '000', activo: true },
+      'francos/2027-03': { t: 'Marzo 27', dias: 3, sem: 'LMM', ag: [{ id: 'a', n: 'A', g: 1 }, { id: 'b', n: 'B', g: 1 }], m: { a: 'L..', b: '...' }, fer: '...' },
+      'francos/indice': { meses: [{ id: '2027-03', t: 'Marzo 27' }] },
       'avisos/mensaje': { texto: 'Hola a todos' },
       'config/general': { colores: ['#000'] },
       'inv/panol': { stock: [] },
@@ -254,5 +258,37 @@ describe('Recordatorios y poda', () => {
     await assertFails(updateDoc(doc(insp, 'poda_tramos/t1'), { vanos: { a: { estado: 'Certificado' }, b: { estado: 'Pendiente' } } }));
     await assertFails(setDoc(doc(insp, 'poda_tramos/t2'), { vanos: {} }));
     await assertFails(updateDoc(doc(op1, 'poda_tramos/t1'), { vanos: { a: { estado: 'Certificado' } } }));
+  });
+});
+
+describe('Licencias, francos y 63o del personal', () => {
+  const ok = extra => ({ 'm.b': 'F..', act: serverTimestamp(), por: 'Sup Carga', ...extra });
+  test('las ve solo quien tiene habilitado verlas o cargarlas', async () => {
+    const ver = como('supFrVer'), cargar = como('supFrCargar');
+    await assertSucceeds(getDoc(doc(ver, 'francos/2027-03')));
+    await assertSucceeds(getDoc(doc(cargar, 'francos/2027-03')));
+    await assertSucceeds(getDoc(doc(cargar, 'francos/indice')));
+    await assertSucceeds(getDoc(doc(dueno, 'francos/2027-03')));
+    await assertFails(getDoc(doc(supTodo, 'francos/2027-03')), 'un supervisor sin el permiso no las ve');
+    await assertFails(getDoc(doc(op1, 'francos/2027-03')));
+    await assertFails(getDoc(doc(anonimo, 'francos/2027-03')));
+  });
+  test('quien carga cambia marcas y feriados; quien solo ve, no', async () => {
+    const ver = como('supFrVer'), cargar = como('supFrCargar');
+    await assertSucceeds(updateDoc(doc(cargar, 'francos/2027-03'), ok()));
+    await assertSucceeds(updateDoc(doc(cargar, 'francos/2027-03'), ok({ fer: '..F' })));
+    await assertFails(updateDoc(doc(ver, 'francos/2027-03'), ok()));
+    await assertFails(updateDoc(doc(supTodo, 'francos/2027-03'), ok()));
+  });
+  test('no se agregan agentes, ni se cambia la lista, los días o el índice', async () => {
+    const cargar = como('supFrCargar');
+    await assertFails(updateDoc(doc(cargar, 'francos/2027-03'), ok({ 'm.nuevo': 'L..' })), 'agente que no está en la planilla');
+    await assertFails(updateDoc(doc(cargar, 'francos/2027-03'), ok({ ag: [] })));
+    await assertFails(updateDoc(doc(cargar, 'francos/2027-03'), ok({ dias: 31 })));
+    await assertFails(updateDoc(doc(cargar, 'francos/2027-03'), ok({ fer: '....' })), 'feriados de otro largo');
+    await assertFails(updateDoc(doc(cargar, 'francos/2027-03'), { 'm.b': 'F..', act: new Date(2020, 0, 1), por: 'x' }), 'la hora la pone el servidor');
+    await assertFails(updateDoc(doc(cargar, 'francos/indice'), { meses: [] }));
+    await assertFails(setDoc(doc(cargar, 'francos/2030-01'), { t: 'x', dias: 1, m: {}, fer: '.' }), 'los meses los crea la planilla');
+    await assertFails(deleteDoc(doc(cargar, 'francos/2027-03')));
   });
 });

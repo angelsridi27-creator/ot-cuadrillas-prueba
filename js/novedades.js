@@ -4,6 +4,11 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.33.0', fecha: '2026-12-16', nombre: 'Licencias y francos del personal', cambios: [
+    { para: 'sup', txt: 'Nueva sección "Licencias y francos": la planilla mensual del personal (licencia anual, franco compensatorio, permiso 63 "o", días de viaje y feriados), con los totales de cada agente y del mes.' },
+    { para: 'sup', txt: 'Quien tiene permiso de carga marca los días tocando o arrastrando sobre la grilla, y los feriados tocando el número del día. Lo cargado pasa solo a la planilla de Google, y lo que se pinta en la planilla aparece en el portal.' },
+    { para: 'admin', txt: 'Dos permisos nuevos en Usuarios → Permisos, grupo Personal: "Ver licencias, francos y 63o del personal" y "Cargar licencias, francos, 63o y feriados". Se habilitan uno por uno (quien carga también ve).' }
+  ] },
   { version: '1.32.0', fecha: '2026-12-15', nombre: 'Licencias y recierres con diseño nuevo', cambios: [
     { para: 'sup', txt: 'Licencias y recierres cambia de estética: los filtros en una columna a la izquierda, un titular que resume el período elegido, los números clave en una franja y el ranking como tabla.' },
     { para: 'sup', txt: 'El mapa de calor pasa a una escala de ámbar a rojo (más licencias, más oscuro) y los gráficos usan los colores del portal: verde para F/S y ámbar para REE.' }

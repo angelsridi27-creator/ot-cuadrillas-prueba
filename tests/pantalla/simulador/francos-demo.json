@@ -1,0 +1,139 @@
+{
+ "indice": {
+  "meses": [
+   {
+    "id": "2027-03",
+    "t": "Marzo 27"
+   },
+   {
+    "id": "2027-04",
+    "t": "Abril 27"
+   }
+  ],
+  "sync": {
+   "en": "2026-12-16T11:00:00Z",
+   "ok": true,
+   "msg": "2 meses revisados"
+  }
+ },
+ "2027-03": {
+  "t": "Marzo 27",
+  "dias": 31,
+  "sem": "LMMJVSDLMMJVSDLMMJVSDLMMJVSDLMM",
+  "ag": [
+   {
+    "id": "acosta-mario",
+    "n": "Acosta, Mario",
+    "g": 1
+   },
+   {
+    "id": "benitez-luis",
+    "n": "Benítez, Luis",
+    "g": 1
+   },
+   {
+    "id": "cabrera-raul",
+    "n": "Cabrera, Raúl",
+    "g": 1
+   },
+   {
+    "id": "diaz-pedro",
+    "n": "Díaz, Pedro",
+    "g": 2
+   },
+   {
+    "id": "esquivel-juan",
+    "n": "Esquivel, Juan",
+    "g": 2
+   },
+   {
+    "id": "ferreyra-ana",
+    "n": "Ferreyra, Ana",
+    "g": 2
+   },
+   {
+    "id": "godoy-hugo",
+    "n": "Godoy, Hugo",
+    "g": 3
+   },
+   {
+    "id": "herrera-ivan",
+    "n": "Herrera, Iván",
+    "g": 3
+   }
+  ],
+  "m": {
+   "acosta-mario": ".......LLLLLLLLLLLL............",
+   "benitez-luis": "...............................",
+   "cabrera-raul": "..P............................",
+   "diaz-pedro": "...............................",
+   "esquivel-juan": "...............................",
+   "ferreyra-ana": ".....................VV........",
+   "godoy-hugo": "...............................",
+   "herrera-ivan": "..............................."
+  },
+  "fer": "......................FF.......",
+  "por": "Planilla",
+  "sinc": "2026-12-16T11:00:00Z"
+ },
+ "2027-04": {
+  "t": "Abril 27",
+  "dias": 30,
+  "sem": "JVSDLMMJVSDLMMJVSDLMMJVSDLMMJV",
+  "ag": [
+   {
+    "id": "acosta-mario",
+    "n": "Acosta, Mario",
+    "g": 1
+   },
+   {
+    "id": "benitez-luis",
+    "n": "Benítez, Luis",
+    "g": 1
+   },
+   {
+    "id": "cabrera-raul",
+    "n": "Cabrera, Raúl",
+    "g": 1
+   },
+   {
+    "id": "diaz-pedro",
+    "n": "Díaz, Pedro",
+    "g": 2
+   },
+   {
+    "id": "esquivel-juan",
+    "n": "Esquivel, Juan",
+    "g": 2
+   },
+   {
+    "id": "ferreyra-ana",
+    "n": "Ferreyra, Ana",
+    "g": 2
+   },
+   {
+    "id": "godoy-hugo",
+    "n": "Godoy, Hugo",
+    "g": 3
+   },
+   {
+    "id": "herrera-ivan",
+    "n": "Herrera, Iván",
+    "g": 3
+   }
+  ],
+  "m": {
+   "acosta-mario": "..............................",
+   "benitez-luis": "LLLLL.........................",
+   "cabrera-raul": "..............................",
+   "diaz-pedro": ".............F................",
+   "esquivel-juan": "..............................",
+   "ferreyra-ana": "..............................",
+   "godoy-hugo": "..............................",
+   "herrera-ivan": ".............................."
+  },
+  "fer": ".F............................",
+  "por": "Planilla",
+  "sinc": "2026-12-16T11:00:00Z"
+ }
+}

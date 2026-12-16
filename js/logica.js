@@ -346,12 +346,13 @@ export const PERMISOS_PANEL = [
   { grupo: 'Privados', items: [['avance', 'Porcentaje de avance de poda']] },
   { grupo: 'Vehículos', items: [['vehiculos', 'Vehículos']] },
   { grupo: 'Herramientas y pañol', items: [['inventario', 'Inventario (herramientas, a cargo de, afuera)'], ['pertigas', 'Pértigas'], ['panol', 'Stock del pañol'], ['remitosHist', 'Remitos históricos'], ['remitos', 'Emitir remitos (registra en las planillas)']] },
+  { grupo: 'Personal', items: [['francos', 'Ver licencias, francos y 63o del personal'], ['francosCargar', 'Cargar licencias, francos, 63o y feriados']] },
   { grupo: 'Otros', items: [['appPoda', 'App de poda'], ['licencias', 'Licencias y recierres']] }
 ];
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
-export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro'];
+export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar'];
 
 /**
  * @param {Perfil|null} perfil
@@ -361,7 +362,10 @@ export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro'];
  */
 export function puedeVer(perfil, clave, dueno) {
   if (dueno) return true;
-  if (PERMISOS_OPT_IN.includes(clave)) return ((perfil && perfil.permisos && perfil.permisos.habilitados) || []).includes(clave);
+  const habilitados = (perfil && perfil.permisos && perfil.permisos.habilitados) || [];
+  // Quien puede cargar licencias y francos también las ve
+  if (clave === 'francos' && habilitados.includes('francosCargar')) return true;
+  if (PERMISOS_OPT_IN.includes(clave)) return habilitados.includes(clave);
   const ocultos = (perfil && perfil.permisos && perfil.permisos.ocultos) || [];
   return !ocultos.includes(clave);
 }
@@ -744,4 +748,62 @@ export function coincideBusqueda(texto, q) {
   if (!palabras.length) return false;
   const t = normalizar(texto);
   return palabras.every(p => t.includes(p));
+}
+
+// ---------------- Licencias, francos y 63o del personal ----------------
+// Cada mes es un documento francos/{AAAA-MM}: por agente, un texto con un carácter por día
+// ('.' nada, 'L' licencia anual, 'F' franco compensatorio, 'P' permiso 63 "o", 'V' días de viaje)
+// y "fer" con 'F' en los días feriados. Lo sincroniza con la planilla el Apps Script FrancosSync.gs.
+
+/** Tipos que se cargan, con el mismo color que la leyenda de la planilla */
+export const TIPOS_FRANCOS = [
+  { id: 'L', nombre: 'Licencia anual', corto: 'LA', color: '#FFFF00', tinta: '#3D3A00' },
+  { id: 'F', nombre: 'Franco compensatorio', corto: 'FC', color: '#92D050', tinta: '#173300' },
+  { id: 'P', nombre: 'Permiso 63 "o"', corto: '63o', color: '#FF0000', tinta: '#FFFFFF' },
+  { id: 'V', nombre: 'Días de viaje', corto: 'Viaje', color: '#BFBFBF', tinta: '#1E1E1E' }
+];
+/** Color de los feriados (el de las columnas de feriado de la planilla) */
+export const COLOR_FERIADO = '#F7CAAC';
+
+/**
+ * Marca un tipo en los días desde..hasta (1 a n, en cualquier orden) de un agente.
+ * Si todos esos días ya tenían ese tipo, se borran (tocar de nuevo deshace). tipo '.' borra.
+ * @param {string} texto  un carácter por día
+ * @param {number} desde
+ * @param {number} hasta
+ * @param {string} tipo  'L', 'F', 'P', 'V' o '.'
+ * @param {string} [feriados]  'F' en los días feriados: ahí no se marca (salvo para borrar)
+ * @returns {string}
+ */
+export function marcarDias(texto, desde, hasta, tipo, feriados = '') {
+  const a = Math.min(desde, hasta) - 1, b = Math.max(desde, hasta) - 1;
+  const chars = String(texto || '').split('');
+  const dias = [];
+  for (let i = a; i <= b && i < chars.length; i++) if (i >= 0 && (tipo === '.' || feriados.charAt(i) !== 'F')) dias.push(i);
+  const todos = tipo !== '.' && dias.length > 0 && dias.every(i => chars[i] === tipo);
+  dias.forEach(i => { chars[i] = todos ? '.' : tipo; });
+  return chars.join('');
+}
+
+/**
+ * Cuántos días de cada tipo tiene un agente en un mes.
+ * @param {string} texto
+ * @returns {{L: number, F: number, P: number, V: number}}
+ */
+export function contarFrancos(texto) {
+  const c = { L: 0, F: 0, P: 0, V: 0 };
+  for (const ch of String(texto || '')) if (ch in c) c[ch]++;
+  return c;
+}
+
+/** Id de mes ('2027-03') de una fecha ISO o Date */
+export function idMes(fecha) {
+  const d = fecha instanceof Date ? fecha : new Date(String(fecha) + 'T12:00:00');
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+/** Días en texto para el registro de actividad: "3 al 7" o "12" */
+export function textoDias(desde, hasta) {
+  const a = Math.min(desde, hasta), b = Math.max(desde, hasta);
+  return a === b ? String(a) : `${a} al ${b}`;
 }

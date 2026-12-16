@@ -885,3 +885,46 @@ button.kpi-portal:hover { border-color: var(--c, var(--borde)); }
 
 /* ---------- Licencias y recierres (1.31.0) ---------- */
 .licencias-marco { display: block; width: 100%; min-height: 480px; border: 0; background: transparent; }
+
+/* Licencias, francos y 63o del personal (grilla mensual) */
+.fr-meses { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fr-meses select { min-width: 170px; }
+.fr-herr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fr-tipo, .fr-ley { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; border-radius: 999px; padding: 6px 12px; }
+.fr-tipo { border: 1px solid var(--borde); background: var(--sup); color: var(--tinta); cursor: pointer; min-height: 36px; }
+.fr-tipo:hover { border-color: var(--borde-fuerte); }
+.fr-tipo.activo { border-color: var(--verde); box-shadow: 0 0 0 2px var(--verde) inset; font-weight: 600; }
+.fr-ley { padding: 2px 4px; color: var(--gris); }
+.fr-tipo i, .fr-ley i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,.25); display: inline-block; }
+.fr-tipo i.fr-borrar { background: repeating-linear-gradient(45deg, var(--sup) 0 3px, var(--borde-fuerte) 3px 4px); }
+.fr-caja { max-height: calc(100vh - 210px); overflow: auto; }
+.tabla.fr-grilla { width: auto; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.tabla.fr-grilla th, .tabla.fr-grilla td { padding: 0; border-top: 0; border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); text-align: center; }
+.tabla.fr-grilla thead th { position: sticky; z-index: 2; letter-spacing: 0; text-transform: none; font-size: 11px; padding: 4px 0; }
+.tabla.fr-grilla thead tr:first-child th { top: 0; }
+.tabla.fr-grilla thead tr:nth-child(2) th { top: 23px; }
+.tabla.fr-grilla .fr-nombre { position: sticky; left: 0; z-index: 1; background: var(--sup); text-align: left; padding: 0 10px; min-width: 150px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; font-size: 13px; color: var(--tinta); }
+.tabla.fr-grilla tbody .fr-nombre { text-transform: none; letter-spacing: 0; }
+.tabla.fr-grilla thead .fr-nombre { z-index: 3; background: var(--sup-2); color: var(--gris); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.tabla.fr-grilla .fr-dia { width: 24px; min-width: 24px; }
+.tabla.fr-grilla thead .fr-finde { color: var(--tinta); }
+.tabla.fr-grilla thead .fr-fer { background: #F7CAAC; color: #5C2A0C; }
+.tabla.fr-grilla thead .fr-hoy { box-shadow: inset 0 -3px 0 var(--verde); color: var(--verde); font-weight: 700; }
+.tabla.fr-grilla tbody tr td.fr-c { width: 24px; min-width: 24px; height: 26px; font-size: 10px; font-weight: 700; user-select: none; -webkit-user-select: none; }
+.tabla.fr-grilla tbody tr td.fr-c.fr-finde:not([style]) { background: var(--sup-2); }
+.tabla.fr-grilla tbody tr td.fr-c.fr-fer:not([style]) { background: #F7CAAC; }
+.tabla.fr-grilla tbody tr td.fr-c.fr-hoy { box-shadow: inset 2px 0 0 var(--verde), inset -2px 0 0 var(--verde); }
+.tabla.fr-grilla.fr-editable td.fr-c { cursor: pointer; }
+.tabla.fr-grilla.fr-editable td.fr-c:hover { outline: 2px solid var(--verde); outline-offset: -2px; }
+.tabla.fr-grilla td.fr-c:focus-visible { outline: 3px solid var(--verde); outline-offset: -3px; }
+.tabla.fr-grilla tbody tr td.fr-c.fr-elegida { outline: 2px solid var(--tinta); outline-offset: -2px; background-image: linear-gradient(rgba(11,93,68,.28), rgba(11,93,68,.28)); }
+.tabla.fr-grilla .fr-tot { min-width: 34px; padding: 0 4px; font-variant-numeric: tabular-nums; color: var(--gris); }
+.tabla.fr-grilla tbody .fr-tot { color: var(--tinta); font-weight: 600; }
+.tabla.fr-grilla tbody tr.fr-sep td { height: 8px; background: var(--sup-2); border-right: 0; }
+.tabla.fr-grilla tbody tr:hover th.fr-nombre { background: var(--hover); }
+.fr-num { all: unset; cursor: pointer; display: block; width: 100%; font-weight: 700; color: var(--enlace); }
+.fr-num:hover, .fr-num:focus-visible { text-decoration: underline; outline: 2px solid var(--verde); outline-offset: -2px; }
+.txt-rojo { color: var(--rojo); }
+:root[data-tema="oscuro"] .tabla.fr-grilla tbody tr td.fr-c.fr-fer:not([style]),
+:root[data-tema="oscuro"] .tabla.fr-grilla thead .fr-fer { background: #5A3A26; color: #F7CAAC; }
+@media (max-width: 760px) { .fr-caja { max-height: none; } .tabla.fr-grilla .fr-nombre { min-width: 120px; max-width: 140px; font-size: 12px; } }

@@ -889,6 +889,7 @@ button.kpi-portal:hover { border-color: var(--c, var(--borde)); }
 /* Licencias, francos y 63o del personal (grilla mensual) */
 .fr-meses { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fr-meses select { min-width: 170px; }
+.fr-descargas { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .fr-herr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fr-tipo, .fr-ley { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; border-radius: 999px; padding: 6px 12px; }
 .fr-tipo { border: 1px solid var(--borde); background: var(--sup); color: var(--tinta); cursor: pointer; min-height: 36px; }

@@ -268,6 +268,14 @@ class PruebasDePantalla(unittest.TestCase):
         acciones = p.evaluate("Object.values(window.__DB.registro || {}).map(r => r.accion + ' · ' + r.detalle)")
         self.assertTrue(any('Permiso 63 "o" · Díaz, Pedro · 4 al 6 de Marzo 27' in a for a in acciones), acciones)
         self.assertTrue(any(a.startswith('Feriados cambiados') for a in acciones), acciones)
+        # Descargas propias (no las genéricas de las tablas)
+        self.assertEqual(p.locator('.fr-caja').locator('xpath=preceding-sibling::div[contains(@class,"tabla-excel")]').count(), 0)
+        for boton, ext in (('pdf-mes', '.pdf'), ('pdf-anio', '.pdf'), ('excel', '.xlsx')):
+            with p.expect_download() as bajada:
+                p.click(f'[data-fr-bajar={boton}]')
+            self.assertTrue(bajada.value.suggested_filename.endswith(ext), bajada.value.suggested_filename)
+            with open(bajada.value.path(), 'rb') as fh:
+                self.assertGreater(len(fh.read()), 2000)
         # Cambio de mes
         p.select_option('[data-fr-mes]', '2027-04')
         p.wait_for_function("location.hash.endsWith('/francos/2027-04')")

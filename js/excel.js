@@ -130,7 +130,7 @@ function leerTabla(tabla) {
   return { encabezados, filas };
 }
 
-function bajar(bytes, titulo, ext, tipo) {
+export function bajar(bytes, titulo, ext, tipo) {
   const hoy = new Date(), f = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
   const nombre = `${titulo.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim()} ${f}.${ext}`;
   const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (bytes)], { type: tipo }));

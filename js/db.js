@@ -815,6 +815,16 @@ export function escucharFrancosMes(mes, cb, onError) {
 }
 
 /**
+ * Lee un mes una sola vez (para el PDF del año).
+ * @param {string} mes
+ * @returns {Promise<FrancosMes|null>}
+ */
+export async function leerFrancosMes(mes) {
+  const s = await getDoc(doc(db, 'francos', mes));
+  return s.exists() ? /** @type {FrancosMes} */ ({ id: s.id, ...s.data() }) : null;
+}
+
+/**
  * Guarda marcas de uno o varios agentes y/o los feriados de un mes.
  * @param {string} mes
  * @param {{m?: Object<string, string>, fer?: string}} cambios

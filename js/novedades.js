@@ -4,6 +4,10 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.33.1', fecha: '2026-12-16', nombre: 'Informe de licencias y francos', cambios: [
+    { para: 'sup', txt: 'Licencias y francos: nuevo PDF con una hoja A4 por mes, la grilla con los colores de la planilla, feriados y fines de semana marcados, los totales de cada agente y del mes, y la leyenda. Se baja el mes que se está viendo o el año entero (una hoja por mes).' },
+    { para: 'sup', txt: 'El Excel de la sección ahora sale ordenado: una fila por agente, una columna por día y los totales al final.' }
+  ] },
   { version: '1.33.0', fecha: '2026-12-16', nombre: 'Licencias y francos del personal', cambios: [
     { para: 'sup', txt: 'Nueva sección "Licencias y francos": la planilla mensual del personal (licencia anual, franco compensatorio, permiso 63 "o", días de viaje y feriados), con los totales de cada agente y del mes.' },
     { para: 'sup', txt: 'Quien tiene permiso de carga marca los días tocando o arrastrando sobre la grilla, y los feriados tocando el número del día. Lo cargado pasa solo a la planilla de Google, y lo que se pinta en la planilla aparece en el portal.' },

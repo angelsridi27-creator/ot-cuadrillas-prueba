@@ -7,6 +7,7 @@ import { URL_PLANILLA_FRANCOS } from '../config.js';
 import { S, esc, puede, toast } from '../nucleo.js';
 import { panelMain, kpiFijo } from './gestion.js';
 import { navegar } from '../main.js';
+import { bajar, armarXlsx } from '../excel.js';
 
 const NOMBRE_SEMANA = { L: 'lunes', M: 'martes o miércoles', J: 'jueves', V: 'viernes', S: 'sábado', D: 'domingo' };
 const tipoDe = id => TIPOS_FRANCOS.find(t => t.id === id);
@@ -136,6 +137,11 @@ export function pintarFrancos() {
       <button class="btn btn-secundario btn-chico" data-fr-ir="${sig ? esc(sig.id) : ''}" ${sig ? '' : 'disabled'} aria-label="Mes siguiente">›</button>
       ${meses.some(m => m.id === actual) && st.mes !== actual ? `<button class="btn btn-secundario btn-chico" data-fr-ir="${actual}">Este mes</button>` : ''}
       ${st.pendiente ? '<span class="chico gris">Guardando…</span>' : ''}
+      <span class="fr-descargas">
+        <button class="btn btn-secundario btn-chico" data-fr-bajar="pdf-mes" title="Una hoja A4 con la grilla de ${esc(d.t)}">PDF del mes</button>
+        <button class="btn btn-secundario btn-chico" data-fr-bajar="pdf-anio" title="Una hoja por cada mes de ${st.mes.slice(0, 4)}">PDF del año ${st.mes.slice(0, 4)}</button>
+        <button class="btn btn-secundario btn-chico" data-fr-bajar="excel">Excel del mes</button>
+      </span>
     </div>
     <div class="kpis-portal">
       ${kpiFijo('Días de licencia anual', tot.L, '#8A7A00')}
@@ -146,7 +152,7 @@ export function pintarFrancos() {
       ${kpiFijo('Feriados', nFer, '#A0522D')}
     </div>
     ${herramientas}
-    <div class="tabla-caja fr-caja"><table class="tabla fr-grilla${cargar && st.tipo !== 'FER' ? ' fr-editable' : ''}" data-fr-tabla>
+    <div class="tabla-caja fr-caja"><table class="tabla sin-excel fr-grilla${cargar && st.tipo !== 'FER' ? ' fr-editable' : ''}" data-fr-tabla>
       <thead>
         <tr><th rowspan="2" class="fr-nombre">Agente</th>${cabDias1}<th class="fr-tot" title="Licencia anual">LA</th><th class="fr-tot" title="Franco compensatorio">FC</th><th class="fr-tot" title="Permiso 63 &quot;o&quot;">63o</th><th class="fr-tot" title="Días de viaje">Viaje</th></tr>
         <tr>${cabDias2}<th class="fr-tot" colspan="4">Días del mes</th></tr>
@@ -184,6 +190,7 @@ function conectarGrilla() {
   cont.querySelectorAll('[data-fr-ir]').forEach(b => b.addEventListener('click', () => {
     const id = /** @type {HTMLElement} */ (b).dataset.frIr; if (id) irAMes(id);
   }));
+  cont.querySelectorAll('[data-fr-bajar]').forEach(b => b.addEventListener('click', () => descargar(/** @type {HTMLButtonElement} */ (b))));
   const sel = cont.querySelector('[data-fr-mes]');
   if (sel) sel.addEventListener('change', () => irAMes(/** @type {HTMLSelectElement} */ (sel).value));
   cont.querySelectorAll('[data-fr-fer]').forEach(b => b.addEventListener('click', () => cambiarFeriado(Number(/** @type {HTMLElement} */ (b).dataset.frFer))));
@@ -273,4 +280,44 @@ async function cambiarFeriado(dia) {
   pintarFrancos();
   try { await db.guardarFrancos(st.mes, { fer: nuevo }, `${es ? 'Sin feriado' : 'Feriado'} · ${dia} de ${d.t}`); }
   catch (err) { d.fer = antes; pintarFrancos(); toast('No se pudo guardar: ' + err.message, 'error'); }
+}
+
+// ---------------- Descargas ----------------
+
+async function descargar(boton) {
+  const st = estado();
+  const d = st.doc;
+  if (!d) return;
+  const que = boton.dataset.frBajar;
+  const original = boton.textContent;
+  boton.disabled = true; boton.textContent = 'Armando…';
+  try {
+    if (que === 'excel') {
+      const enc = ['Agente', 'Grupo', ...Array.from({ length: d.dias }, (_, i) => `${i + 1} ${(d.sem || '').charAt(i)}`), 'Licencia anual', 'Franco', '63o', 'Viaje'];
+      const filas = d.ag.map(a => {
+        const txt = d.m[a.id] || '';
+        const c = contarFrancos(txt);
+        return [a.n, String(a.g), ...Array.from({ length: d.dias }, (_, i) => {
+          const t = txt.charAt(i);
+          return t === 'P' ? '63o' : TIPOS_FRANCOS.some(x => x.id === t) ? t : (d.fer || '').charAt(i) === 'F' ? 'Feriado' : '';
+        }), String(c.L), String(c.F), String(c.P), String(c.V)];
+      });
+      toast('Descargado: ' + bajar(armarXlsx(d.t, enc, filas), 'Licencias y francos ' + d.t, 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+      return;
+    }
+    let meses = [d];
+    if (que === 'pdf-anio') {
+      const anio = st.mes.slice(0, 4);
+      const ids = ((st.indice && st.indice.meses) || []).map(m => m.id).filter(id => id.startsWith(anio + '-'));
+      meses = (await Promise.all(ids.map(id => (id === st.mes ? Promise.resolve(d) : db.leerFrancosMes(id))))).filter(Boolean);
+    }
+    const { armarPdfFrancos, nombreMes } = await import('../pdf-francos.js');
+    const bytes = await armarPdfFrancos(meses, { autor: (S.perfil && S.perfil.nombre) || '' });
+    const titulo = 'Licencias y francos ' + (que === 'pdf-anio' ? st.mes.slice(0, 4) : nombreMes(d.id));
+    toast('Descargado: ' + bajar(bytes, titulo, 'pdf', 'application/pdf'));
+  } catch (err) {
+    toast('No se pudo armar el archivo: ' + err.message, 'error');
+  } finally {
+    boton.disabled = false; boton.textContent = original;
+  }
 }

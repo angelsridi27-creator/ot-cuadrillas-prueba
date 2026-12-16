@@ -56,4 +56,4 @@ export const TITULO_APP = 'Portal de Mantenimiento · CBA';
 export const NOMBRE_DUENO = 'Angel Sridi';
 export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 
-export const VERSION_APP = '1.34.0';
+export const VERSION_APP = '1.35.0';

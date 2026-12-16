@@ -843,7 +843,7 @@ export function guardarFrancos(mes, cambios, detalle) {
 // data/demo.json tiene datos ficticios: { colección: { id: datos } } (inv e inv_hist incluidos).
 // Nunca corre contra la base real: además de este control, la base real no tiene reglas que lo permitan.
 
-const COLECCIONES_DEMO = ['reclamos', 'ots', 'poda_tramos', 'poda_revisar', 'lineas', 'config', 'portal', 'termo_hist',
+const COLECCIONES_DEMO = ['tecnico', 'reclamos', 'ots', 'poda_tramos', 'poda_revisar', 'lineas', 'config', 'portal', 'termo_hist',
   'veh_hist', 'inv', 'inv_hist', 'remitos', 'remitos_hist', 'destinatarios', 'avisos'];
 
 function soloPrueba() {
@@ -958,6 +958,12 @@ export async function ultimoCambio(fuente) {
   }
   const s = await getDocs(query(collection(db, ruta), orderBy('actualizado', 'desc'), limit(1)));
   return s.empty ? 0 : msDe(s.docs[0].data().actualizado);
+}
+
+/** Consumo del plan gratis que deja el Apps Script (ConsumosPortal.gs) en tecnico/consumo. */
+export async function leerConsumo() {
+  const s = await getDoc(doc(db, 'tecnico', 'consumo'));
+  return s.exists() ? { ...s.data(), ms: msDe(s.data().fecha) } : null;
 }
 
 /** Estado que deja el Apps Script (PanelTecnico.gs) y la última vez que cambió cada dato que trae. */

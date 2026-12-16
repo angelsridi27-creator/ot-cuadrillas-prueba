@@ -31,12 +31,44 @@ async function supTecnico() {
 
 async function pintarTecnico() {
   const caja = document.querySelector('[data-tecnico]'); if (!caja) return;
-  const [conexiones, errores, estado] = await Promise.all([
+  const [conexiones, errores, estado, consumo] = await Promise.all([
     db.listarConexiones().catch(e => ({ error: e.message })),
     db.listarErrores().catch(e => ({ error: e.message })),
-    db.leerEstadoTecnico().catch(e => ({ error: e.message }))
+    db.leerEstadoTecnico().catch(e => ({ error: e.message })),
+    db.leerConsumo().catch(e => ({ error: e.message }))
   ]);
-  caja.innerHTML = [tarjetaVersiones(conexiones), tarjetaErrores(errores), tarjetaDatos(estado), tarjetaScript(estado)].join('');
+  caja.innerHTML = [tarjetaConsumo(consumo), tarjetaVersiones(conexiones), tarjetaErrores(errores), tarjetaDatos(estado), tarjetaScript(estado)].join('');
+}
+
+/** Consumo del plan gratis: Firestore de hoy y minutos de Apps Script, con barra y últimos 7 días. */
+function tarjetaConsumo(c) {
+  if (c && c.error) return `<section class="tarjeta"><h2>Consumo del plan gratis</h2><p class="error">${esc(c.error)}</p></section>`;
+  if (!c) return `<section class="tarjeta"><h2>Consumo del plan gratis</h2>
+    <p>${punto('amarillo')} Todavía no llegó el consumo. Se ve acá cuando esté instalado <b>ConsumosPortal.gs</b> en el Apps Script.</p></section>`;
+  const L = c.limites || { lecturas: 50000, escrituras: 20000, borrados: 20000, minutosScript: 90 };
+  const fila = (nombre, usado, limite, dias, unidad = '') => {
+    if (usado == null) return '';
+    const pct = Math.min(100, Math.round(usado / limite * 100));
+    const color = pct >= 90 ? '#B3261E' : pct >= 70 ? '#E8A33D' : '#17734A';
+    const max = Math.max(1, ...(dias || []));
+    return `<div class="cons-fila">
+      <div class="cons-cab"><b>${nombre}</b><span>${Math.round(usado).toLocaleString('es-AR')}${unidad} de ${limite.toLocaleString('es-AR')}${unidad} · <b style="color:${color}">${pct} %</b></span></div>
+      <div class="cons-barra"><i style="width:${pct}%;background:${color}"></i></div>
+      ${dias && dias.length ? `<div class="cons-dias" title="Últimos 7 días">${dias.map(v => `<i style="height:${Math.max(2, Math.round(v / max * 26))}px" title="${Math.round(v).toLocaleString('es-AR')}${unidad}"></i>`).join('')}<span class="chico gris">7 días</span></div>` : ''}
+    </div>`;
+  };
+  const f = c.firestore || {}, s = c.script;
+  const alerta = [f.lecturas && f.lecturas.hoy / L.lecturas, f.escrituras && f.escrituras.hoy / L.escrituras, s && s.ult24 / L.minutosScript].some(x => x >= 0.7);
+  return `<section class="tarjeta"><h2>Consumo del plan gratis</h2>
+    <p class="chico gris">Firestore cuenta por día desde la medianoche de California (4 o 5 de la mañana en Argentina, según la época del año). Los 90 minutos de Apps Script son para todos los scripts de tu cuenta juntos. Revisado ${fechaHora(c.ms)} (${hace(c.ms)}).</p>
+    ${alerta ? `<p class="nota">${punto('amarillo')} Algún consumo pasó el 70 % del límite. Si llega al 100 %, el portal deja de leer o guardar hasta el día siguiente.</p>` : ''}
+    ${c.errorFirestore ? `<p class="error chico">Firestore: ${esc(c.errorFirestore)}</p>` : ''}
+    ${f.lecturas ? fila('Lecturas de la base, hoy', f.lecturas.hoy, L.lecturas, f.lecturas.dias) : ''}
+    ${f.escrituras ? fila('Escrituras de la base, hoy', f.escrituras.hoy, L.escrituras, f.escrituras.dias) : ''}
+    ${f.borrados ? fila('Borrados de la base, hoy', f.borrados.hoy, L.borrados, f.borrados.dias) : ''}
+    ${c.errorScript ? `<p class="error chico">Apps Script: ${esc(c.errorScript)}</p>` : ''}
+    ${s ? fila('Tareas automáticas de Apps Script, últimas 24 h', s.ult24, L.minutosScript, s.dias, ' min') : ''}
+  </section>`;
 }
 
 function tarjetaVersiones(lista) {

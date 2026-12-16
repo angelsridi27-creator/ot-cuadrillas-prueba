@@ -1,7 +1,7 @@
 // Puntos calientes, vehículos y mapa de reclamos.
 import * as db from '../db.js';
 import * as mapaMod from '../mapa.js';
-import { fechaAR, PRIORIDAD_TERMO, diasDesde, textoAntiguedad, pendientesTermo, CATEGORIA_VEHICULO, estadoItv } from '../logica.js';
+import { fechaAR, PRIORIDAD_TERMO, diasDesde, textoAntiguedad, pendientesTermo, CATEGORIA_VEHICULO, estadoItv, tendenciaDT } from '../logica.js';
 import { URL_APP_PODA } from '../config.js';
 import { S, esc, puede } from '../nucleo.js';
 import { panelMain } from './gestion.js';
@@ -97,6 +97,7 @@ function pintarFichaTermo(a, h) {
       <div class="kpi-portal kpi-fijo"><span>Pendientes</span><strong>${pend.length}</strong></div>
       <div class="kpi-portal kpi-fijo"><span>Pendiente más antiguo</span><strong class="${viejo > 180 ? 'texto-rojo' : ''}">${viejo != null ? textoAntiguedad(viejo).replace('hace ', '') : '—'}</strong></div>
     </div>
+    ${graficoDT(filas)}
     <section class="tarjeta"><h2 class="sub-portal">Historial de relevamientos</h2>
       ${filas.length ? `<ol class="linea-tiempo">${filas.map(x => {
         const pr = PRIORIDAD_TERMO[x.p || ''];
@@ -108,6 +109,42 @@ function pintarFichaTermo(a, h) {
     </section>`);
 }
 const d0 = x => !!(x && x.planilla);
+
+const COLORES_DT = ['#1F5FA8', '#E07B00', '#17734A', '#8E44AD', '#C62828', '#00838F', '#6D4C41', '#5E6863'];
+const num = x => String(x).replace('.', ',');
+
+/** Tendencia del ΔT de cada punto en el tiempo: gráfico de líneas y tabla (los 8 puntos que más empeoraron). */
+function graficoDT(filas) {
+  const puntos = tendenciaDT(filas);
+  if (!puntos.length) return '';
+  const top = puntos.slice(0, 8);
+  const W = 760, H = 260, L = 44, R = 16, T = 14, B = 34;
+  const ms = f => Date.parse(f + 'T12:00:00');
+  const fechas = top.flatMap(p => p.serie.map(s => ms(s.f)));
+  let x0 = Math.min(...fechas), x1 = Math.max(...fechas);
+  if (x0 === x1) { x0 -= 180 * 864e5; x1 += 180 * 864e5; }
+  const yMax = Math.max(10, Math.ceil(Math.max(...top.flatMap(p => p.serie.map(s => s.dt))) / 10) * 10);
+  const X = t => L + (t - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1 - v / yMax) * (H - T - B);
+  const pasoY = yMax <= 40 ? 10 : yMax <= 100 ? 20 : 50;
+  const gridY = Array.from({ length: Math.floor(yMax / pasoY) + 1 }, (_, i) => i * pasoY);
+  const anios = []; for (let a = new Date(x0).getFullYear(); a <= new Date(x1).getFullYear() + 1; a++) { const t = Date.parse(a + '-01-01T12:00:00'); if (t >= x0 && t <= x1) anios.push([a, t]); }
+  const svg = `<svg class="grafico-dt" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución del ΔT de cada punto">
+    ${gridY.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="g-grilla"/><text x="${L - 8}" y="${Y(v) + 4}" class="g-eje" text-anchor="end">${v}°</text>`).join('')}
+    ${anios.map(([a, t]) => `<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H - B}" class="g-grilla g-anio"/><text x="${X(t) + 4}" y="${H - B + 18}" class="g-eje">${a}</text>`).join('')}
+    ${top.map((p, i) => { const c = COLORES_DT[i]; const pts = p.serie.map(s => `${X(ms(s.f)).toFixed(1)},${Y(s.dt).toFixed(1)}`);
+      return `<g>${pts.length > 1 ? `<polyline points="${pts.join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>` : ''}
+        ${p.serie.map(s => `<circle cx="${X(ms(s.f)).toFixed(1)}" cy="${Y(s.dt).toFixed(1)}" r="4.5" fill="${c}" stroke="var(--sup)" stroke-width="1.5"><title>${esc(p.punto)} · ${fechaAR(s.f)} · ΔT ${num(s.dt)}°</title></circle>`).join('')}</g>`; }).join('')}
+  </svg>`;
+  const cambio = p => p.cambio == null ? '<span class="gris">una sola medición</span>'
+    : p.cambio > 0 ? `<b class="texto-rojo">+${num(p.cambio)}° (empeoró)</b>` : p.cambio < 0 ? `<b style="color:#17734A">${num(p.cambio)}° (bajó)</b>` : 'igual';
+  return `<section class="tarjeta"><h2 class="sub-portal">Evolución del ΔT por punto</h2>
+    <p class="chico gris">Cada línea es un apoyo o vano medido en más de una inspección. Arriba, los que más empeoraron.${puntos.length > 8 ? ` Se muestran 8 de ${puntos.length} puntos.` : ''}</p>
+    ${svg}
+    <div class="tabla-caja"><table class="tabla"><thead><tr><th></th><th>Punto</th><th>Elemento</th><th>Mediciones</th><th>Último ΔT</th><th>Cambio</th></tr></thead><tbody>
+      ${top.map((p, i) => `<tr><td><i class="g-marca" style="background:${COLORES_DT[i]}"></i></td><td class="negrita">${esc(p.punto)}</td><td>${esc(p.elemento)}</td>
+        <td>${p.serie.length}</td><td>${num(p.ultimo)}° <span class="chico gris">${fechaAR(p.ultimaFecha)}${p.pend ? ' · pendiente' : ''}</span></td><td>${cambio(p)}</td></tr>`).join('')}
+    </tbody></table></div></section>`;
+}
 
 // ---------------- Vehículos ----------------
 

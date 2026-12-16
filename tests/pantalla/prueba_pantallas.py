@@ -630,6 +630,14 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertGreaterEqual(p.locator('.cal-control').count(), 3)
         self.assertIn('Calidad de datos', ' '.join(p.locator('.panel-nav a').all_inner_texts()))
 
+    def test_tendencia_dt_y_consumo(self):
+        # Gráfico del ΔT en la ficha de termografía y consumo del plan gratis en el panel técnico
+        p = self.abrir()
+        self.ir(p, '#/sup/termo/T3ea32bdf5ebb', '.grafico-dt')
+        self.assertIn('Apoyo/vano 41', p.inner_text('.tarjeta:has(.grafico-dt)'))
+        self.ir(p, '#/sup/tecnico', '.cons-fila')
+        self.assertIn('18.342', p.inner_text('.tarjeta:has(.cons-fila)'))
+
     def test_menu_celular(self):
         # En el celular el menú está guardado: se abre con el botón de arriba y se cierra al elegir algo
         p = self.abrir(ancho=390, alto=844)

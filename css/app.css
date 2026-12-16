@@ -944,3 +944,17 @@ button.kpi-portal:hover { border-color: var(--c, var(--borde)); }
 .cal-n { min-width: 40px; height: 40px; padding: 0 8px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; flex: none; }
 .cal-n.mal { background: #FFF1D6; color: #8A5300; } .cal-n.bien { background: #E1F4EA; color: #17734A; }
 .cal-control details[open] summary { margin-bottom: 10px; }
+/* Evolución del ΔT (1.35.0) */
+.grafico-dt { width: 100%; height: auto; display: block; margin: 8px 0 14px; }
+.grafico-dt .g-grilla { stroke: var(--borde); stroke-width: 1; }
+.grafico-dt .g-anio { stroke-dasharray: 3 4; }
+.grafico-dt .g-eje { fill: var(--gris); font: 11px Inter, system-ui, sans-serif; }
+.g-marca { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+/* Consumo del plan gratis (1.35.0) */
+.cons-fila { padding: 12px 0; border-top: 1px solid var(--borde); }
+.cons-cab { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; margin-bottom: 6px; }
+.cons-barra { height: 10px; border-radius: 999px; background: var(--sup-2); overflow: hidden; }
+.cons-barra i { display: block; height: 100%; border-radius: 999px; }
+.cons-dias { display: flex; align-items: flex-end; gap: 4px; height: 30px; margin-top: 8px; }
+.cons-dias i { width: 14px; border-radius: 3px 3px 0 0; background: #1F5FA8; opacity: .55; }
+.cons-dias span { margin-left: 6px; }

@@ -456,3 +456,18 @@ test('control de calidad de datos', () => {
   assert.deepEqual(por.punto, [['Y', 'Poda', '1']]);
   assert.deepEqual(por.termoPri, [['ET 1', 'Grapa', '']]);
 });
+
+import { tendenciaDT } from '../js/logica.js';
+test('tendencia del ΔT por punto', () => {
+  const t = tendenciaDT([
+    { f: '2023-05-10', sn: true },
+    { f: '2023-06-01', a: '41', r: 'Morseto', dt: 10 }, { f: '2024-06-01', a: '41', r: 'Morseto', dt: 19.5, pend: true },
+    { f: '2024-06-01', a: '7', r: 'Grapa', dt: 30 }, { f: '2025-01-01', r: 'Seccionador', dt: 5 }, { f: 's/fecha', a: '9', dt: 50 }
+  ]);
+  assert.equal(t.length, 3);
+  assert.equal(t[0].punto, 'Apoyo/vano 41');
+  assert.equal(t[0].cambio, 9.5);
+  assert.equal(t[0].pend, true);
+  assert.deepEqual(t[0].serie.map(s => s.dt), [10, 19.5]);
+  assert.equal(t.find(p => p.punto === 'Seccionador').cambio, null);
+});

@@ -862,3 +862,24 @@ export function controlCalidad({ flota, htas, ubicaciones, reclamos, termo } = {
   }
   return out;
 }
+
+/**
+ * Tendencia del ΔT de cada punto de una línea o E.T. (desde 1.35.0). Agrupa las mediciones por apoyo o vano
+ * (y elemento, si no hay apoyo) y las ordena por fecha. cambio = último ΔT − primero (solo con 2 o más mediciones).
+ * @param {{f?: string, a?: string, r?: string, dt?: number|null, sn?: boolean, pend?: boolean}[]} filas
+ */
+export function tendenciaDT(filas) {
+  const g = new Map();
+  for (const x of filas || []) {
+    if (x.sn || x.dt == null || isNaN(Number(x.dt)) || !/^\d{4}-\d{2}-\d{2}$/.test(x.f || '')) continue;
+    const punto = String(x.a || '').trim() ? 'Apoyo/vano ' + String(x.a).trim() : String(x.r || 'Sin apoyo').trim();
+    const k = punto.toUpperCase();
+    if (!g.has(k)) g.set(k, { punto, elemento: x.r || '', serie: [] });
+    g.get(k).serie.push({ f: x.f, dt: Number(x.dt), pend: !!x.pend });
+  }
+  return [...g.values()].map(p => {
+    p.serie.sort((a, b) => a.f.localeCompare(b.f));
+    const n = p.serie.length, ult = p.serie[n - 1];
+    return { ...p, ultimo: ult.dt, ultimaFecha: ult.f, pend: ult.pend, cambio: n > 1 ? Math.round((ult.dt - p.serie[0].dt) * 10) / 10 : null };
+  }).sort((a, b) => (b.cambio ?? -1e9) - (a.cambio ?? -1e9) || b.ultimo - a.ultimo);
+}

@@ -4,6 +4,11 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.35.0', fecha: '2026-12-16', nombre: 'Evolución del ΔT y consumos', cambios: [
+    { para: 'sup', txt: 'Puntos calientes: en la ficha de cada línea o E.T., un gráfico con la evolución del ΔT de cada punto medido en más de una inspección, y cuáles empeoraron.' },
+    { para: 'admin', txt: 'Panel técnico: consumo del plan gratis (lecturas, escrituras y borrados de la base de hoy y minutos de Apps Script), con aviso al pasar el 70 %.' },
+    { para: 'admin', txt: 'El portal usa la versión 13.5.1 de Firebase (antes 11.0.2).' }
+  ] },
   { version: '1.34.0', fecha: '2026-12-16', nombre: 'Ayuda, actualizado y calidad de datos', cambios: [
     { para: 'sup', txt: 'Cada pantalla tiene un botón "?" junto al título que explica qué muestra, qué significa cada número y de qué planilla sale.' },
     { para: 'sup', txt: 'Las pantallas que traen datos de planillas dicen de cuál y cuándo se actualizaron por última vez.' },

@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.33.2', fecha: '2026-12-16', nombre: 'Informe más fácil de leer', cambios: [
+    { para: 'sup', txt: 'PDF de licencias y francos: cuadrícula más marcada en todas las celdas y filas alternadas en un verde muy suave, para seguir cada agente de punta a punta.' }
+  ] },
   { version: '1.33.1', fecha: '2026-12-16', nombre: 'Informe de licencias y francos', cambios: [
     { para: 'sup', txt: 'Licencias y francos: nuevo PDF con una hoja A4 por mes, la grilla con los colores de la planilla, feriados y fines de semana marcados, los totales de cada agente y del mes, y la leyenda. Se baja el mes que se está viendo o el año entero (una hoja por mes).' },
     { para: 'sup', txt: 'El Excel de la sección ahora sale ordenado: una fila por agente, una columna por día y los totales al final.' }

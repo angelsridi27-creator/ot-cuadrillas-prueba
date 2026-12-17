@@ -4,6 +4,10 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.37.2', fecha: '2026-12-17', nombre: 'Listado de recierres por línea', cambios: [
+    { para: 'sup', txt: 'Licencias y recierres, vista Recierres: nueva casilla en el ranking para marcar líneas (por ejemplo, todos los tramos de un corredor) y un "Listado de recierres" con una fila por falla, las distancias de las dos puntas, el vano y la causa. Se puede copiar o bajar en CSV.' },
+    { para: 'sup', txt: 'Los recierres sin vano se ubican con la distancia informada, y las dos puntas de una misma falla cuentan una sola vez, en el tramo que da la punta más cercana (requiere la versión nueva de Alertas.gs del tablero).' }
+  ] },
   { version: '1.37.1', fecha: '2026-12-17', nombre: 'Correcciones en Licencias y recierres', cambios: [
     { para: 'sup', txt: 'Licencias y recierres: el titular escribe bien los nombres de las estaciones después del guion ("Ausonia – Las Playas") y la Metodología describe la escala de colores actual (de ámbar claro a rojo oscuro).' }
   ] },

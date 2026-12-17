@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.36.2', fecha: '2026-12-17', nombre: 'Licencias y francos en el portal real', cambios: [
+    { para: 'admin', txt: 'Licencias y francos se sincroniza con el portal real. En el portal de prueba la sección queda sin sincronizar.' }
+  ] },
   { version: '1.36.1', fecha: '2026-12-17', nombre: 'Actualizar francos conectado', cambios: [
     { para: 'admin', txt: 'Licencias y francos: el botón "Actualizar" ya está conectado con el script de la planilla.' }
   ] },

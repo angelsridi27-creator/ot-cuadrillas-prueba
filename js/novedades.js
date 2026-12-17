@@ -4,6 +4,10 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.36.0', fecha: '2026-12-17', nombre: 'Licencias y francos: botón Actualizar', cambios: [
+    { para: 'sup', txt: 'Licencias y francos: lo que se pinta en la planilla aparece en el portal al tocar "Actualizar" (ya no se actualiza solo). Lo que se carga en el portal pasa a la planilla en unos segundos.' },
+    { para: 'admin', txt: 'Por ahora solo el administrador puede cargar licencias, francos, 63o y feriados: el permiso "Cargar…" queda bloqueado para los demás (reglas v17).' }
+  ] },
   { version: '1.35.1', fecha: '2026-12-16', nombre: 'Consumo de Apps Script por tarea', cambios: [
     { para: 'admin', txt: 'Panel técnico: el consumo de Apps Script se ve por tarea (minutos, corridas, promedio y las que fallaron). Las lecturas de la base se ven en la consola de Firebase, con link directo.' }
   ] },

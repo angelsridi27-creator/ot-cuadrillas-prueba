@@ -1,6 +1,6 @@
 // Gestión del supervisor: poda peligrosa, OT, emitir, usuarios, planillas, opciones y colores.
 import * as db from '../db.js';
-import { fechaAR, fondoPrioridad, avanceOT, categoriaOT, textoInicialOT, compararPiquetes, CATEGORIAS_OT, COLORES_DEFECTO, textoPiquete, excluidoDeOT, codigoDeLinea, textoRelevamiento, resumenPrivados, PODA_PELIGROSA, podaPeligrosaDe, PERMISOS_PANEL, PERMISOS_OPT_IN } from '../logica.js';
+import { fechaAR, fondoPrioridad, avanceOT, categoriaOT, textoInicialOT, compararPiquetes, CATEGORIAS_OT, COLORES_DEFECTO, textoPiquete, excluidoDeOT, codigoDeLinea, textoRelevamiento, resumenPrivados, PODA_PELIGROSA, podaPeligrosaDe, PERMISOS_PANEL, PERMISOS_OPT_IN, PERMISOS_SOLO_ADMIN } from '../logica.js';
 import { URL_APP_PODA, CORREO_ADMIN } from '../config.js';
 import { S, esc, esDueno, puede } from '../nucleo.js';
 import { chipsJornadas, barraAvance } from './cuadrilla.js';
@@ -230,7 +230,9 @@ function hojaPermisos(u) {
       <div class="grupos-permisos">
         ${PERMISOS_PANEL.map(g => `
           <fieldset><legend>${g.grupo}</legend>
-            ${g.items.map(([k, t]) => casilla('ver', k, esc(t), PERMISOS_OPT_IN.includes(k) ? habilitados.includes(k) : !ocultos.includes(k))).join('')}
+            ${g.items.map(([k, t]) => PERMISOS_SOLO_ADMIN.includes(k)
+              ? `<label class="casilla"><input type="checkbox" disabled><span>${esc(t)} <span class="chico gris">(por ahora solo el administrador)</span></span></label>`
+              : casilla('ver', k, esc(t), PERMISOS_OPT_IN.includes(k) ? habilitados.includes(k) : !ocultos.includes(k))).join('')}
             ${g.grupo === 'Planillas' ? (planillas.length
               ? planillas.map(p => casilla('planilla', p.id || p.url, `${esc(p.nombre)} <span class="chico gris">(link)</span>`, !plOcultas.includes(p.id) && !plOcultas.includes(p.url))).join('')
               : '<span class="chico gris">Todavía no hay planillas cargadas.</span>') : ''}

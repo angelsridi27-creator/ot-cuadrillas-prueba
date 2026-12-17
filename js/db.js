@@ -10,7 +10,7 @@ import {
   doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot as onSnapshotFb, collection, query, where,
   writeBatch, serverTimestamp, deleteField, deleteDoc, addDoc, orderBy, limit
 } from 'firebase/firestore';
-import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA, NOMBRE_DUENO, CLAVE_APP_CHECK } from './config.js';
+import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA, NOMBRE_DUENO, CLAVE_APP_CHECK, URL_FRANCOS_SCRIPT } from './config.js';
 
 // Escuchas en vivo: si una falla y nadie la atiende (o falla por algo que no sea un permiso esperado),
 // se avisa al registro de errores (js/errores.js) además de llamar al manejador propio.
@@ -837,6 +837,23 @@ export function guardarFrancos(mes, cambios, detalle) {
   if (typeof cambios.fer === 'string') upd.fer = cambios.fer;
   anotar(typeof cambios.fer === 'string' ? 'Feriados cambiados' : 'Licencias y francos cargados', detalle, 'francos/' + mes);
   return updateDoc(doc(db, 'francos', mes), upd);
+}
+
+/**
+ * Le pide al script de la planilla de francos que sincronice (web app de FrancosSync.gs).
+ *   'actualizar': la planilla pasa al portal (y lo del portal a la planilla). Es el botón "Actualizar".
+ *   'subir': solo lo cargado en el portal pasa a la planilla (se llama solo después de cada carga).
+ * @param {'actualizar'|'subir'} accion
+ * @param {string} [mes]  mes que se está viendo (se revisa siempre al actualizar)
+ * @returns {Promise<{ok: boolean, msg: string, ocupado?: boolean}>}
+ */
+export async function sincronizarFrancos(accion, mes) {
+  if (!URL_FRANCOS_SCRIPT) throw new Error('Falta publicar el script de la planilla de francos.');
+  if (!auth.currentUser) throw new Error('Sin sesión.');
+  const token = await auth.currentUser.getIdToken();
+  const resp = await fetch(URL_FRANCOS_SCRIPT, { method: 'POST', body: JSON.stringify({ accion, mes: mes || '', token }) });
+  const r = await resp.json();
+  return { ok: !!r.ok, msg: String(r.msg || ''), ocupado: !!r.ocupado };
 }
 
 // ---------------- Datos de demostración (solo entorno de prueba) ----------------

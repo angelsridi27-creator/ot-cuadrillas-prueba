@@ -273,15 +273,16 @@ describe('Licencias, francos y 63o del personal', () => {
     await assertFails(getDoc(doc(op1, 'francos/2027-03')));
     await assertFails(getDoc(doc(anonimo, 'francos/2027-03')));
   });
-  test('quien carga cambia marcas y feriados; quien solo ve, no', async () => {
+  test('por ahora solo el administrador carga marcas y feriados', async () => {
     const ver = como('supFrVer'), cargar = como('supFrCargar');
-    await assertSucceeds(updateDoc(doc(cargar, 'francos/2027-03'), ok()));
-    await assertSucceeds(updateDoc(doc(cargar, 'francos/2027-03'), ok({ fer: '..F' })));
+    await assertSucceeds(updateDoc(doc(dueno, 'francos/2027-03'), ok()));
+    await assertSucceeds(updateDoc(doc(dueno, 'francos/2027-03'), ok({ fer: '..F' })));
+    await assertFails(updateDoc(doc(cargar, 'francos/2027-03'), ok()), 'aunque tenga habilitado cargar');
     await assertFails(updateDoc(doc(ver, 'francos/2027-03'), ok()));
     await assertFails(updateDoc(doc(supTodo, 'francos/2027-03'), ok()));
   });
   test('no se agregan agentes, ni se cambia la lista, los días o el índice', async () => {
-    const cargar = como('supFrCargar');
+    const cargar = dueno;
     await assertFails(updateDoc(doc(cargar, 'francos/2027-03'), ok({ 'm.nuevo': 'L..' })), 'agente que no está en la planilla');
     await assertFails(updateDoc(doc(cargar, 'francos/2027-03'), ok({ ag: [] })));
     await assertFails(updateDoc(doc(cargar, 'francos/2027-03'), ok({ dias: 31 })));

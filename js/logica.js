@@ -353,6 +353,8 @@ export const PERMISOS_PANEL = [
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
 export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar'];
+// Por ahora solo el administrador (no se pueden habilitar a nadie más; las reglas de la base también lo frenan)
+export const PERMISOS_SOLO_ADMIN = ['francosCargar'];
 
 /**
  * @param {Perfil|null} perfil
@@ -362,6 +364,7 @@ export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos',
  */
 export function puedeVer(perfil, clave, dueno) {
   if (dueno) return true;
+  if (PERMISOS_SOLO_ADMIN.includes(clave)) return false;
   const habilitados = (perfil && perfil.permisos && perfil.permisos.habilitados) || [];
   // Quien puede cargar licencias y francos también las ve
   if (clave === 'francos' && habilitados.includes('francosCargar')) return true;

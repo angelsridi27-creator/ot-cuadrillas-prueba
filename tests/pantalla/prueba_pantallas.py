@@ -297,10 +297,12 @@ class PruebasDePantalla(unittest.TestCase):
         p.click('td.fr-c[data-ag="esquivel-juan"][data-d="2"]')
         p.wait_for_timeout(100)
         self.assertEqual(p.evaluate("window.__DB.francos['2027-03'].m['esquivel-juan']"), antes)
-        # Con permiso de carga
+        # Cargar: por ahora solo el administrador, aunque tenga el permiso habilitado
         p.evaluate("window.__DB.usuarios.uS2.permisos = { habilitados: ['francosCargar'] }; window.__emitir();")
         self.ir(p, '#/sup/francos/2027-04', '.fr-grilla')
-        self.assertEqual(p.locator('[data-fr-tipo]').count(), 6)
+        self.assertEqual(p.locator('[data-fr-tipo]').count(), 0)
+        # El botón Actualizar está para todos los que ven la sección
+        self.assertEqual(p.locator('[data-fr-actualizar]').count(), 1)
 
     def test_abrir_una_ot(self):
         p = self.abrir()

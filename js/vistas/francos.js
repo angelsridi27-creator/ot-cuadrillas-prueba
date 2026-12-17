@@ -1,9 +1,9 @@
 // Licencias, francos y 63o del personal: la planilla mensual del sector, dentro del portal.
 // Los datos están en francos/{AAAA-MM}; el Apps Script FrancosSync.gs (en la planilla) los mantiene
-// iguales en los dos sentidos cada 5 minutos. Verla y cargarla son permisos que se habilitan uno por uno.
+// iguales: lo cargado en el portal pasa a la planilla enseguida; la planilla pasa al portal con "Actualizar". Verla y cargarla son permisos que se habilitan uno por uno.
 import * as db from '../db.js';
 import { TIPOS_FRANCOS, COLOR_FERIADO, marcarDias, contarFrancos, idMes, textoDias, hoyISO } from '../logica.js';
-import { URL_PLANILLA_FRANCOS } from '../config.js';
+import { URL_PLANILLA_FRANCOS, URL_FRANCOS_SCRIPT } from '../config.js';
 import { S, esc, puede, toast } from '../nucleo.js';
 import { panelMain, kpiFijo } from './gestion.js';
 import { navegar } from '../main.js';
@@ -64,13 +64,16 @@ export function pintarFrancos() {
   const cargar = puede('francosCargar');
   const meses = (st.indice && st.indice.meses) || [];
   const cab = `<div class="panel-cab"><div><h1>Licencias, francos y 63o</h1>
-      <p class="gris">La planilla mensual del personal. Lo que se carga acá pasa a la planilla, y lo que se pinta en la planilla aparece acá, en unos 5 minutos.</p></div>
-      ${URL_PLANILLA_FRANCOS ? `<a class="btn btn-secundario" href="${URL_PLANILLA_FRANCOS}" target="_blank" rel="noopener">Abrir la planilla ↗</a>` : ''}</div>`;
-  if (st.indice === undefined || (st.mes && st.doc === undefined)) { panelMain(cab + '<p class="nota">Cargando…</p>'); return; }
+      <p class="gris">La planilla mensual del personal. Lo que se carga acá pasa solo a la planilla. Lo que se pinta en la planilla aparece acá cuando tocás <b>Actualizar</b>.</p></div>
+      <div class="fila-botones">
+        <button class="btn btn-primario" type="button" data-fr-actualizar ${st.actualizando ? 'disabled' : ''}>${st.actualizando ? 'Actualizando…' : 'Actualizar'}</button>
+        ${URL_PLANILLA_FRANCOS ? `<a class="btn btn-secundario" href="${URL_PLANILLA_FRANCOS}" target="_blank" rel="noopener">Abrir la planilla ↗</a>` : ''}</div></div>`;
+  if (st.indice === undefined || (st.mes && st.doc === undefined)) { panelMain(cab + '<p class="nota">Cargando…</p>'); conectarActualizar(); return; }
   if (!meses.length || !st.doc) {
     panelMain(cab + `<div class="vacio"><strong>Todavía no hay datos</strong><span>${st.error
       ? 'No se pudo leer la base (' + esc(st.error) + '). Puede faltar pegar las reglas nuevas en Firebase.'
       : 'Falta instalar la sincronización en la planilla (FrancosSync.gs). En cuanto corra por primera vez, aparecen todos los meses.'}</span></div>`);
+    conectarActualizar();
     return;
   }
   const d = st.doc;
@@ -164,6 +167,41 @@ export function pintarFrancos() {
       sync.en ? `Última sincronización con la planilla: ${esc(fechaHora(sync.en))}${sync.ok === false ? ` <b class="txt-rojo">(falló: ${esc(sync.msg || '')})</b>` : ''}` : ''
     ].filter(Boolean).join(' · ')}<br>La lista de agentes sale de la planilla: para sumar o sacar a alguien, se agrega o se borra su fila en la hoja del mes.</p>`);
   conectarGrilla();
+  conectarActualizar();
+}
+
+function conectarActualizar() {
+  document.querySelectorAll('[data-fr-actualizar]').forEach(b => { /** @type {HTMLButtonElement} */ (b).onclick = actualizarDesdePlanilla; });
+}
+
+// ---------------- Sincronización con la planilla ----------------
+
+/** Botón "Actualizar": trae lo que se pintó en la planilla (y pasa lo del portal que faltara). */
+async function actualizarDesdePlanilla() {
+  const st = estado();
+  if (st.actualizando) return;
+  if (!URL_FRANCOS_SCRIPT) { toast('Todavía no está publicado el script de la planilla: falta cargar su dirección en el portal.', 'error'); return; }
+  st.actualizando = true;
+  pintarFrancos();
+  try {
+    const r = await db.sincronizarFrancos('actualizar', st.mes);
+    toast(r.ok ? 'Actualizado. ' + r.msg : 'No se pudo actualizar: ' + r.msg, r.ok ? undefined : 'error');
+  } catch (err) {
+    toast('No se pudo actualizar: ' + (err && err.message ? err.message : err), 'error');
+  } finally {
+    st.actualizando = false;
+    pintarFrancos();
+  }
+}
+
+/** Después de cada carga: avisa al script para que la pinte en la planilla (agrupa cargas seguidas). */
+let temporizadorSubir = 0;
+function avisarCarga() {
+  if (!URL_FRANCOS_SCRIPT) return;
+  clearTimeout(temporizadorSubir);
+  temporizadorSubir = setTimeout(() => {
+    db.sincronizarFrancos('subir').catch(() => { /* si falla, se pasa en el repaso de la madrugada */ });
+  }, 4000);
 }
 
 // ---------------- Carga ----------------
@@ -260,7 +298,7 @@ async function aplicar(ag, d0, d1) {
   // Se ve al instante; si la base no lo acepta, vuelve lo que había
   d.m = { ...d.m, [ag]: nuevo };
   pintarFrancos();
-  try { await db.guardarFrancos(st.mes, { m: { [ag]: nuevo } }, detalle); }
+  try { await db.guardarFrancos(st.mes, { m: { [ag]: nuevo } }, detalle); avisarCarga(); }
   catch (err) {
     d.m = { ...d.m, [ag]: antes };
     pintarFrancos();
@@ -278,7 +316,7 @@ async function cambiarFeriado(dia) {
   const nuevo = antes.slice(0, dia - 1) + (es ? '.' : 'F') + antes.slice(dia);
   d.fer = nuevo;
   pintarFrancos();
-  try { await db.guardarFrancos(st.mes, { fer: nuevo }, `${es ? 'Sin feriado' : 'Feriado'} · ${dia} de ${d.t}`); }
+  try { await db.guardarFrancos(st.mes, { fer: nuevo }, `${es ? 'Sin feriado' : 'Feriado'} · ${dia} de ${d.t}`); avisarCarga(); }
   catch (err) { d.fer = antes; pintarFrancos(); toast('No se pudo guardar: ' + err.message, 'error'); }
 }
 

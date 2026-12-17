@@ -958,3 +958,6 @@ button.kpi-portal:hover { border-color: var(--c, var(--borde)); }
 .cons-dias { display: flex; align-items: flex-end; gap: 4px; height: 30px; margin-top: 8px; }
 .cons-dias i { width: 14px; border-radius: 3px 3px 0 0; background: #1F5FA8; opacity: .55; }
 .cons-dias span { margin-left: 6px; }
+
+/* Licencias y francos: botones de la cabecera */
+.fila-botones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

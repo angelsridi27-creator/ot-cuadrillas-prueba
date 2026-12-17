@@ -155,6 +155,8 @@ describe('Permisos', () => {
     assert.equal(L.puedeVer({ permisos: { habilitados: ['francos'] } }, 'francosCargar', false), false);
     assert.equal(L.puedeVer({ permisos: { habilitados: ['francosCargar'] } }, 'francos', false), true);
     assert.equal(L.puedeVer({}, 'francosCargar', true), true);
+    // Cargar licencias y francos: por ahora solo el administrador, aunque se lo hayan habilitado a alguien
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['francosCargar'] } }, 'francosCargar', false), false);
   });
   test('el administrador ve todo', () => {
     assert.equal(L.puedeVer({ permisos: { ocultos: ['inventario'] } }, 'inventario', true), true);

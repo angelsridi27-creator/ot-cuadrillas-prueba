@@ -4,10 +4,13 @@ rules_version = '2';
 // App Cuadrillas (OT) + App Poda (certificación de poda de privados).
 // Se pegan en Firebase: Firestore Database > Reglas > Publicar.
 //
-// Versión 16 (Portal 1.33.0): licencias, francos y 63o del personal (francos): los meses los crea y sincroniza con la
-//   planilla el Apps Script FrancosSync.gs. Los lee quien tenga habilitado verlos o cargarlos; quien carga solo cambia
-//   las marcas de los agentes y los feriados (no la lista de agentes, ni los días del mes).
 // Versión 9 (Portal 1.15.0): herramientas, pañol y remitos históricos (inv, inv_hist, remitos_hist).
+// Versión 17 (Portal 1.36.0): licencias, francos y 63o del personal (francos). Los meses los crea y sincroniza con la
+//   planilla el Apps Script FrancosSync.gs. Los lee quien tenga habilitado verlos; por ahora solo el administrador
+//   carga (cambia las marcas de los agentes y los feriados, no la lista de agentes ni los días del mes).
+//   Junta en una sola versión las dos "v16" (check list de poda y francos del portal de prueba).
+// Versión 16 (Poda 1.8.0): check list por zona (poda_checklist). Los inspectores y los supervisores con
+//   "App de poda" tildan ítems y agregan o eliminan ítems de la lista (la misma para todas las zonas).
 // Versión 15 (Portal 1.30.0): base de destinatarios de remitos (destinatarios: solo quien tiene habilitado "Emitir remitos";
 //   no se borran, se dan de baja) y mensaje del administrador para todos en el Inicio (avisos: lo leen todos, lo escribe el dueño).
 // Versión 14 (Portal 1.26.0): registro de actividad (registro: se agrega, nunca se cambia ni se borra; lo leen el
@@ -193,6 +196,19 @@ service cloud.firestore {
       allow create: if usaPoda() && request.resource.data.por == request.auth.uid;
     }
 
+    // Check list (v16). Documento "lista": los ítems, los mismos para todas las zonas.
+    // Documentos "zona_<zona>": lo tildado en cada zona (quién y cuándo).
+    // Los documentos no se borran; los ítems se eliminan de a uno.
+    match /poda_checklist/{doc} {
+      allow read: if usaPoda();
+      allow create, update: if usaPoda()
+        && (doc == 'lista' || doc.matches('zona_[A-Z0-9-]{1,60}'))
+        && request.resource.data.keys().hasOnly(['items', 'zona', 'marcas', 'actualizado'])
+        && (!('items' in request.resource.data) || request.resource.data.items.size() <= 80)
+        && (!('marcas' in request.resource.data) || request.resource.data.marcas.size() <= 300);
+      allow delete: if false;
+    }
+
     // Reclamos de poda que pueden coincidir con un vano certificado (los crea la planilla APP_Poda).
     // El supervisor los confirma o descarta desde el panel de la app de cuadrillas.
     match /poda_revisar/{id} {
@@ -272,10 +288,10 @@ service cloud.firestore {
              'cuit', 'ubic', 'div', 'notas', 'activo', 'actualizado', 'creado', 'por', 'importado']);
       allow delete: if esDueno();
     }
-    // Licencias, francos y 63o del personal (v16)
+    // Licencias, francos y 63o del personal (v17). Cargar: por ahora solo el administrador.
     match /francos/{mes} {
       allow read: if habilitado('francos') || habilitado('francosCargar');
-      allow update: if habilitado('francosCargar') && mes != 'indice'
+      allow update: if esDueno() && mes != 'indice'
         && soloCambia(['m', 'fer', 'act', 'por'])
         && request.resource.data.m.keys().hasOnly(resource.data.m.keys())
         && request.resource.data.m.size() == resource.data.m.size()

@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.37.1', fecha: '2026-12-17', nombre: 'Correcciones en Licencias y recierres', cambios: [
+    { para: 'sup', txt: 'Licencias y recierres: el titular escribe bien los nombres de las estaciones después del guion ("Ausonia – Las Playas") y la Metodología describe la escala de colores actual (de ámbar claro a rojo oscuro).' }
+  ] },
   { version: '1.37.0', fecha: '2026-12-17', nombre: 'Un solo número por remito', cambios: [
     { para: 'sup', txt: 'Cada remito tiene un solo número, NNNN-AA y correlativo por año (el primero de 2027 es el 0001-27), aunque lleve varias herramientas. Ese número va en la columna "Nombre PDF" de los movimientos del inventario y es el nombre del PDF que se baja.' }
   ] },

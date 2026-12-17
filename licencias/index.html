@@ -1047,7 +1047,8 @@ function delta(cur, prev){ if (prev === null || prev === undefined) return ''; i
 // "VILLA MARIA – VILLA MARIA NORTE" → "Villa Maria – Villa Maria Norte" (para el titular)
 function nombreLindo(t){
   const chicas = ['de','del','la','las','los','y'];
-  return String(t).toLowerCase().split(' ').map((w, k) => k && chicas.includes(w) ? w : w.replace(/^\p{L}/u, c => c.toUpperCase())).join(' ');
+  // después de un guion va un nombre propio ("Ausonia – Las Playas"): ahí no se achica "las", "la"…
+  return String(t).toLowerCase().split(' ').map((w, k, a) => k && chicas.includes(w) && !/[–-]$/.test(a[k - 1]) ? w : w.replace(/^\p{L}/u, c => c.toUpperCase())).join(' ');
 }
 function renderKpis(rank){
   const ptsEn = (a, b) => ROWS.filter(r => r[8] && r[8].p && passBase(r) && inP(r, a, b)).length;
@@ -1226,7 +1227,7 @@ function renderMethod(){
     'Filtro de duración: se ingresa en horas y se compara con la columna "Duracion (dias)" multiplicada por 24. Los límites son inclusivos.',
     'Licencias: cantidad de días con licencia en la línea dentro del período (una por día, según la regla anterior). Días totales: suma de la duración. Días promedio: días totales divididos por la cantidad de licencias.',
     `Licencias cada 100 km: cantidad de licencias dividida por la longitud de la traza y multiplicada por 100. Permite comparar líneas de distinto largo. Los ${nI(nShort)} tramos de menos de ${MINKM} km (subterráneos y acometidas) se excluyen de esta medida, porque en tramos tan cortos el cociente se dispara. Aun así, las líneas urbanas cortas (de 5 a 15 km) suelen quedar arriba en esta medida: tienen muchas licencias en pocos kilómetros.`,
-    'Colores: las líneas con licencias se dividen en cinco grupos con la misma cantidad de líneas cada uno (quintiles), de verde (menos) a rojo (más). El grosor acompaña al color. En la animación mes a mes, los grupos se calculan sobre todos los meses del período, para que los colores sean comparables entre meses.',
+    'Colores: las líneas con licencias se dividen en cinco grupos con la misma cantidad de líneas cada uno (quintiles), de ámbar claro (menos) a rojo oscuro (más). El grosor acompaña al color. En la animación mes a mes, los grupos se calculan sobre todos los meses del período, para que los colores sean comparables entre meses.',
     'Comparación con el período anterior: compara contra un período de la misma cantidad de meses, inmediatamente anterior al elegido.'
   ]);
   sec('Licencias que no se pudieron ubicar', [g => { const ul = g.append('ul'); ul.selectAll('li').data(um.slice(0, 40)).join('li').text(d => `${d[0]} (${d[1]})`); if (um.length > 40) g.append('p').text(`… y ${um.length - 40} nombres más con una sola licencia.`); }]);

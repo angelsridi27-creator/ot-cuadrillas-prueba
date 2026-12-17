@@ -46,7 +46,7 @@ export const URL_TABLERO_LICENCIAS = 'https://script.google.com/macros/s/AKfycbx
 // Planilla de licencias, francos y 63o del personal (la sincroniza con el portal su Apps Script FrancosSync.gs).
 // Web app del script FrancosSync.gs (en la planilla de francos): "Actualizar" y el aviso al cargar.
 // Vacío = todavía no está publicada (el botón avisa y lo cargado se pasa a la planilla de madrugada).
-export const URL_FRANCOS_SCRIPT = ES_PRUEBA ? '' : '';
+export const URL_FRANCOS_SCRIPT = ES_PRUEBA ? 'https://script.google.com/macros/s/AKfycbz-zcnFTjSIySrGumztLePi_haSU8mGIMXaW1PyVH9UUvtrSA0YLN_CnRO8od53NlV-Hw/exec' : '';
 export const URL_PLANILLA_FRANCOS = ES_PRUEBA ? 'https://docs.google.com/spreadsheets/d/1irUtMwMsvLGcFSxCmuWr4YImbuNCwLHCoLtZKTzOeIw/edit' : '';
 
 // Web app de Apps Script (planilla APP_Poda) que cambia contraseñas, elimina usuarios y emite remitos.
@@ -59,4 +59,4 @@ export const TITULO_APP = 'Portal de Mantenimiento · CBA';
 export const NOMBRE_DUENO = 'Angel Sridi';
 export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 
-export const VERSION_APP = '1.36.0';
+export const VERSION_APP = '1.36.1';

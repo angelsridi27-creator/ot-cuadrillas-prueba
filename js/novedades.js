@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.36.1', fecha: '2026-12-17', nombre: 'Actualizar francos conectado', cambios: [
+    { para: 'admin', txt: 'Licencias y francos: el botón "Actualizar" ya está conectado con el script de la planilla.' }
+  ] },
   { version: '1.36.0', fecha: '2026-12-17', nombre: 'Licencias y francos: botón Actualizar', cambios: [
     { para: 'sup', txt: 'Licencias y francos: lo que se pinta en la planilla aparece en el portal al tocar "Actualizar" (ya no se actualiza solo). Lo que se carga en el portal pasa a la planilla en unos segundos.' },
     { para: 'admin', txt: 'Por ahora solo el administrador puede cargar licencias, francos, 63o y feriados: el permiso "Cargar…" queda bloqueado para los demás (reglas v17).' }

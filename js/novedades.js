@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.36.3', fecha: '2026-12-17', nombre: 'Arreglo de ingreso', cambios: [
+    { para: 'admin', txt: 'El portal vuelve a Firebase 11.0.2: comparte la memoria del navegador con la app de poda, que usa esa versión, y con la 13.5.1 se quedaba en "Cargando tu usuario". Se actualizan las dos juntas más adelante.' }
+  ] },
   { version: '1.36.2', fecha: '2026-12-17', nombre: 'Licencias y francos en el portal real', cambios: [
     { para: 'admin', txt: 'Licencias y francos se sincroniza con el portal real. En el portal de prueba la sección queda sin sincronizar.' }
   ] },

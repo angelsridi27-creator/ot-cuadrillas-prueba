@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "@types/leaflet": "1.9.12",
-    "firebase": "13.5.1",
+    "firebase": "11.0.2",
     "pdf-lib": "1.17.1",
     "typescript": "5.9.3"
   }

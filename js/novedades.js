@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.37.0', fecha: '2026-12-17', nombre: 'Un solo número por remito', cambios: [
+    { para: 'sup', txt: 'Cada remito tiene un solo número, NNNN-AA y correlativo por año (el primero de 2027 es el 0001-27), aunque lleve varias herramientas. Ese número va en la columna "Nombre PDF" de los movimientos del inventario y es el nombre del PDF que se baja.' }
+  ] },
   { version: '1.36.3', fecha: '2026-12-17', nombre: 'Arreglo de ingreso', cambios: [
     { para: 'admin', txt: 'El portal vuelve a Firebase 11.0.2: comparte la memoria del navegador con la app de poda, que usa esa versión, y con la 13.5.1 se quedaba en "Cargando tu usuario". Se actualizan las dos juntas más adelante.' }
   ] },

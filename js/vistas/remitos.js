@@ -1,6 +1,6 @@
 // Remitos del portal: emitir, lista y detalle.
 import * as db from '../db.js';
-import { hoyISO, fechaAR, tipoRemito, tipoPorDestino, textoDestinatario, proximoRemitoHta, avisosItemRemito, ESTADOS_REMITO, remitosSinFirmar } from '../logica.js';
+import { hoyISO, fechaAR, tipoRemito, tipoPorDestino, textoDestinatario, avisosItemRemito, ESTADOS_REMITO, remitosSinFirmar } from '../logica.js';
 import { asegurarDestinatarios } from './destinatarios.js';
 import { S, esc, esSup, puede, toast } from '../nucleo.js';
 import { chip } from './portal.js';
@@ -169,7 +169,7 @@ function pintarItemsRN() {
       const av = avisos[i].map(a => `<span class="rem-aviso ${a.bloquea ? 'bloquea' : ''}">${esc(a.t)}</span>`).join('');
       let art, cant;
       if (it.k === 'hta') {
-        art = `<b class="mono">${esc(it.h.c || it.id)}</b> ${esc(it.h.d || 'No está en el inventario')}<br><span class="chico gris">${esc(it.h.u || '')} → se archiva como <b class="mono">${esc(proximoRemitoHta(it.h))}</b></span>`;
+        art = `<b class="mono">${esc(it.h.c || it.id)}</b> ${esc(it.h.d || 'No está en el inventario')}<br><span class="chico gris">${esc(it.h.u || '')}</span>`;
         cant = '1';
       } else if (it.k === 'panol') {
         art = `<b class="mono">${esc(it.m)}</b> ${esc(it.s ? it.s.d : '')}<br><span class="chico gris">Pañol · stock ${esc(it.st ?? '—')} ${esc(it.s ? it.s.un : '')}</span>`;
@@ -202,7 +202,7 @@ function pintarPieRN(items, avisos) {
   const nH = items.filter(it => it.k === 'hta').length;
   el.innerHTML = `<div class="rem-pie tarjeta">
     <div>${p.length ? `<ul class="rem-faltan">${p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
-      : `<strong>${items.length} artículo${items.length === 1 ? '' : 's'}</strong><span class="chico gris">${nH ? `Número: ${esc(proximoRemitoHta(items.find(it => it.k === 'hta').h))}${nH > 1 ? ` (y se archiva ${nH} veces, una por herramienta)` : ''}` : 'Número: REM-' + S.rn.fecha.slice(2, 4) + '-… (sin herramientas)'}. El número definitivo lo confirma la planilla.</span>`}</div>
+      : `<strong>${items.length} artículo${items.length === 1 ? '' : 's'}</strong><span class="chico gris">Número: ….-${esc(S.rn.fecha.slice(2, 4))} (un solo remito${nH > 1 ? ` para las ${nH} herramientas` : ''}). Lo da la planilla al emitir.</span>`}</div>
     <button type="button" class="btn btn-primario btn-grande" data-accion="rn-emitir" ${p.length || S.rnEnviando ? 'disabled' : ''}>${S.rnEnviando ? 'Registrando…' : 'Emitir remito'}</button>
   </div>`;
 }

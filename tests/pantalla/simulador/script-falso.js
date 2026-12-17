@@ -34,8 +34,8 @@
       else {
         const htas = items.filter(i => i.k === 'hta');
         const rem = {
-          nro: htas.length ? htas[0].nr : 'REM-26-' + String(Object.keys(DB.remitos).length + 1).padStart(3, '0'),
-          nros: htas.map(i => i.nr), tipo: r.tipo, tipoNombre: NOMBRES[r.tipo], fecha: r.fecha, destino: r.destino,
+          nro: String(Object.keys(DB.remitos).length + 1).padStart(4, '0') + '-' + String(r.fecha).slice(2, 4),
+          nros: [], tipo: r.tipo, tipoNombre: NOMBRES[r.tipo], fecha: r.fecha, destino: r.destino,
           estadoHta: r.estado, obs: r.obs, items, estado: 'emitido', emisor: { uid: 'u-prueba', nombre: 'Administrador (prueba)' },
           creado: new Date().toISOString()
         };

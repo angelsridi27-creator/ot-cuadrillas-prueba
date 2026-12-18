@@ -212,6 +212,10 @@ class PruebasDePantalla(unittest.TestCase):
         # recierres
         marco.locator('#fModo button', has_text='Recierres').click()
         marco.locator('#kLic', has_text=re.compile(r'^60$')).wait_for()
+        # listado de recierres: marcar una línea en el ranking
+        marco.locator('#rank input.marca').first.click()
+        self.assertRegex(marco.locator('#listaSub').inner_text(), r'^\d+ falla')
+        self.assertGreater(marco.locator('#listaTbl tbody tr').count(), 0)
         # el tema lo pone el portal
         p.click('.panel-nav [data-accion=tema]')
         marco.locator('html[data-tema=oscuro]').wait_for(state='attached')

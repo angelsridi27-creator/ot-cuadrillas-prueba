@@ -110,7 +110,11 @@ input[type=number]{width:70px}
 .hot{cursor:pointer}
 .hot circle{fill:var(--h4);fill-opacity:.18;stroke:var(--h4);stroke-width:1.6px}
 .hot text{font-size:10.5px;font-weight:700;fill:var(--ink);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
-#hotCard{margin-top:12px;padding:14px 16px}
+#hotCard,#listaCard{margin-top:12px;padding:14px 16px}
+#hotCard .scroll,#listaCard .scroll{overflow:auto}
+#listaTbl td{vertical-align:top}
+#listaTbl td.inf{min-width:220px}
+#rank input.marca{margin:0 6px 0 0;vertical-align:-2px;accent-color:var(--brand);cursor:pointer}
 #hotCard .sub{font-size:12.5px;color:var(--ink2);margin:2px 0 8px}
 #hotTbl{width:100%;border-collapse:collapse;font-size:12.5px}
 #hotTbl th{text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule);padding:6px 6px}
@@ -382,6 +386,12 @@ tr.row:hover td{background:color-mix(in srgb,var(--brand) 6%,transparent)}
       <h2 style="font-size:14.5px;margin:0">Puntos calientes</h2>
       <div class="sub" id="hotSub"></div>
       <div class="scroll" style="max-height:420px"><table id="hotTbl"><thead><tr><th>#</th><th>Línea</th><th>Vanos</th><th class="n">Recierres</th><th>Último</th><th>Causas cargadas</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card" id="listaCard" style="display:none">
+      <div class="cardh" style="padding:0 0 8px"><div><h2 style="margin:0">Listado de recierres</h2><div class="sub" id="listaSub"></div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="copy" id="listaCopiar">Copiar tabla</button><button class="copy" id="listaCsv">Descargar CSV</button><button class="copy" id="listaLimpiar">Quitar las líneas marcadas</button></div></div>
+      <div class="note" style="margin-bottom:8px">Marcá en el ranking las líneas que querés listar (por ejemplo, todos los tramos de un corredor). Cada fila es una falla: si la informaron las dos puntas, van las dos distancias en la misma fila. Usa el período y los filtros de la izquierda.</div>
+      <div class="scroll" style="max-height:560px"><table id="listaTbl"><thead><tr><th>Fecha</th><th>Hora</th><th>Línea</th><th>Op.</th><th>Informes (distancia desde cada E.T.)</th><th>Vano</th><th>Causa cargada</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
   </section>
 
@@ -691,6 +701,69 @@ function puntosCalientes(filas){
   }).filter(g => g.n >= 2).sort((a, b) => b.n - a.n || b.ult[0] - a.ult[0]);
 }
 let hotSel = null;
+// ---- listado de recierres de las líneas marcadas (una fila por falla)
+const LISTA = new Set();
+function eventosLista(){
+  const lin = LISTA.size ? LISTA : (S.sel !== null ? new Set([S.sel]) : null);
+  const filas = ROWS.filter(r => passBase(r) && inP(r, S.from, S.to) && (!lin || r[4].some(i => lin.has(i))));
+  const ev = d3.groups(filas, r => r[7]).map(([id, rs]) => {
+    rs.sort((a, b) => a[0] - b[0] || String(a[8].h).padStart(5,'0').localeCompare(String(b[8].h).padStart(5,'0')));
+    const ref = rs.find(r => r[8].p) || null;
+    const km = x => x.km === null || x.km === undefined ? 'sin distancia' : n1(x.km).replace(/,0$/, '') + ' km';
+    return {id, r0: rs[0], fecha: fd(rs[0].date), hora: rs[0][8].h,
+      linea: [...new Set(rs.map(r => r[4].length ? r[4].map(i => short(LINES[i].n)).join(' + ') : 'sin línea'))].join(' / '),
+      op: rs.some(r => String(r[8].o).indexOf('=') >= 0) ? '#=' : '#',
+      informes: rs.map(r => `${r[8].e} ${km(r[8])}`).join(' · '),
+      novedades: rs.map(r => `${r[8].e}: ${r[8].nv}`).join(' | '),
+      vano: [...new Set(rs.map(r => r[8].v).filter(Boolean))].join(', '),
+      causa: [...new Set(rs.map(r => (r[8].c || '').trim()).filter(Boolean))].join(' · '),
+      ref, link: ref ? mapsUrl(ref[8]) : ''};
+  }).sort((a, b) => a.r0[0] - b.r0[0] || String(a.hora).padStart(5,'0').localeCompare(String(b.hora).padStart(5,'0')));
+  return {lin, ev};
+}
+function renderLista(){
+  const card = d3.select('#listaCard');
+  if (!REC || S.view !== 'mapa') { card.style('display','none'); return; }
+  card.style('display', null);
+  d3.selectAll('#rank input.marca').property('checked', d => LISTA.has(d.i));
+  const {lin, ev} = eventosLista(), ap = ev.filter(e => e.op === '#=').length;
+  const nombres = lin ? [...lin].map(i => short(LINES[i].n)) : [];
+  d3.select('#listaSub').text(`${nI(ev.length)} ${ev.length === 1 ? 'falla' : 'fallas'} (# ${nI(ev.length - ap)} · #= ${nI(ap)}) · ${ymLabel(S.from)} – ${ymLabel(S.to)} · ` +
+    (lin ? (nombres.length > 3 ? `${nombres.length} líneas: ` : '') + nombres.join(', ') : 'todas las líneas (marcá líneas en el ranking para acotar)'));
+  d3.select('#listaLimpiar').style('display', LISTA.size ? null : 'none');
+  const tb = d3.select('#listaTbl tbody'); tb.html('');
+  const MAX = 400;
+  ev.slice(0, MAX).forEach(e => {
+    const tr = tb.append('tr').attr('class', e.ref ? 'fila' : null);
+    if (e.ref) tr.style('cursor','pointer').on('click', () => irAPunto(e.ref[8].p));
+    tr.append('td').style('white-space','nowrap').text(e.fecha);
+    tr.append('td').text(e.hora);
+    tr.append('td').text(e.linea);
+    tr.append('td').text(e.op);
+    tr.append('td').attr('class','inf').attr('title', e.novedades).text(e.informes);
+    tr.append('td').text(e.vano || '—');
+    tr.append('td').text(e.causa || '—');
+    const t = tr.append('td'); if (e.ref) linkMaps(t, e.ref[8]);
+  });
+  if (ev.length > MAX) tb.append('tr').append('td').attr('colspan', 8).attr('class','note').text(`Se muestran las primeras ${MAX} de ${nI(ev.length)}. "Copiar tabla" y "Descargar CSV" llevan todas.`);
+}
+function tablaLista(sep){
+  const {ev} = eventosLista();
+  const esc = v => { const t = String(v == null ? '' : v); return sep === ';' && /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t.replace(/[\t\n]/g, ' '); };
+  return [['Fecha','Hora','Línea','Operación','Informes','Novedades','Vano','Causa cargada','Link'].join(sep)]
+    .concat(ev.map(e => [e.fecha, e.hora, e.linea, e.op, e.informes, e.novedades, e.vano, e.causa, e.link].map(esc).join(sep))).join('\n');
+}
+d3.select('#listaCopiar').on('click', async () => {
+  try { await navigator.clipboard.writeText(tablaLista('\t')); d3.select('#listaCopiar').text('Copiado ✓'); } catch (_) { d3.select('#listaCopiar').text('No se pudo copiar'); }
+  setTimeout(() => d3.select('#listaCopiar').text('Copiar tabla'), 1800);
+});
+d3.select('#listaCsv').on('click', () => {
+  const blob = new Blob(['\ufeff' + tablaLista(';')], {type: 'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `recierres ${ymLabel(S.from)} a ${ymLabel(S.to)}.csv`.replace(/[^\w .-]/g, '_'); document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+});
+d3.select('#listaLimpiar').on('click', () => { LISTA.clear(); renderLista(); });
 function renderHot(){
   if (!REC) { d3.select('#hotCard').style('display','none'); return; }
   const filas = ROWS.filter(r => passBase(r) && inP(r, S.from, S.to) && (S.sel === null || r[4].includes(S.sel)));
@@ -903,7 +976,7 @@ function showPtTip(e, d){
   const x = d[8];
   tip.html(''); tip.append('b').text(`${fd(d.date)} ${x.h} · informa ${x.e}`);
   rowsT([['Línea', String(d[6]).split(' + ').map(short).join(' + ')], ['Operación', x.o.indexOf('=') >= 0 ? 'Recierre y apertura (' + x.o + ')' : 'Recierre (' + x.o + ')'],
-         ['Distancia', descDist(x)], ['Vano', x.v || '—']].concat(x.c ? [['Causa', x.c]] : []));
+         ['Distancia', descDist(x)], ['Vano', x.v || (x.m === 'd' ? 'sin vano: punto calculado con la distancia' : '—')]].concat(x.c ? [['Causa', x.c]] : []));
   tip.append('div').attr('class','note').style('margin-top','4px').text(x.nv);
   tip.append('div').attr('class','note').style('margin-top','4px').text('Clic: abrir el vano en Google Maps');
   placeTip(e, 190);
@@ -920,7 +993,10 @@ function renderRank(){
   const tb = d3.select('#rank tbody').selectAll('tr').data(rank, d => d.i).join('tr').attr('class','row').classed('on', d => d.i === S.sel)
     .on('click', (e, d) => { S.sel = S.sel === d.i ? null : d.i; update(); if (S.sel !== null) zoomTo(S.sel); });
   tb.html('');
-  tb.append('td').attr('class','n').style('color', css('--ink2')).text((d,k) => k+1);
+  const c0 = tb.append('td').attr('class','n').style('color', css('--ink2')).style('white-space','nowrap');
+  if (REC) c0.append('input').attr('type','checkbox').attr('class','marca').attr('aria-label', d => 'Listar los recierres de ' + short(LINES[d.i].n))
+    .property('checked', d => LISTA.has(d.i)).on('click', (e, d) => { e.stopPropagation(); LISTA.has(d.i) ? LISTA.delete(d.i) : LISTA.add(d.i); renderLista(); });
+  c0.append('span').text((d,k) => k+1);
   const td = tb.append('td');
   td.append('span').text(d => short(LINES[d.i].n));
   td.append('span').attr('class','kv').text(d => LINES[d.i].v + ' kV');
@@ -1047,7 +1123,8 @@ function delta(cur, prev){ if (prev === null || prev === undefined) return ''; i
 // "VILLA MARIA – VILLA MARIA NORTE" → "Villa Maria – Villa Maria Norte" (para el titular)
 function nombreLindo(t){
   const chicas = ['de','del','la','las','los','y'];
-  return String(t).toLowerCase().split(' ').map((w, k) => k && chicas.includes(w) ? w : w.replace(/^\p{L}/u, c => c.toUpperCase())).join(' ');
+  // después de un guion va un nombre propio ("Ausonia – Las Playas"): ahí no se achica "las", "la"…
+  return String(t).toLowerCase().split(' ').map((w, k, a) => k && chicas.includes(w) && !/[–-]$/.test(a[k - 1]) ? w : w.replace(/^\p{L}/u, c => c.toUpperCase())).join(' ');
 }
 function renderKpis(rank){
   const ptsEn = (a, b) => ROWS.filter(r => r[8] && r[8].p && passBase(r) && inP(r, a, b)).length;
@@ -1226,7 +1303,7 @@ function renderMethod(){
     'Filtro de duración: se ingresa en horas y se compara con la columna "Duracion (dias)" multiplicada por 24. Los límites son inclusivos.',
     'Licencias: cantidad de días con licencia en la línea dentro del período (una por día, según la regla anterior). Días totales: suma de la duración. Días promedio: días totales divididos por la cantidad de licencias.',
     `Licencias cada 100 km: cantidad de licencias dividida por la longitud de la traza y multiplicada por 100. Permite comparar líneas de distinto largo. Los ${nI(nShort)} tramos de menos de ${MINKM} km (subterráneos y acometidas) se excluyen de esta medida, porque en tramos tan cortos el cociente se dispara. Aun así, las líneas urbanas cortas (de 5 a 15 km) suelen quedar arriba en esta medida: tienen muchas licencias en pocos kilómetros.`,
-    'Colores: las líneas con licencias se dividen en cinco grupos con la misma cantidad de líneas cada uno (quintiles), de verde (menos) a rojo (más). El grosor acompaña al color. En la animación mes a mes, los grupos se calculan sobre todos los meses del período, para que los colores sean comparables entre meses.',
+    'Colores: las líneas con licencias se dividen en cinco grupos con la misma cantidad de líneas cada uno (quintiles), de ámbar claro (menos) a rojo oscuro (más). El grosor acompaña al color. En la animación mes a mes, los grupos se calculan sobre todos los meses del período, para que los colores sean comparables entre meses.',
     'Comparación con el período anterior: compara contra un período de la misma cantidad de meses, inmediatamente anterior al elegido.'
   ]);
   sec('Licencias que no se pudieron ubicar', [g => { const ul = g.append('ul'); ul.selectAll('li').data(um.slice(0, 40)).join('li').text(d => `${d[0]} (${d[1]})`); if (um.length > 40) g.append('p').text(`… y ${um.length - 40} nombres más con una sola licencia.`); }]);
@@ -1243,16 +1320,20 @@ function renderMethodRec(){
     `Trazas de las líneas y estaciones: las mismas del mapa de licencias (${nI(LINES.length)} líneas de 66 y 132 kV).`
   ]);
   sec('Punto de la falla', [
-    `El punto es el vano que figura en la columna "Link a coordenadas (Vano)": se abre el link de Google Maps y se toman sus coordenadas. No se calcula nada: es la ubicación verificada a mano. ${nI(conPt)} informes tienen punto.`,
+    `Con vano: el punto es el vano que figura en la columna "Link a coordenadas (Vano)" (link de Google Maps o coordenadas escritas). ${nI(conPt - porM('d'))} informes tienen vano.`,
+    `Sin vano pero con distancia: el punto se calcula recorriendo la traza desde la estación que informó la distancia que figura en la novedad; si la distancia pasa la estación del otro extremo, sigue por la línea de la misma tensión que continúa (la que informó la otra punta, si hay más de una). Así se ubicaron ${nI(porM('d'))} informes.`,
     `Las coordenadas se guardan en la pestaña oculta "Alertas - coordenadas" para no abrir los links cada vez.${R.pendientes ? ' Quedan ' + nI(R.pendientes) + ' links nuevos por leer: se leen en las próximas cargas del tablero.' : ''}${R.sinCoord ? ' ' + nI(R.sinCoord) + ' links no devolvieron coordenadas.' : ''}`
   ]);
   sec('Cómo se asigna la línea', [
     `Con vano: la línea es la traza de la misma tensión que pasa por el vano (a menos de 2 km). En ${nI(porM('vt'))} informes coincide con la línea que se lee en el texto; en ${nI(porM('v'))} el vano está en otra traza (por ejemplo, la falla está más allá de la estación del otro extremo, en una derivación) y cuenta en la traza donde está el vano.`,
     `Sin vano: la línea se lee del texto, con la estación que informa y el otro extremo escrito en la novedad (pestañas ocultas "Recierres - códigos" y "Recierres - alias"). Si no hay línea directa se busca un camino de dos tramos de la misma tensión. Así se ubicaron ${nI(porM('t'))} informes.`,
+    `Sin vano ni distancia: si la otra punta del mismo circuito informó a la misma hora (3 minutos o menos) y quedó ubicada, es la misma falla y se toma esa línea. Así se ubicaron ${nI(porM('p'))} informes. Si no, la línea es el primer tramo que sale de la estación hacia la que nombra el texto.`,
     `No se pudieron ubicar ${nI(sinLin.length)} informes: estaciones o líneas que no están en el mapa, o textos sin una línea reconocible.`
   ]);
   sec('Un recierre por evento', [
-    `Casi siempre el mismo recierre lo informan las dos estaciones de la línea. Los informes separados por 15 minutos o menos que comparten algún tramo se cuentan como un solo evento: ${nI(ev)} eventos para ${nI(ROWS.length)} informes. El mapa de calor, el ranking, la grilla y los gráficos cuentan eventos.`,
+    `Casi siempre la misma falla la informan las dos estaciones de la línea. Se cuentan como un solo evento los informes de 15 minutos o menos que comparten algún tramo, y los de las dos puntas del mismo circuito informados con 3 minutos o menos de diferencia aunque cada punta ubique la falla en otro tramo: ${nI(ev)} eventos para ${nI(ROWS.length)} informes. El mapa de calor, el ranking, la grilla y los gráficos cuentan eventos.`,
+    'Cuando las dos puntas ubican la misma falla en tramos distintos, el evento cuenta en el tramo que da la punta más cercana (la que informó la menor distancia), porque mide con menos error. En el mapa se ven los dos puntos.',
+    'El listado de recierres (debajo de los puntos calientes) muestra una fila por falla de las líneas marcadas en el ranking, con las distancias de las dos puntas; se puede copiar o descargar en CSV.',
     'Con una línea elegida en el mapa o en el ranking, solo se muestran los vanos de esa línea y el panel lista sus últimos informes.'
   ]);
   sec('Informes que no se pudieron ubicar', [g => { const um = d3.rollups(sinLin, v => v.length, r => r[8].e + ' · ' + r[8].nv).sort((a,b) => b[1]-a[1]); const ul = g.append('ul'); ul.selectAll('li').data(um.slice(0, 60)).join('li').text(d => `${d[0]}${d[1] > 1 ? ' (' + d[1] + ')' : ''}`); }]);
@@ -1302,6 +1383,7 @@ function render(){
   if (S.view === 'comparar') renderCmp();
   if (S.view === 'metodologia') renderMethod();
   d3.select('#hotCard').style('display', REC && S.view === 'mapa' ? null : 'none');
+  renderLista();
 }
 // copiar
 d3.select('#copy').on('click', async () => {

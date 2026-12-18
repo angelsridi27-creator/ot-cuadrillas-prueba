@@ -961,3 +961,29 @@ button.kpi-portal:hover { border-color: var(--c, var(--borde)); }
 
 /* Licencias y francos: botones de la cabecera */
 .fila-botones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* Trabajos con tensión (TcT) */
+.tct-lista { display: flex; flex-direction: column; gap: 10px; }
+.tct-linea > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; list-style: none; }
+.tct-linea > summary::-webkit-details-marker { display: none; }
+.tct-linea > summary::before { content: '▸'; color: var(--gris, #6B7A73); transition: transform .15s; }
+.tct-linea[open] > summary::before { transform: rotate(90deg); }
+.tct-resumen { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-left: auto; }
+.tct-items { display: flex; flex-direction: column; gap: 10px; }
+.tct-item { display: grid; grid-template-columns: 1fr auto; gap: 12px; border-top: 1px solid var(--borde); padding-top: 10px; }
+.tct-item p { margin: 2px 0; }
+.tct-hecho .tct-texto > p:first-of-type { text-decoration: line-through; color: var(--gris, #6B7A73); }
+.tct-cab { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tct-botones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tct-fotos { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; max-width: 340px; }
+.tct-foto { width: 104px; height: 104px; border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; padding: 0; background: var(--sup); display: inline-flex; align-items: center; justify-content: center; cursor: zoom-in; }
+.tct-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tct-fotos-form { max-width: none; margin-bottom: 6px; }
+.tct-foto-form { display: inline-flex; flex-direction: column; gap: 4px; align-items: center; }
+.form-tct .grilla-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.form-tct label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.form-tct .ancho { grid-column: 1 / -1; }
+.form-tct .fila-botones input { flex: 1; min-width: 200px; }
+.tct-visor { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.82); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
+.tct-visor img { max-width: 100%; max-height: calc(100vh - 90px); object-fit: contain; border-radius: 8px; }
+@media (max-width: 760px) { .tct-item { grid-template-columns: 1fr; } .tct-fotos { max-width: none; } .tct-foto { width: 88px; height: 88px; } }

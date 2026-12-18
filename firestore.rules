@@ -5,6 +5,9 @@ rules_version = '2';
 // Se pegan en Firebase: Firestore Database > Reglas > Publicar.
 //
 // Versión 9 (Portal 1.15.0): herramientas, pañol y remitos históricos (inv, inv_hist, remitos_hist).
+// Versión 18 (Portal 1.38.0): trabajos con tensión (tct) y sus fotos achicadas (tct_fotos). Los ve quien tenga
+//   "Trabajos TcT" (por defecto todos los supervisores); los carga y los marca realizados quien tenga habilitado
+//   "Cargar trabajos TcT" (uno por uno). Borrar un trabajo: solo el administrador.
 // Versión 17 (Portal 1.36.0): licencias, francos y 63o del personal (francos). Los meses los crea y sincroniza con la
 //   planilla el Apps Script FrancosSync.gs. Los lee quien tenga habilitado verlos; por ahora solo el administrador
 //   carga (cambia las marcas de los agentes y los feriados, no la lista de agentes ni los días del mes).
@@ -300,6 +303,36 @@ service cloud.firestore {
         && request.resource.data.act == request.time
         && request.resource.data.por is string && request.resource.data.por.size() <= 80;
       allow create, delete: if false;
+    }
+    // Trabajos con tensión (v18)
+    function tctValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['linea', 'ubicacion', 'tipo', 'descripcion', 'fecha', 'maps', 'fotos', 'estado', 'realizado',
+          'creado', 'por', 'actualizado', 'importado'])
+        && d.linea is string && d.linea.size() > 0 && d.linea.size() <= 120
+        && d.ubicacion is string && d.ubicacion.size() <= 80
+        && d.tipo in ['Nido', 'Poda', 'Hilo', 'Otro']
+        && d.descripcion is string && d.descripcion.size() <= 600
+        && d.fecha is string && d.fecha.size() <= 10
+        && d.maps is string && d.maps.size() <= 300
+        && d.fotos is list && d.fotos.size() <= 8
+        && d.estado in ['pendiente', 'realizado'];
+    }
+    match /tct/{id} {
+      allow read: if puede('tct') || habilitado('tctCargar');
+      allow create: if habilitado('tctCargar') && tctValido() && request.resource.data.por.uid == request.auth.uid;
+      allow update: if habilitado('tctCargar') && tctValido()
+        && request.resource.data.get('por', null) == resource.data.get('por', null);
+      allow delete: if esDueno();
+    }
+    match /tct_fotos/{id} {
+      allow read: if puede('tct') || habilitado('tctCargar');
+      allow create: if habilitado('tctCargar')
+        && request.resource.data.keys().hasOnly(['tct', 'data', 'creado', 'por'])
+        && request.resource.data.tct is string && request.resource.data.tct.size() <= 40
+        && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
+      allow delete: if habilitado('tctCargar');
+      allow update: if false;
     }
     // Mensaje del administrador para todos (v15)
     match /avisos/{doc} {

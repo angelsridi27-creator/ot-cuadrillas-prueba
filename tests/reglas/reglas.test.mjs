@@ -28,6 +28,8 @@ before(async () => {
       'usuarios/supRemitos': { nombre: 'Sup Rem', rol: 'supervisor', activo: true, permisos: { habilitados: ['remitos'] } },
       'usuarios/supFrVer': { nombre: 'Sup Ver', rol: 'supervisor', activo: true, permisos: { habilitados: ['francos'] } },
       'usuarios/supFrCargar': { nombre: 'Sup Carga', rol: 'supervisor', activo: true, permisos: { habilitados: ['francosCargar'] } },
+      'usuarios/supTctCargar': { nombre: 'Sup TcT', rol: 'supervisor', activo: true, permisos: { habilitados: ['tctCargar'] } },
+      'usuarios/supSinTct': { nombre: 'Sup Sin TcT', rol: 'supervisor', activo: true, permisos: { ocultos: ['tct'] } },
       'usuarios/supRegistro': { nombre: 'Sup Reg', rol: 'supervisor', activo: true, permisos: { habilitados: ['registro'] } },
       'usuarios/op1': { nombre: 'Op 1', rol: 'operario', activo: true, cuadrilla: 'C1' },
       'usuarios/op2': { nombre: 'Op 2', rol: 'operario', activo: true, cuadrilla: 'C2' },
@@ -43,6 +45,8 @@ before(async () => {
       'francos/2027-03': { t: 'Marzo 27', dias: 3, sem: 'LMM', ag: [{ id: 'a', n: 'A', g: 1 }, { id: 'b', n: 'B', g: 1 }], m: { a: 'L..', b: '...' }, fer: '...' },
       'francos/indice': { meses: [{ id: '2027-03', t: 'Marzo 27' }] },
       'avisos/mensaje': { texto: 'Hola a todos' },
+      'tct/t1': { linea: 'L1', ubicacion: 'Apoyo 1', tipo: 'Nido', descripcion: 'Nido', fecha: '2027-03-01', maps: '', fotos: ['f1'], estado: 'pendiente', realizado: null, por: { uid: 'supTctCargar', nombre: 'Sup TcT' } },
+      'tct_fotos/f1': { tct: 't1', data: 'AAAA', por: 'Sup TcT' },
       'config/general': { colores: ['#000'] },
       'inv/panol': { stock: [] },
       'portal/termografia': { activos: [] },
@@ -291,5 +295,39 @@ describe('Licencias, francos y 63o del personal', () => {
     await assertFails(updateDoc(doc(cargar, 'francos/indice'), { meses: [] }));
     await assertFails(setDoc(doc(cargar, 'francos/2030-01'), { t: 'x', dias: 1, m: {}, fer: '.' }), 'los meses los crea la planilla');
     await assertFails(deleteDoc(doc(cargar, 'francos/2027-03')));
+  });
+});
+
+describe('Trabajos con tensión (v18)', () => {
+  const nuevo = (uid, extra = {}) => ({ linea: 'L2', ubicacion: 'Vano 3-4', tipo: 'Poda', descripcion: 'Poda cerca', fecha: '2027-03-02', maps: '',
+    fotos: [], estado: 'pendiente', realizado: null, por: { uid, nombre: 'x' }, ...extra });
+  test('los ven los supervisores, salvo que se lo saquen; los operarios no', async () => {
+    await assertSucceeds(getDoc(doc(supTodo, 'tct/t1')));
+    await assertSucceeds(getDoc(doc(supTodo, 'tct_fotos/f1')));
+    await assertFails(getDoc(doc(como('supSinTct'), 'tct/t1')));
+    await assertFails(getDoc(doc(op1, 'tct/t1')));
+    await assertFails(getDoc(doc(anonimo, 'tct_fotos/f1')));
+  });
+  test('solo quien tiene "Cargar trabajos TcT" carga, edita y marca realizado', async () => {
+    const carga = como('supTctCargar');
+    await assertSucceeds(setDoc(doc(carga, 'tct/t2'), nuevo('supTctCargar')));
+    await assertFails(setDoc(doc(supTodo, 'tct/t3'), nuevo('supTodo')), 'sin el permiso');
+    await assertFails(setDoc(doc(carga, 'tct/t4'), nuevo('otro')), 'a nombre de otro');
+    await assertFails(setDoc(doc(carga, 'tct/t5'), nuevo('supTctCargar', { tipo: 'Cualquiera' })));
+    await assertFails(setDoc(doc(carga, 'tct/t6'), nuevo('supTctCargar', { extra: 1 })));
+    await assertSucceeds(updateDoc(doc(carga, 'tct/t1'), { estado: 'realizado', realizado: { fecha: '2027-03-03', por: 'Sup TcT', obs: '' } }));
+    await assertFails(updateDoc(doc(supTodo, 'tct/t1'), { estado: 'pendiente' }));
+    await assertFails(updateDoc(doc(carga, 'tct/t1'), { por: { uid: 'otro', nombre: 'x' } }), 'no se cambia quién lo cargó');
+    await assertSucceeds(updateDoc(doc(dueno, 'tct/t1'), { estado: 'pendiente', realizado: null }));
+  });
+  test('fotos: las sube quien carga, con tamaño máximo; nadie las modifica; borrar trabajos solo el administrador', async () => {
+    const carga = como('supTctCargar');
+    await assertSucceeds(setDoc(doc(carga, 'tct_fotos/f2'), { tct: 't2', data: 'BBBB', por: 'Sup TcT' }));
+    await assertFails(setDoc(doc(supTodo, 'tct_fotos/f3'), { tct: 't2', data: 'BBBB', por: 'x' }));
+    await assertFails(setDoc(doc(carga, 'tct_fotos/f4'), { tct: 't2', data: 'x'.repeat(700001), por: 'x' }));
+    await assertFails(updateDoc(doc(carga, 'tct_fotos/f2'), { data: 'CCCC' }));
+    await assertSucceeds(deleteDoc(doc(carga, 'tct_fotos/f2')));
+    await assertFails(deleteDoc(doc(carga, 'tct/t2')));
+    await assertSucceeds(deleteDoc(doc(dueno, 'tct/t2')));
   });
 });

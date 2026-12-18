@@ -856,12 +856,127 @@ export async function sincronizarFrancos(accion, mes) {
   return { ok: !!r.ok, msg: String(r.msg || ''), ocupado: !!r.ocupado };
 }
 
+// ---------------- Trabajos con tensión (TcT) ----------------
+
+/**
+ * Todos los trabajos TcT (pendientes y realizados).
+ * @param {(lista: any[]) => void} cb
+ * @param {(e: Error) => void} [onError]
+ */
+export function escucharTct(cb, onError) {
+  return onSnapshot(collection(db, 'tct'), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), onError || (() => {}));
+}
+
+const TIPOS_TCT_OK = ['Nido', 'Poda', 'Hilo', 'Otro'];
+const limpiarTct = (/** @type {any} */ t) => ({
+  linea: String(t.linea || '').trim().slice(0, 120),
+  ubicacion: String(t.ubicacion || '').trim().slice(0, 80),
+  tipo: TIPOS_TCT_OK.includes(t.tipo) ? t.tipo : 'Otro',
+  descripcion: String(t.descripcion || '').trim().slice(0, 600),
+  fecha: /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '') ? t.fecha : '',
+  maps: String(t.maps || '').trim().slice(0, 300)
+});
+const quienSoy = () => ({ uid: (auth.currentUser && auth.currentUser.uid) || '', nombre: String((autor && autor.nombre) || (auth.currentUser && auth.currentUser.email) || '').slice(0, 80) });
+
+/**
+ * Guarda una foto ya achicada (JPEG en base64, sin el "data:...").
+ * @param {string} tctId
+ * @param {string} b64
+ * @returns {Promise<string>} id de la foto
+ */
+export async function subirFotoTct(tctId, b64) {
+  const ref = await addDoc(collection(db, 'tct_fotos'), { tct: tctId, data: b64, creado: serverTimestamp(), por: quienSoy().nombre });
+  return ref.id;
+}
+
+/** @type {Map<string, Promise<string>>} */
+const fotosTctCache = new Map();
+/** Data URL de una foto (se guarda en memoria mientras dura la sesión). */
+export function fotoTct(id) {
+  if (!fotosTctCache.has(id)) {
+    fotosTctCache.set(id, getDoc(doc(db, 'tct_fotos', id)).then(d => {
+      const x = d.exists() ? d.data() : null;
+      return x && x.data ? 'data:image/jpeg;base64,' + x.data : '';
+    }).catch(e => { fotosTctCache.delete(id); throw e; }));
+  }
+  return /** @type {Promise<string>} */ (fotosTctCache.get(id));
+}
+
+/**
+ * Crea (sin id) o modifica un trabajo TcT. Las fotos nuevas se suben antes y se agregan a la lista.
+ * @param {string} id
+ * @param {any} datos  linea, ubicacion, tipo, descripcion, fecha, maps
+ * @param {string[]} fotosNuevas  JPEG en base64
+ * @param {string[]} [fotosQuedan]  ids de las fotos que ya tenía y se conservan
+ */
+export async function guardarTct(id, datos, fotosNuevas = [], fotosQuedan = []) {
+  const o = limpiarTct(datos);
+  const ref = id ? doc(db, 'tct', id) : doc(collection(db, 'tct'));
+  const ids = [];
+  for (const b64 of fotosNuevas.slice(0, 8)) ids.push(await subirFotoTct(ref.id, b64));
+  const fotos = [...fotosQuedan, ...ids].slice(0, 8);
+  if (id) {
+    await updateDoc(ref, { ...o, fotos, actualizado: serverTimestamp() });
+    anotar('Trabajo TcT modificado', `${o.linea} · ${o.ubicacion}`, ref.id);
+  } else {
+    await setDoc(ref, { ...o, fotos, estado: 'pendiente', realizado: null, creado: serverTimestamp(), por: quienSoy(), actualizado: serverTimestamp() });
+    anotar('Trabajo TcT nuevo', `${o.linea} · ${o.ubicacion} · ${o.descripcion}`.slice(0, 300), ref.id);
+  }
+  return ref.id;
+}
+
+/** Fotos que se sacaron de un trabajo: se borran de la base. */
+export async function borrarFotosTct(ids) {
+  for (const f of ids) { await deleteDoc(doc(db, 'tct_fotos', f)); fotosTctCache.delete(f); }
+}
+
+/**
+ * Marca un trabajo como realizado (con observación) o lo vuelve a pendiente.
+ * @param {any} t  el trabajo (para el registro)
+ * @param {boolean} hecho
+ * @param {string} [obs]
+ */
+export async function marcarTct(t, hecho, obs = '') {
+  const realizado = hecho ? { fecha: hoyISO(), por: quienSoy().nombre, obs: String(obs || '').trim().slice(0, 300) } : null;
+  await updateDoc(doc(db, 'tct', t.id), { estado: hecho ? 'realizado' : 'pendiente', realizado, actualizado: serverTimestamp() });
+  anotar(hecho ? 'Trabajo TcT realizado' : 'Trabajo TcT vuelto a pendiente', `${t.linea} · ${t.ubicacion}${obs ? ' · ' + obs : ''}`.slice(0, 300), t.id);
+}
+
+/** Borra un trabajo y sus fotos (solo el administrador). */
+export async function borrarTct(t) {
+  await borrarFotosTct(t.fotos || []);
+  await deleteDoc(doc(db, 'tct', t.id));
+  anotar('Trabajo TcT borrado', `${t.linea} · ${t.ubicacion}`, t.id);
+}
+
+/**
+ * Carga inicial desde el archivo armado con el Word "PARA TcT" (solo si no hay trabajos).
+ * @param {{items: any[]}} archivo
+ * @param {(hechos: number, total: number) => void} [avance]
+ */
+export async function importarTct(archivo, avance) {
+  const actuales = await getDocs(collection(db, 'tct'));
+  if (!actuales.empty) throw new Error('Ya hay trabajos TcT cargados: la carga inicial se hace una sola vez.');
+  const items = (archivo && archivo.items) || [];
+  let n = 0;
+  for (const it of items) {
+    const ref = doc(collection(db, 'tct'));
+    const ids = [];
+    for (const b64 of (it.fotos || []).slice(0, 8)) ids.push(await subirFotoTct(ref.id, b64));
+    await setDoc(ref, { ...limpiarTct(it), fotos: ids, estado: 'pendiente', realizado: null, creado: serverTimestamp(), por: quienSoy(), actualizado: serverTimestamp(), importado: true });
+    n++;
+    if (avance) avance(n, items.length);
+  }
+  anotar('Trabajos TcT importados', `${n} trabajos del Word`, '');
+  return n;
+}
+
 // ---------------- Datos de demostración (solo entorno de prueba) ----------------
 // data/demo.json tiene datos ficticios: { colección: { id: datos } } (inv e inv_hist incluidos).
 // Nunca corre contra la base real: además de este control, la base real no tiene reglas que lo permitan.
 
 const COLECCIONES_DEMO = ['tecnico', 'reclamos', 'ots', 'poda_tramos', 'poda_revisar', 'lineas', 'config', 'portal', 'termo_hist',
-  'veh_hist', 'inv', 'inv_hist', 'remitos', 'remitos_hist', 'destinatarios', 'avisos'];
+  'veh_hist', 'inv', 'inv_hist', 'remitos', 'remitos_hist', 'destinatarios', 'avisos', 'tct', 'tct_fotos'];
 
 function soloPrueba() {
   if (!ES_PRUEBA || firebaseConfig.projectId !== 'ot-cuadrillas-prueba') throw new Error('Esto solo funciona en el entorno de prueba.');

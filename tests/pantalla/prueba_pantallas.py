@@ -212,10 +212,6 @@ class PruebasDePantalla(unittest.TestCase):
         # recierres
         marco.locator('#fModo button', has_text='Recierres').click()
         marco.locator('#kLic', has_text=re.compile(r'^60$')).wait_for()
-        # listado de recierres: marcar una línea en el ranking
-        marco.locator('#rank input.marca').first.click()
-        self.assertRegex(marco.locator('#listaSub').inner_text(), r'^\d+ falla')
-        self.assertGreater(marco.locator('#listaTbl tbody tr').count(), 0)
         # el tema lo pone el portal
         p.click('.panel-nav [data-accion=tema]')
         marco.locator('html[data-tema=oscuro]').wait_for(state='attached')
@@ -665,6 +661,48 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertNotIn('Remitos históricos', tarjetas, 'Remitos históricos ahora se habilita uno por uno')
         self.ir(p, '#/sup/remito')
         self.assertIn('Sin acceso', p.inner_text('#panel-main'))
+
+    def test_trabajos_tct(self):
+        import base64
+        p = self.abrir()
+        self.ir(p, '#/sup/tct', '.tct-lista')
+        texto = p.inner_text('#panel-main')
+        self.assertIn('LÍNEA DEMO A', texto)
+        self.assertNotIn('E.T. DEMO', texto, 'por defecto solo los pendientes')
+        # Trabajo nuevo con una foto
+        p.click('[data-tct=nuevo]')
+        p.fill('[data-form=tct] [name=linea]', 'LÍNEA DEMO C')
+        p.fill('[data-form=tct] [name=ubicacion]', 'Apoyo 45')
+        p.fill('[data-form=tct] [name=descripcion]', 'Nido en ménsula fase superior')
+        p.fill('[data-form=tct] [name=maps]', '-31.5, -64.2')
+        png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANBgEBJ2bVUgAAAABJRU5ErkJggg==')
+        p.set_input_files('[data-tct-fotos]', files=[{'name': 'foto.png', 'mimeType': 'image/png', 'buffer': png}])
+        p.wait_for_selector('.tct-foto-form img')
+        p.click('[data-form=tct] [type=submit]')
+        p.wait_for_function("Object.values(window.__DB.tct).some(t => t.linea === 'LÍNEA DEMO C')")
+        nuevo = p.evaluate("Object.values(window.__DB.tct).find(t => t.linea === 'LÍNEA DEMO C')")
+        self.assertEqual(nuevo['tipo'], 'Nido', 'el tipo sale de la descripción')
+        self.assertEqual(nuevo['estado'], 'pendiente')
+        self.assertEqual(nuevo['maps'], 'https://www.google.com/maps?q=-31.5,-64.2')
+        self.assertEqual(len(nuevo['fotos']), 1)
+        self.assertEqual(len(p.evaluate('Object.keys(window.__DB.tct_fotos || {})')), 1)
+        # La foto se ve al abrir la línea
+        p.wait_for_selector('.tct-linea[open] .tct-foto img')
+        # Marcar realizado: desaparece de los pendientes y queda en Realizados
+        p.locator('.tct-linea[open] [data-tct=realizado]').first.click()
+        p.wait_for_function("Object.values(window.__DB.tct).find(t => t.linea === 'LÍNEA DEMO C').estado === 'realizado'")
+        p.select_option('[data-tct-filtro=estado]', 'realizado')
+        self.assertIn('LÍNEA DEMO C', p.inner_text('#panel-main'))
+
+    def test_trabajos_tct_permisos(self):
+        p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(p, '#/sup/tct', '.tct-lista')
+        self.assertEqual(p.locator('[data-tct=nuevo]').count(), 0, 'ver sí, cargar no')
+        self.assertEqual(p.locator('[data-tct=realizado]').count(), 0)
+        p.evaluate("window.__DB.usuarios.uS2.permisos = { habilitados: ['tctCargar'] }; window.__emitir();")
+        self.ir(p, '#/sup/tct', '.tct-lista')
+        self.assertEqual(p.locator('[data-tct=nuevo]').count(), 1)
+        self.assertEqual(p.locator('[data-tct=borrar]').count(), 0, 'borrar es solo del administrador')
 
     def test_tema_oscuro_se_recuerda(self):
         p = self.abrir()

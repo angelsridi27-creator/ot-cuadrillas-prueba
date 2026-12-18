@@ -473,3 +473,37 @@ test('tendencia del ΔT por punto', () => {
   assert.deepEqual(t[0].serie.map(s => s.dt), [10, 19.5]);
   assert.equal(t.find(p => p.punto === 'Seccionador').cambio, null);
 });
+
+describe('Trabajos con tensión (TcT)', () => {
+  test('tipo según el texto', () => {
+    assert.equal(L.tipoTct('APOYO 306RT NIDO MUY GRANDE'), 'Nido');
+    assert.equal(L.tipoTct('VANO 324-325 PODA CERCA'), 'Poda');
+    assert.equal(L.tipoTct('HILO (187)'), 'Hilo');
+    assert.equal(L.tipoTct('Ver fotos'), 'Otro');
+  });
+  test('agrupa por línea, filtra y ordena lo más nuevo primero', () => {
+    const lista = [
+      { linea: 'B', ubicacion: 'Apoyo 1', tipo: 'Nido', descripcion: 'nido', fecha: '2026-11-01', estado: 'pendiente' },
+      { linea: 'A', ubicacion: 'Vano 2-3', tipo: 'Poda', descripcion: 'poda cerca', fecha: '2026-10-01', estado: 'pendiente' },
+      { linea: 'B', ubicacion: 'Apoyo 9', tipo: 'Nido', descripcion: 'nido caído', fecha: '2026-12-01', estado: 'pendiente' },
+      { linea: 'B', ubicacion: 'Apoyo 4', tipo: 'Nido', descripcion: 'hecho', fecha: '2026-12-05', estado: 'realizado' }
+    ];
+    const g = L.agruparTct(lista, { estado: 'pendiente' });
+    assert.deepEqual(g.map(x => x.linea), ['A', 'B']);
+    assert.deepEqual(g[1].items.map(i => i.ubicacion), ['Apoyo 9', 'Apoyo 1']);
+    assert.equal(L.agruparTct(lista, { estado: '' })[1].items.length, 3);
+    assert.equal(L.agruparTct(lista, { q: 'caido', estado: 'pendiente' })[0].items[0].ubicacion, 'Apoyo 9');
+    assert.equal(L.agruparTct(lista, { tipo: 'Poda', estado: 'pendiente' }).length, 1);
+  });
+  test('link de Maps: link o coordenadas', () => {
+    assert.equal(L.linkMapsTct('-31.766562, -62.609390'), 'https://www.google.com/maps?q=-31.766562,-62.609390');
+    assert.equal(L.linkMapsTct('https://maps.app.goo.gl/abc'), 'https://maps.app.goo.gl/abc');
+    assert.equal(L.linkMapsTct('javascript:alert(1)'), '');
+    assert.equal(L.linkMapsTct(''), '');
+  });
+  test('quien carga TcT también los ve; cargar es uno por uno', () => {
+    assert.equal(L.puedeVer({}, 'tct', false), true);
+    assert.equal(L.puedeVer({}, 'tctCargar', false), false);
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['tctCargar'], ocultos: ['tct'] } }, 'tct', false), true);
+  });
+});

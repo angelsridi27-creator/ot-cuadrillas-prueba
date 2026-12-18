@@ -21,6 +21,7 @@ import { supCalidad } from './calidad.js';
 import { supDemo } from './demo.js';
 import { supLicencias } from './licencias.js';
 import { supFrancos } from './francos.js';
+import { supTct } from './tct.js';
 import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
 
@@ -76,7 +77,8 @@ function vistaSupervisor(seccion, id = '') {
     { id: 'reclamos', titulo: 'Reclamos', items: [
       ...(puede('mapa') ? [['mapa', 'Mapa de reclamos']] : []),
       ...(puede('peligrosa') ? [{ sub: 'poda', titulo: 'Poda peligrosa', items: [['peligrosa', 'Vanos peligrosos']] }] : []),
-      ...(puede('termo') ? [['termo', 'Puntos calientes']] : [])] },
+      ...(puede('termo') ? [['termo', 'Puntos calientes']] : []),
+      ...(puede('tct') ? [['tct', 'Trabajos con tensión (TcT)']] : [])] },
     // Trabajos que hacen empresas privadas (por ahora, la certificación de poda)
     { id: 'privados', titulo: 'Privados', items: [
       ...(puede('avance') ? [['avance', 'Porcentaje de avance de poda']] : [])] },
@@ -200,6 +202,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'peligrosa') return supPeligrosa();
   if (seccion === 'mapa') return supMapa();
   if (seccion === 'termo') return supTermo(id);
+  if (seccion === 'tct') return supTct();
   if (seccion === 'vehiculos') return supVehiculos(id);
   if (seccion === 'avance') return supAvance();
   if (seccion === 'planillas') return supPlanillas();
@@ -217,6 +220,7 @@ const DESC_SECCION = {
   peligrosa: 'Vanos con poda peligrosa por línea.',
   avance: 'Porcentaje de avance de la poda por línea.',
   termo: 'Puntos calientes de las termografías y su estado.',
+  tct: 'Trabajos que la cuadrilla de TcT puede hacer sin cero tensión: nidos, poda cerca, hilos.',
   inv: 'Todas las herramientas, con su ficha, estado e historial.',
   cargo: 'Qué herramientas tiene cada persona, depósito o taller.',
   afuera: 'Herramientas fuera de RAT y las que esperan reparación.',

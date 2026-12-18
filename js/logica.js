@@ -342,7 +342,8 @@ export const PERMISOS_PANEL = [
   { grupo: 'Cuadrillas', items: [['ots', 'OT emitidas'], ['emitir', 'Emitir OT'], ['privada', 'Poda privada'], ['mis', 'Vista cuadrilla']] },
   { grupo: 'Planillas', items: [['planillasAdmin', 'Administrar planillas (agregar, editar, borrar)']] },
   { grupo: 'Configuración', items: [['usuarios', 'Usuarios'], ['colores', 'Colores'], ['opciones', 'Opciones'], ['registro', 'Registro de actividad (quién hizo qué)']] },
-  { grupo: 'Reclamos', items: [['mapa', 'Mapa de reclamos'], ['peligrosa', 'Poda peligrosa · Vanos peligrosos'], ['termo', 'Puntos calientes']] },
+  { grupo: 'Reclamos', items: [['mapa', 'Mapa de reclamos'], ['peligrosa', 'Poda peligrosa · Vanos peligrosos'], ['termo', 'Puntos calientes'],
+    ['tct', 'Trabajos TcT (ver)'], ['tctCargar', 'Cargar trabajos TcT y marcarlos realizados']] },
   { grupo: 'Privados', items: [['avance', 'Porcentaje de avance de poda']] },
   { grupo: 'Vehículos', items: [['vehiculos', 'Vehículos']] },
   { grupo: 'Herramientas y pañol', items: [['inventario', 'Inventario (herramientas, a cargo de, afuera)'], ['pertigas', 'Pértigas'], ['panol', 'Stock del pañol'], ['remitosHist', 'Remitos históricos'], ['remitos', 'Emitir remitos (registra en las planillas)']] },
@@ -352,7 +353,7 @@ export const PERMISOS_PANEL = [
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
-export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar'];
+export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar', 'tctCargar'];
 // Por ahora solo el administrador (no se pueden habilitar a nadie más; las reglas de la base también lo frenan)
 export const PERMISOS_SOLO_ADMIN = ['francosCargar'];
 
@@ -368,6 +369,8 @@ export function puedeVer(perfil, clave, dueno) {
   const habilitados = (perfil && perfil.permisos && perfil.permisos.habilitados) || [];
   // Quien puede cargar licencias y francos también las ve
   if (clave === 'francos' && habilitados.includes('francosCargar')) return true;
+  // Quien carga trabajos TcT también los ve
+  if (clave === 'tct' && habilitados.includes('tctCargar')) return true;
   if (PERMISOS_OPT_IN.includes(clave)) return habilitados.includes(clave);
   const ocultos = (perfil && perfil.permisos && perfil.permisos.ocultos) || [];
   return !ocultos.includes(clave);
@@ -885,4 +888,61 @@ export function tendenciaDT(filas) {
     const n = p.serie.length, ult = p.serie[n - 1];
     return { ...p, ultimo: ult.dt, ultimaFecha: ult.f, pend: ult.pend, cambio: n > 1 ? Math.round((ult.dt - p.serie[0].dt) * 10) / 10 : null };
   }).sort((a, b) => (b.cambio ?? -1e9) - (a.cambio ?? -1e9) || b.ultimo - a.ultimo);
+}
+
+// ---------------- Trabajos con tensión (TcT) ----------------
+// Trabajos pendientes que la cuadrilla de TcT puede hacer sin pedir cero tensión (antes, el Word "PARA TcT").
+
+export const TIPOS_TCT = [
+  { id: 'Nido', color: '#8A5300', fondo: '#FFF0D6' },
+  { id: 'Poda', color: '#0B5D44', fondo: '#E3F3EA' },
+  { id: 'Hilo', color: '#1F5FA8', fondo: '#E4EEFA' },
+  { id: 'Otro', color: '#53625C', fondo: '#ECEFED' }
+];
+
+/** Tipo de trabajo según el texto (nido, poda, hilo u otro). */
+export function tipoTct(texto) {
+  const t = String(texto || '').toUpperCase();
+  if (t.includes('NIDO')) return 'Nido';
+  if (t.includes('PODA') || t.includes('ARBOL') || t.includes('ÁRBOL')) return 'Poda';
+  if (t.includes('HILO')) return 'Hilo';
+  return 'Otro';
+}
+
+const sinTildes = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Texto de búsqueda de un trabajo TcT. */
+export function textoTct(t) {
+  return sinTildes([t.linea, t.ubicacion, t.tipo, t.descripcion, t.realizado && t.realizado.obs].filter(Boolean).join(' '));
+}
+
+/**
+ * Agrupa los trabajos por línea (o E.T.), con los filtros de la pantalla.
+ * @param {Array<{linea: string, estado?: string, tipo?: string, fecha?: string}>} lista
+ * @param {{q?: string, estado?: string, tipo?: string}} f  estado: pendiente | realizado | '' (todos)
+ */
+export function agruparTct(lista, f = {}) {
+  const q = sinTildes(f.q || '').trim();
+  const filtrados = lista.filter(t => (!f.estado || (t.estado || 'pendiente') === f.estado)
+    && (!f.tipo || t.tipo === f.tipo) && (!q || textoTct(t).includes(q)));
+  /** @type {Map<string, any[]>} */
+  const grupos = new Map();
+  filtrados.forEach(t => {
+    const k = String(t.linea || 'Sin línea').trim();
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(t);
+  });
+  // Dentro de cada línea, lo más nuevo primero; las líneas, por nombre
+  return [...grupos.entries()]
+    .map(([linea, items]) => ({ linea, items: items.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || ''))) }))
+    .sort((a, b) => a.linea.localeCompare(b.linea, 'es'));
+}
+
+/** Link de Google Maps a partir de lo que se pegue: un link o "lat, lon". Devuelve '' si no sirve. */
+export function linkMapsTct(texto) {
+  const t = String(texto || '').trim();
+  if (!t) return '';
+  const m = t.match(/^(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)$/);
+  if (m) return `https://www.google.com/maps?q=${m[1]},${m[2]}`;
+  return /^https:\/\/[\w.-]+\.[a-z]{2,}\//i.test(t) ? t.slice(0, 300) : '';
 }

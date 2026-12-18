@@ -4,12 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
-  { version: '1.37.2', fecha: '2026-12-17', nombre: 'Listado de recierres por línea', cambios: [
-    { para: 'sup', txt: 'Licencias y recierres, vista Recierres: nueva casilla en el ranking para marcar líneas (por ejemplo, todos los tramos de un corredor) y un "Listado de recierres" con una fila por falla, las distancias de las dos puntas, el vano y la causa. Se puede copiar o bajar en CSV.' },
-    { para: 'sup', txt: 'Los recierres sin vano se ubican con la distancia informada, y las dos puntas de una misma falla cuentan una sola vez, en el tramo que da la punta más cercana (requiere la versión nueva de Alertas.gs del tablero).' }
-  ] },
-  { version: '1.37.1', fecha: '2026-12-17', nombre: 'Correcciones en Licencias y recierres', cambios: [
-    { para: 'sup', txt: 'Licencias y recierres: el titular escribe bien los nombres de las estaciones después del guion ("Ausonia – Las Playas") y la Metodología describe la escala de colores actual (de ámbar claro a rojo oscuro).' }
+  { version: '1.38.0', fecha: '2026-12-18', nombre: 'Trabajos con tensión (TcT)', cambios: [
+    { para: 'sup', txt: 'Reclamos → Trabajos con tensión (TcT): lo que estaba en el Word "PARA TcT", por línea o E.T., con fotos, ubicación en Google Maps y filtros. Quien tenga el permiso puede cargar trabajos nuevos (con fotos, desde el celular) y marcarlos realizados.' },
+    { para: 'admin', txt: 'Permisos nuevos en Reclamos: "Trabajos TcT (ver)" y "Cargar trabajos TcT" (uno por uno). Necesita las reglas v18.' }
   ] },
   { version: '1.37.0', fecha: '2026-12-17', nombre: 'Un solo número por remito', cambios: [
     { para: 'sup', txt: 'Cada remito tiene un solo número, NNNN-AA y correlativo por año (el primero de 2027 es el 0001-27), aunque lleve varias herramientas. Ese número va en la columna "Nombre PDF" de los movimientos del inventario y es el nombre del PDF que se baja.' }

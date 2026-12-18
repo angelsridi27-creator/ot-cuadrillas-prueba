@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.38.1', fecha: '2026-12-18', nombre: 'Fotos TcT más grandes', cambios: [
+    { para: 'sup', txt: 'Trabajos TcT: al tocar una foto se ve ocupando toda la pantalla.' }
+  ] },
   { version: '1.38.0', fecha: '2026-12-18', nombre: 'Trabajos con tensión (TcT)', cambios: [
     { para: 'sup', txt: 'Reclamos → Trabajos con tensión (TcT): lo que estaba en el Word "PARA TcT", por línea o E.T., con fotos, ubicación en Google Maps y filtros. Quien tenga el permiso puede cargar trabajos nuevos (con fotos, desde el celular) y marcarlos realizados.' },
     { para: 'admin', txt: 'Permisos nuevos en Reclamos: "Trabajos TcT (ver)" y "Cargar trabajos TcT" (uno por uno). Necesita las reglas v18.' }

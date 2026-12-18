@@ -985,5 +985,5 @@ button.kpi-portal:hover { border-color: var(--c, var(--borde)); }
 .form-tct .ancho { grid-column: 1 / -1; }
 .form-tct .fila-botones input { flex: 1; min-width: 200px; }
 .tct-visor { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.82); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
-.tct-visor img { max-width: 100%; max-height: calc(100vh - 90px); object-fit: contain; border-radius: 8px; }
+.tct-visor img { width: min(100%, 1400px); height: calc(100vh - 90px); object-fit: contain; border-radius: 8px; image-rendering: auto; }
 @media (max-width: 760px) { .tct-item { grid-template-columns: 1fr; } .tct-fotos { max-width: none; } .tct-foto { width: 88px; height: 88px; } }

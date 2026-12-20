@@ -450,15 +450,15 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertNotIn('avance', p.inner_text('.panel-nav [data-grupo=reclamos]').lower())
 
     def test_inicio(self):
-        # Al entrar, el supervisor ve la bienvenida, el clima con avisos y los accesos según sus permisos
+        # Al entrar, el supervisor ve la bienvenida, el pronóstico (sin recomendaciones) y los accesos según sus permisos
         p = self.abrir()
         p.goto(self.base); p.wait_for_selector('.inicio-hero')
         self.assertIn('#/sup/inicio', p.url)
         p.wait_for_selector('.clima-dia')
         clima = p.inner_text('#inicio-clima')
         self.assertIn('27°', clima)
-        self.assertIn('Tormenta eléctrica', clima)          # mañana: tormenta → aviso rojo
-        self.assertEqual(p.locator('.clima-rojo').count(), 1)
+        self.assertIn('tormenta eléctrica', clima)          # mañana: el pronóstico se muestra
+        self.assertEqual(p.locator('.clima-rojo, .clima-aviso').count(), 0, 'sin recomendaciones para el trabajo')
         self.assertEqual(p.locator('.inicio-acceso').count(), 6)
         p.click('.inicio-acceso >> text=Emitir OT'); p.wait_for_url('**/#/sup/emitir')
         # Un supervisor sin el permiso de remitos no ve ese acceso

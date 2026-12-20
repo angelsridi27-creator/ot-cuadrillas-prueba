@@ -705,28 +705,18 @@ export const TIEMPO_WMO = {
   85: 'Nevadas leves', 86: 'Nevadas fuertes', 95: 'Tormenta eléctrica', 96: 'Tormenta con granizo', 99: 'Tormenta fuerte con granizo'
 };
 
-/** Límites para avisar en el trabajo en línea */
-export const LIMITES_CLIMA = { rafaga: 50, viento: 40, calor: 35, frio: 0, lluvia: 70 };
-
 /**
- * Arma el resumen del clima a partir de la respuesta de Open-Meteo, con los avisos para trabajo en altura.
+ * Arma el resumen del clima a partir de la respuesta de Open-Meteo (solo el pronóstico, sin recomendaciones).
  * @param {any} r  respuesta de api.open-meteo.com/v1/forecast (current + daily de 2 días)
- * @returns {{ahora: {temp: number, texto: string, codigo: number}, dias: {fecha: string, max: number, min: number, texto: string, codigo: number, lluvia: number, viento: number, rafaga: number, avisos: {nivel: 'rojo'|'amarillo', texto: string}[]}[]} | null}
+ * @returns {{ahora: {temp: number, texto: string, codigo: number}, dias: {fecha: string, max: number, min: number, texto: string, codigo: number, lluvia: number, viento: number, rafaga: number}[]} | null}
  */
 export function resumenClima(r) {
   if (!r || !r.daily || !Array.isArray(r.daily.time) || !r.daily.time.length) return null;
-  const d = r.daily, L = LIMITES_CLIMA;
+  const d = r.daily;
   const dias = d.time.map((fecha, i) => {
     const codigo = d.weather_code[i], max = d.temperature_2m_max[i], min = d.temperature_2m_min[i];
     const viento = d.wind_speed_10m_max[i], rafaga = d.wind_gusts_10m_max[i], lluvia = d.precipitation_probability_max[i] ?? 0;
-    /** @type {{nivel: 'rojo'|'amarillo', texto: string}[]} */
-    const avisos = [];
-    if (codigo >= 95) avisos.push({ nivel: 'rojo', texto: 'Tormenta eléctrica: no trabajar en altura' });
-    if (rafaga >= L.rafaga || viento >= L.viento) avisos.push({ nivel: rafaga >= L.rafaga + 20 ? 'rojo' : 'amarillo', texto: `Viento fuerte (ráfagas de ${Math.round(rafaga)} km/h)` });
-    if (max >= L.calor) avisos.push({ nivel: 'amarillo', texto: `Calor extremo (${Math.round(max)}°): hidratación y pausas` });
-    if (min <= L.frio) avisos.push({ nivel: 'amarillo', texto: `Helada (${Math.round(min)}°)` });
-    if (lluvia >= L.lluvia && codigo < 95) avisos.push({ nivel: 'amarillo', texto: `Probable lluvia (${lluvia}%)` });
-    return { fecha, max, min, codigo, texto: TIEMPO_WMO[codigo] || '—', lluvia, viento, rafaga, avisos };
+    return { fecha, max, min, codigo, texto: TIEMPO_WMO[codigo] || '—', lluvia, viento, rafaga };
   });
   const c = r.current || {};
   const codigo = c.weather_code ?? dias[0].codigo;

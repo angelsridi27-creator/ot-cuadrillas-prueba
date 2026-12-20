@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.38.4', fecha: '2026-12-20', nombre: 'Clima sin recomendaciones', cambios: [
+    { para: 'sup', txt: 'Inicio: el clima muestra solo el pronóstico de hoy y mañana. Se sacaron los avisos y recomendaciones para el trabajo.' }
+  ] },
   { version: '1.38.3', fecha: '2026-12-20', nombre: 'Scripts en un proyecto aparte', cambios: [
     { para: 'admin', txt: 'Remitos y alta de usuarios usan la dirección nueva del proyecto "Portal · Scripts", que vive fuera de la planilla APP_Poda y solo atiende pedidos con sesión iniciada.' }
   ] },

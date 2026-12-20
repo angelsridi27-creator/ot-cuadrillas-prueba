@@ -121,16 +121,11 @@ function climaHtml(g) {
   const [hoy, man] = c.dias;
   const hace = Math.round((Date.now() - g.guardado) / 60000);
   const viejo = hace > 120 ? ` · datos de hace ${hace >= 1440 ? Math.round(hace / 1440) + ' d' : Math.round(hace / 60) + ' h'}` : '';
-  const avisos = (d, siNada) => d.avisos.length
-    ? `<ul class="clima-avisos">${d.avisos.map(a => `<li class="clima-aviso clima-${a.nivel}">${esc(a.texto)}</li>`).join('')}</ul>`
-    : `<div class="cl-ok">${siNada}</div>`;
   return `<div class="cl-ahora">${iconoTiempo(c.ahora.codigo)}
       <div><div class="cl-temp">${Math.round(c.ahora.temp)}°</div><div class="gris chico">${esc(c.ahora.texto)}</div></div>
       <div class="cl-hoy">Hoy<br><span class="mono">${Math.round(hoy.min)}° / ${Math.round(hoy.max)}°</span></div></div>
-    <div class="clima-dia">${avisos(hoy, 'Hoy sin alertas para trabajo en línea')}</div>
     ${man ? `<div class="cl-sep"></div>
-    <div class="clima-dia"><div class="cl-man"><span>Mañana · ${esc(DIA_CORTO.format(new Date(man.fecha + 'T12:00')))} · ${esc(man.texto.toLowerCase())}</span><span class="mono">${Math.round(man.min)}° / ${Math.round(man.max)}°</span></div>
-      ${avisos(man, 'Sin alertas')}</div>` : ''}
+    <div class="clima-dia"><div class="cl-man"><span>Mañana · ${esc(DIA_CORTO.format(new Date(man.fecha + 'T12:00')))} · ${esc(man.texto.toLowerCase())}</span><span class="mono">${Math.round(man.min)}° / ${Math.round(man.max)}°</span></div></div>` : ''}
     <p class="cl-fuente">Viento hasta ${Math.round(hoy.rafaga)} km/h · lluvia ${hoy.lluvia}% · Open-Meteo${viejo}</p>`;
 }
 

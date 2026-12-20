@@ -53,11 +53,11 @@ export const URL_PLANILLA_FRANCOS = 'https://docs.google.com/spreadsheets/d/1irU
 // Web app de Apps Script (planilla APP_Poda) que cambia contraseñas, elimina usuarios y emite remitos.
 // Es la misma dirección que usa la app de poda para las fotos. En el entorno de prueba no se usa:
 // escribe en las planillas y en la base reales.
-export const URL_ADMIN_USUARIOS = ES_PRUEBA ? '' : 'https://script.google.com/macros/s/AKfycbz0IMl0nAI7lY8rtjzImtL0_URi38BNl3EETrYz1XiPKWCrdMZiMpM_PG4kfoh53UQ4CQ/exec';
+export const URL_ADMIN_USUARIOS = ES_PRUEBA ? '' : 'https://script.google.com/macros/s/AKfycbyEENHr2p1Uy2BOeveacSKJrE75Q9xxh7RBlOMx2z6uqlJkuhqKLCpLLYLArDoH8fFI/exec';
 
 // Nombre de la app y firma
 export const TITULO_APP = 'Portal de Mantenimiento · CBA';
 export const NOMBRE_DUENO = 'Angel Sridi';
 export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 
-export const VERSION_APP = '1.38.2';
+export const VERSION_APP = '1.38.3';

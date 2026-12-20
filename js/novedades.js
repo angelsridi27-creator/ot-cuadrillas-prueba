@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.38.3', fecha: '2026-12-20', nombre: 'Scripts en un proyecto aparte', cambios: [
+    { para: 'admin', txt: 'Remitos y alta de usuarios usan la dirección nueva del proyecto "Portal · Scripts", que vive fuera de la planilla APP_Poda y solo atiende pedidos con sesión iniciada.' }
+  ] },
   { version: '1.38.2', fecha: '2026-12-20', nombre: 'Tablero de licencias solo como link', cambios: [
     { para: 'sup', txt: 'Se saca la sección "Licencias y recierres" de adentro del portal. El tablero se sigue abriendo desde el menú: "Tablero de licencias ↗".' }
   ] },

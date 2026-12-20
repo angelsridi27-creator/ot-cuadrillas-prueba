@@ -348,7 +348,7 @@ export const PERMISOS_PANEL = [
   { grupo: 'Vehículos', items: [['vehiculos', 'Vehículos']] },
   { grupo: 'Herramientas y pañol', items: [['inventario', 'Inventario (herramientas, a cargo de, afuera)'], ['pertigas', 'Pértigas'], ['panol', 'Stock del pañol'], ['remitosHist', 'Remitos históricos'], ['remitos', 'Emitir remitos (registra en las planillas)']] },
   { grupo: 'Personal', items: [['francos', 'Ver licencias, francos y 63o del personal'], ['francosCargar', 'Cargar licencias, francos, 63o y feriados']] },
-  { grupo: 'Otros', items: [['appPoda', 'App de poda'], ['licencias', 'Licencias y recierres']] }
+  { grupo: 'Otros', items: [['appPoda', 'App de poda'], ['licencias', 'Tablero de licencias (link)']] }
 ];
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */

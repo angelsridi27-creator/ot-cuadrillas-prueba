@@ -195,36 +195,6 @@ class PruebasDePantalla(unittest.TestCase):
                 self.assertGreater(len(texto.strip()), 20)
         self.assertEqual(p.locator('a[href="#/sup/demo"]').count(), 0, 'Datos de demostración no debe estar en el portal real')
 
-    def test_licencias_y_recierres(self):
-        p = self.abrir()
-        self.ir(p, '#/sup/licencias')
-        marco = p.frame_locator('iframe.licencias-marco')
-        marco.locator('#rank tbody tr').first.wait_for(timeout=15000)
-        self.assertIn('Tablero de licencias', p.inner_text('.panel-nav'), 'Tiene que seguir el acceso al tablero anterior')
-        self.assertEqual(p.locator('#panel-main a[href*="script.google.com"]').count(), 1)
-        # 240 licencias ubicadas; la de una traza que no está en el portal queda sin ubicar
-        self.assertEqual(marco.locator('#kLic').inner_text(), '241')
-        self.assertIn('1 licencias del período no se pudieron ubicar', marco.locator('#unm summary').inner_text())
-        self.assertGreater(marco.locator('#map path.ln').count(), 100)
-        # el marco toma el alto de su contenido (sin una segunda barra de desplazamiento)
-        alto = p.evaluate("document.querySelector('iframe.licencias-marco').getBoundingClientRect().height")
-        self.assertGreater(alto, 900)
-        # recierres
-        marco.locator('#fModo button', has_text='Recierres').click()
-        marco.locator('#kLic', has_text=re.compile(r'^60$')).wait_for()
-        # listado de recierres: marcar una línea en el ranking
-        marco.locator('#rank input.marca').first.click()
-        self.assertRegex(marco.locator('#listaSub').inner_text(), r'^\d+ falla')
-        self.assertGreater(marco.locator('#listaTbl tbody tr').count(), 0)
-        # el tema lo pone el portal
-        p.click('.panel-nav [data-accion=tema]')
-        marco.locator('html[data-tema=oscuro]').wait_for(state='attached')
-        # otras vistas del tablero
-        for v in ('evolucion', 'grilla', 'comparar', 'metodologia'):
-            marco.locator(f'#tabs a[href="#{v}"]').click()
-            p.wait_for_timeout(150)
-            self.assertTrue(marco.locator(f'#v-{v}').is_visible(), v)
-
     def _cargar_francos(self, p):
         """Pone en el simulador dos meses de la planilla de licencias (datos inventados)."""
         datos = (SIM / 'francos-demo.json').read_text(encoding='utf-8')

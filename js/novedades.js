@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.38.2', fecha: '2026-12-20', nombre: 'Tablero de licencias solo como link', cambios: [
+    { para: 'sup', txt: 'Se saca la sección "Licencias y recierres" de adentro del portal. El tablero se sigue abriendo desde el menú: "Tablero de licencias ↗".' }
+  ] },
   { version: '1.38.1', fecha: '2026-12-18', nombre: 'Fotos TcT más grandes', cambios: [
     { para: 'sup', txt: 'Trabajos TcT: al tocar una foto se ve ocupando toda la pantalla.' }
   ] },

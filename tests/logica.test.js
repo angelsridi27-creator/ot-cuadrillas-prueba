@@ -494,6 +494,7 @@ describe('Trabajos con tensión (TcT)', () => {
     assert.equal(L.puedeVer({}, 'tctCargar', false), false);
     assert.equal(L.puedeVer({}, 'flujo', false), false);
     assert.equal(L.puedeVer({}, 'ubicacion', false), false);
+    assert.equal(L.puedeVer({}, 'clima', false), false);
     const H = 3600000, t0 = 100 * H, con = (n24, fallas24, ms = t0 - H) => ({ ms, script: { tareas: [{ funcion: 'f', n24, fallas24 }] } });
     const sal = (c, e = null) => L.saludScript('f', 48, c, e, t0).nivel;
     assert.equal(sal(con(48, 0)), 'ok');

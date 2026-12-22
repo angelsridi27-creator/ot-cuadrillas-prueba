@@ -23,6 +23,7 @@ import { supFrancos } from './francos.js';
 import { supTct } from './tct.js';
 import { supFlujo } from './flujo.js';
 import { supUbicacion } from './ubicacion.js';
+import { supClima } from './clima.js';
 import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
 
@@ -34,6 +35,7 @@ const ICONOS_NAV = {
   recordatorios: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
   cuadrillas: 'M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01',
   ubicacion: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
+  clima: 'M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5',
   reclamos: 'M9 3 3 6v15l6-3 6 3 6-3V3l-6 3zM9 3v15M15 6v15',
   privados: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   vehiculos: 'M3 13l2-6h11l3 6v5H3zM7.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4M16.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
@@ -77,6 +79,7 @@ function vistaSupervisor(seccion, id = '') {
       ...(S.config.tachadoPodaPrivada && puede('privada') ? [['privada', `Poda privada${S.nRevisar ? ' · ' + S.nRevisar : ''}`]] : []),
       ...(puede('mis') ? [['#/mis', 'Vista cuadrilla']] : [])] },
     ...(puede('ubicacion') ? [{ id: 'ubicacion', solo: ['ubicacion', 'Ubicación de cuadrillas'], items: [] }] : []),
+    ...(puede('clima') ? [{ id: 'clima', solo: ['clima', 'Clima sobre las líneas'], items: [] }] : []),
     { id: 'reclamos', titulo: 'Reclamos', items: [
       ...(puede('mapa') ? [['mapa', 'Mapa de reclamos']] : []),
       ...(puede('peligrosa') ? [{ sub: 'poda', titulo: 'Poda peligrosa', items: [['peligrosa', 'Vanos peligrosos']] }] : []),
@@ -207,6 +210,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'tct') return supTct();
   if (seccion === 'flujo') return supFlujo();
   if (seccion === 'ubicacion') return supUbicacion();
+  if (seccion === 'clima') return supClima();
   if (seccion === 'vehiculos') return supVehiculos(id);
   if (seccion === 'avance') return supAvance();
   if (seccion === 'planillas') return supPlanillas();

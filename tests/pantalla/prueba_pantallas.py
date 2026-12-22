@@ -21,11 +21,14 @@ Variables opcionales:
 import functools
 import json
 import http.server
+import math
 import os
 import re
 import threading
+import time
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import sync_playwright
 
@@ -41,7 +44,28 @@ CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
                          'wind_gusts_10m_max': [35, 62]}}
 SECCIONES = ['inicio', 'ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo', 'ubicacion']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo', 'ubicacion', 'clima']
+
+
+def _clima_provincia(url):
+    """Pronóstico de mentira para el mapa: un frente que cruza la provincia de sudoeste a nordeste."""
+    q = parse_qs(urlparse(url).query)
+    lats, lons = [[float(x) for x in q[k][0].split(',')] for k in ('latitude', 'longitude')]
+    horas = int(q['forecast_hours'][0])
+    t0 = int(time.time() // 3600) * 3600
+    salida = []
+    for la, lo in zip(lats, lons):
+        s = .6 * (lo + 65.85) / 4.15 + .8 * (la + 35.05) / 5.6
+        d = [s - .2 - h * .03 for h in range(horas)]
+        e = [math.exp(-x * x / .03) for x in d]
+        atras = [1 / (1 + math.exp(x / .05)) for x in d]
+        salida.append({'latitude': la, 'longitude': lo, 'hourly': {
+            'time': [t0 + h * 3600 for h in range(horas)],
+            'temperature_2m': [round(31 - 9 * a + (la + 32) * .8, 1) for a in atras],
+            'precipitation': [round(9 * x, 1) for x in e], 'weather_code': [95 if x > .7 else 61 if x > .2 else 1 for x in e],
+            'wind_speed_10m': [round(12 + 30 * x, 1) for x in e], 'wind_gusts_10m': [round(22 + 55 * x, 1) for x in e],
+            'wind_direction_10m': [round(20 + 190 * a) for a in atras]}})
+    return salida
 
 
 def _licencias_falsas():
@@ -109,6 +133,8 @@ class PruebasDePantalla(unittest.TestCase):
                               r'./tests/pantalla/simulador/firebase-\1.js', html)
                 return route.fulfill(body=html, content_type='text/html; charset=utf-8')
             return route.continue_()
+        if 'leaflet' in url and os.environ.get('LEAFLET_LOCAL'):   # el mapa de verdad, para sacar capturas sin internet
+            return route.fulfill(path=os.path.join(os.environ['LEAFLET_LOCAL'], url.rsplit('/', 1)[1]))
         if 'leaflet' in url and url.endswith('.js'):
             return route.fulfill(body=_js('leaflet.js'), content_type='text/javascript')
         if 'leaflet' in url and url.endswith('.css'):
@@ -122,6 +148,8 @@ class PruebasDePantalla(unittest.TestCase):
         if url.startswith('https://fonts.googleapis.com/') or url.startswith('https://fonts.gstatic.com/'):   # tipografía: sin red
             return route.fulfill(body='', content_type='text/css')
         if url.startswith('https://api.open-meteo.com/'):   # clima de mentira para la pantalla de inicio
+            if 'forecast_hours' in url:   # el de toda la provincia
+                return route.abort() if self.sin_clima else route.fulfill(body=json.dumps(_clima_provincia(url)), content_type='application/json')
             return route.fulfill(body=json.dumps(CLIMA_FALSO), content_type='application/json')
         if url.startswith('https://script.google.com/macros/') and 'datos=1' in url:   # datos del tablero de licencias
             return route.fulfill(body=json.dumps(_licencias_falsas()), content_type='application/json')
@@ -156,6 +184,7 @@ class PruebasDePantalla(unittest.TestCase):
     def setUp(self):
         self.errores = []
         self.prohibidos = []
+        self.sin_clima = False
 
     def tearDown(self):
         self.assertEqual(self.errores, [], 'La página tuvo errores de JavaScript')
@@ -468,6 +497,40 @@ class PruebasDePantalla(unittest.TestCase):
         p.wait_for_selector('[data-ub-inicio] .ub-tarjeta')
         self.ir(sup, '#/sup/inicio')
         self.assertEqual(sup.locator('[data-ub-inicio]').count(), 0)
+
+    def test_clima_sobre_las_lineas(self):
+        sup = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(sup, '#/sup/clima')
+        self.assertIn('no tiene acceso', sup.inner_text('#panel-main'))
+        p = self.abrir()
+        self.ir(p, '#/sup/clima')
+        p.wait_for_selector('[data-cl-linea]')
+        self.assertIn('Toda la red', p.inner_text('[data-cl-panel]'))
+        # Tocar una línea de la lista muestra sus datos; cerrar vuelve al resumen
+        nombre = p.inner_text('[data-cl-linea] span')
+        p.click('[data-cl-linea]')
+        self.assertEqual(p.inner_text('.cl-cab h2'), nombre)
+        self.assertIn('Ráfaga máxima', p.inner_text('.cl-viene'))
+        p.click('[data-cl-cerrar]')
+        # Cambiar la hora y la capa
+        antes = p.inner_text('[data-cl-hora]')
+        p.locator('[data-cl-rango]').press('ArrowRight')
+        self.assertNotEqual(p.inner_text('[data-cl-hora]'), antes)
+        p.click('[data-cl-capa=tmp]')
+        self.assertEqual(p.get_attribute('[data-cl-capa=tmp]', 'aria-pressed'), 'true')
+        self.assertIn('°', p.inner_text('[data-cl-linea] b'))
+        p.click('[data-cl-play]')
+        self.assertEqual(p.get_attribute('[data-cl-play]', 'aria-label'), 'Pausar')
+        # Al volver usa el pronóstico guardado, aunque no haya conexión; sin nada guardado, avisa
+        self.sin_clima = True
+        p.reload()
+        p.wait_for_selector('[data-cl-linea]')
+        p.evaluate("localStorage.removeItem('climaProvincia')")
+        p.reload()
+        p.wait_for_selector('.cl-espera[role=alert] button')
+        self.sin_clima = False
+        p.click('.cl-espera button')
+        p.wait_for_selector('[data-cl-linea]')
 
     def test_novedades(self):
         # Supervisor: la primera vez solo se anota la versión, sin aviso

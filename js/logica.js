@@ -339,7 +339,7 @@ export function podaPeligrosaDe(tramos) {
 
 /** Partes del panel que el dueño puede sacarle a un supervisor (por defecto ve todo). */
 export const PERMISOS_PANEL = [
-  { grupo: 'Cuadrillas', items: [['ots', 'OT emitidas'], ['emitir', 'Emitir OT'], ['privada', 'Poda privada'], ['mis', 'Vista cuadrilla']] },
+  { grupo: 'Cuadrillas', items: [['ots', 'OT emitidas'], ['emitir', 'Emitir OT'], ['privada', 'Poda privada'], ['mis', 'Vista cuadrilla'], ['ubicacion', 'Ubicación de cuadrillas (según las licencias)']] },
   { grupo: 'Planillas', items: [['planillasAdmin', 'Administrar planillas (agregar, editar, borrar)']] },
   { grupo: 'Configuración', items: [['usuarios', 'Usuarios'], ['colores', 'Colores'], ['opciones', 'Opciones'], ['registro', 'Registro de actividad (quién hizo qué)'], ['flujo', 'Flujo de la información (en vivo)']] },
   { grupo: 'Reclamos', items: [['mapa', 'Mapa de reclamos'], ['peligrosa', 'Poda peligrosa · Vanos peligrosos'], ['termo', 'Puntos calientes'],
@@ -353,7 +353,7 @@ export const PERMISOS_PANEL = [
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
-export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar', 'tctCargar', 'flujo'];
+export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar', 'tctCargar', 'flujo', 'ubicacion'];
 // Por ahora solo el administrador (no se pueden habilitar a nadie más; las reglas de la base también lo frenan)
 export const PERMISOS_SOLO_ADMIN = ['francosCargar'];
 
@@ -996,4 +996,29 @@ export function saludReclamos(tecnico, ahora) {
   // La revisión llega cada hora: hasta 5 h puede ser una corrida salteada
   if (horas >= 5) return { nivel: 'aviso', corto: `Atrasado: ${horas} h`, texto: `Corrió por última vez el ${cuando} y tendría que hacerlo cada hora.` };
   return { nivel: 'ok', corto: '', texto: `Funciona bien: última corrida el ${cuando}.` };
+}
+
+// ---------------- Ubicación de cuadrillas ----------------
+
+/**
+ * Dónde está cada cuadrilla según las licencias a su nombre (lo que devuelve Cuadrillas.gs).
+ *   trabajando: tiene una licencia de hoy sin cancelar ni suspender · termino: la de hoy ya se cerró
+ *   dudosa: le quedó una de otro día sin cancelar · anterior: su última licencia · sin: ninguna en el período
+ * @param {{hoy: string, cuadrillas: {n: string, base: string}[], lic: any[]}} d
+ */
+export function ubicacionCuadrillas(d) {
+  const nombres = l => String(l.c || '').split('/').map(x => x.trim()).filter(Boolean);
+  const orden = (a, b) => (b.rec + b.recH).localeCompare(a.rec + a.recH);
+  const lista = (d.cuadrillas || []).map(c => ({ n: c.n, base: c.base || '' }));
+  (d.lic || []).forEach(l => nombres(l).forEach(n => { if (!lista.some(c => c.n === n)) lista.push({ n, base: '' }); }));
+  const cuadrillas = lista.map(c => {
+    const suyas = (d.lic || []).filter(l => nombres(l).includes(c.n)).sort(orden);
+    const abiertas = suyas.filter(l => !l.can && !l.sus);
+    const deHoy = abiertas.filter(l => l.rec === d.hoy), cerradas = suyas.filter(l => (l.can || l.sus) === d.hoy);
+    if (deHoy.length) return { ...c, estado: 'trabajando', lic: deHoy };
+    if (cerradas.length) return { ...c, estado: 'termino', lic: cerradas };
+    if (abiertas.length) return { ...c, estado: 'dudosa', lic: abiertas };
+    return suyas.length ? { ...c, estado: 'anterior', lic: suyas.slice(0, 1) } : { ...c, estado: 'sin', lic: [] };
+  });
+  return { cuadrillas, sinCuadrilla: (d.lic || []).filter(l => !nombres(l).length).sort(orden) };
 }

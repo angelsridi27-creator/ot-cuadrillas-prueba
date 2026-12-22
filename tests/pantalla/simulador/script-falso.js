@@ -14,6 +14,14 @@
     const DB = window.__DB;
     DB.remitos = DB.remitos || {};
     let res = { ok: false, mensaje: 'Operación no simulada: ' + (cuerpo.op || cuerpo.action) };
+    // Ubicación de cuadrillas (Cuadrillas.gs): al actualizar aparecen las licencias de hoy
+    if ((cuerpo.accion === 'leer' || cuerpo.accion === 'actualizar') && cuerpo.mes === undefined) {
+      const l = { num: '101', rec: '2026-12-21', recH: '08:15', can: '2026-12-21', canH: '10:19', sus: '', susH: '', cat: 'F/S', ok: true,
+        linea: 'LAT 132 KV E.T. NORTE - E.T. SUR', txt: '101 TRABAJO SR LOPEZ P/PODA', c: 'López', t: 'Poda' };
+      const hoy = { ...l, rec: '2026-12-22', can: '', canH: '' };
+      const lic = cuerpo.accion === 'leer' ? [l] : [l, { ...hoy, num: '102', linea: 'LAT 66 KV E.T. ESTE - E.T. OESTE' }, { ...hoy, num: '103', c: '', txt: '103 TRABAJO <b>X</b>' }];
+      res = { ok: true, aviso: '', hoy: '2026-12-22', ultima: '2026-12-22T12:00:00Z', lic, cuadrillas: [{ n: 'López', base: 'Córdoba' }, { n: 'Gómez', base: 'Reolín' }] };
+    }
     if (cuerpo.op === 'emitir') {
       const r = cuerpo.remito;
       const equipos = Object.keys(DB.inv).filter(k => k.startsWith('equipos_')).flatMap(k => DB.inv[k].lista).concat(DB.inv.pertigas.lista);

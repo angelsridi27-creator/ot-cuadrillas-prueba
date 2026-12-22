@@ -22,6 +22,7 @@ import { supDemo } from './demo.js';
 import { supFrancos } from './francos.js';
 import { supTct } from './tct.js';
 import { supFlujo } from './flujo.js';
+import { supUbicacion } from './ubicacion.js';
 import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
 
@@ -74,6 +75,7 @@ function vistaSupervisor(seccion, id = '') {
       ...(puede('ots') ? [['ots', 'OT emitidas']] : []), ...(puede('emitir') ? [['emitir', 'Emitir OT']] : []),
       ...(S.config.tachadoPodaPrivada && puede('privada') ? [['privada', `Poda privada${S.nRevisar ? ' · ' + S.nRevisar : ''}`]] : []),
       ...(puede('mis') ? [['#/mis', 'Vista cuadrilla']] : [])] },
+    ...(puede('ubicacion') ? [{ id: 'ubicacion', solo: ['ubicacion', 'Ubicación de cuadrillas'], items: [] }] : []),
     { id: 'reclamos', titulo: 'Reclamos', items: [
       ...(puede('mapa') ? [['mapa', 'Mapa de reclamos']] : []),
       ...(puede('peligrosa') ? [{ sub: 'poda', titulo: 'Poda peligrosa', items: [['peligrosa', 'Vanos peligrosos']] }] : []),
@@ -203,6 +205,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'termo') return supTermo(id);
   if (seccion === 'tct') return supTct();
   if (seccion === 'flujo') return supFlujo();
+  if (seccion === 'ubicacion') return supUbicacion();
   if (seccion === 'vehiculos') return supVehiculos(id);
   if (seccion === 'avance') return supAvance();
   if (seccion === 'planillas') return supPlanillas();

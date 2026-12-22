@@ -1065,3 +1065,17 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .fl-ref span:first-child { margin-left: 0; }
 .fl-ref .r-ida { background: #4FC79A; } .fl-ref .r-vuelta { background: #F2B65C; } .fl-ref .r-falla { background: #F2877F; } .fl-ref .r-quieto { width: 20px; height: 2px; border-radius: 0; background: #5E7169; }
 @media (max-width: 560px) { .flujo { padding: 18px 14px; } }
+
+/* Ubicación de cuadrillas */
+.ub-grupo { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.ub-grupo p { margin: 0; }
+.ub-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.ub-tarjeta { gap: 8px; border-top: 4px solid var(--borde-fuerte); }
+.ub-tarjeta h3 { margin: 0; font-size: 18px; }
+.ub-tarjeta ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ub-tarjeta li { display: flex; flex-direction: column; gap: 2px; }
+.ub-tarjeta summary { cursor: pointer; }
+.ub-tarjeta details span { overflow-wrap: anywhere; }
+.ub-si { border-top-color: #16855F; }
+.ub-fin { border-top-color: #3B6FD4; }
+.ub-duda { border-top-color: #E8A33D; }

@@ -41,7 +41,7 @@ CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
                          'wind_gusts_10m_max': [35, 62]}}
 SECCIONES = ['inicio', 'ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo', 'ubicacion']
 
 
 def _licencias_falsas():
@@ -446,6 +446,21 @@ class PruebasDePantalla(unittest.TestCase):
         p.click('[data-fl=pausa]')
         self.assertEqual(p.locator('.flujo.pausado').count(), 1)
         self.assertEqual(p.locator('[data-fl=ejemplo]').count(), 0, 'el ejemplo es solo del portal de prueba')
+
+    def test_ubicacion_de_cuadrillas(self):
+        sup = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(sup, '#/sup/ubicacion')
+        self.assertIn('no tiene acceso', sup.inner_text('#panel-main'))
+        p = self.abrir()
+        self.ir(p, '#/sup/ubicacion')
+        p.wait_for_selector('[data-grupo=anterior]')
+        self.assertIn('132 kV Norte – Sur', p.inner_text('[data-grupo=anterior]'))
+        self.assertIn('Gómez', p.inner_text('[data-grupo=sin]'))
+        p.click('[data-ub-actualizar]')
+        p.wait_for_selector('[data-grupo=trabajando]')
+        self.assertIn('66 kV Este – Oeste', p.inner_text('[data-grupo=trabajando]'))
+        self.assertEqual(p.locator('[data-grupo=falta] li b b').count(), 0, 'el texto de la novedad no puede meter HTML')
+        self.assertIn('103', p.inner_text('[data-grupo=falta]'))
 
     def test_novedades(self):
         # Supervisor: la primera vez solo se anota la versión, sin aviso

@@ -493,6 +493,7 @@ describe('Trabajos con tensión (TcT)', () => {
     assert.equal(L.puedeVer({}, 'tct', false), true);
     assert.equal(L.puedeVer({}, 'tctCargar', false), false);
     assert.equal(L.puedeVer({}, 'flujo', false), false);
+    assert.equal(L.puedeVer({}, 'ubicacion', false), false);
     const H = 3600000, t0 = 100 * H, con = (n24, fallas24, ms = t0 - H) => ({ ms, script: { tareas: [{ funcion: 'f', n24, fallas24 }] } });
     const sal = (c, e = null) => L.saludScript('f', 48, c, e, t0).nivel;
     assert.equal(sal(con(48, 0)), 'ok');
@@ -519,4 +520,14 @@ describe('Trabajos con tensión (TcT)', () => {
     assert.equal(L.estadoFlujo(1000, 1000 + 25 * 3600000), 'quieto');
     assert.equal(L.puedeVer({ permisos: { habilitados: ['tctCargar'], ocultos: ['tct'] } }, 'tct', false), true);
   });
+});
+
+test('ubicación de cuadrillas según las licencias', () => {
+  const l = (num, c, rec, can = '', sus = '') => ({ num, c, rec, recH: '08:00', can, canH: can && '12:00', sus, linea: 'X' });
+  const r = L.ubicacionCuadrillas({ hoy: '2026-12-22', cuadrillas: ['A', 'B', 'C', 'D', 'E'].map(n => ({ n, base: '' })), lic: [
+    l('1', 'A', '2026-12-22'), l('2', 'A', '2026-12-21', '2026-12-21'), l('3', 'B', '2026-12-22', '2026-12-22'),
+    l('4', 'C', '2026-12-18'), l('5', 'D / Z', '2026-12-20', '2026-12-20'), l('6', 'D', '2026-12-19', '2026-12-19'), l('7', '', '2026-12-22')] });
+  const e = Object.fromEntries(r.cuadrillas.map(c => [c.n, c.estado + ':' + c.lic.map(x => x.num)]));
+  assert.deepEqual(e, { A: 'trabajando:1', B: 'termino:3', C: 'dudosa:4', D: 'anterior:5', E: 'sin:', Z: 'anterior:5' });
+  assert.deepEqual(r.sinCuadrilla.map(x => x.num), ['7']);
 });

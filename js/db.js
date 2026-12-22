@@ -10,7 +10,7 @@ import {
   doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot as onSnapshotFb, collection, query, where,
   writeBatch, serverTimestamp, deleteField, deleteDoc, addDoc, orderBy, limit
 } from 'firebase/firestore';
-import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA, NOMBRE_DUENO, CLAVE_APP_CHECK, URL_FRANCOS_SCRIPT } from './config.js';
+import { firebaseConfig, CORREO_ADMIN, DOMINIO_USUARIOS, URL_ADMIN_USUARIOS, ES_PRUEBA, NOMBRE_DUENO, CLAVE_APP_CHECK, URL_FRANCOS_SCRIPT, URL_TABLERO_LICENCIAS } from './config.js';
 
 // Escuchas en vivo: si una falla y nadie la atiende (o falla por algo que no sea un permiso esperado),
 // se avisa al registro de errores (js/errores.js) además de llamar al manejador propio.
@@ -854,6 +854,21 @@ export async function sincronizarFrancos(accion, mes) {
   const resp = await fetch(URL_FRANCOS_SCRIPT, { method: 'POST', body: JSON.stringify({ accion, mes: mes || '', token }) });
   const r = await resp.json();
   return { ok: !!r.ok, msg: String(r.msg || ''), ocupado: !!r.ocupado };
+}
+
+/**
+ * Ubicación de cuadrillas: la responde el script del tablero de licencias (Cuadrillas.gs), que revisa el permiso
+ * con la sesión del usuario. 'actualizar' lee antes las Novedades de ayer y de hoy y carga las licencias.
+ * @param {'leer'|'actualizar'} accion
+ */
+export async function pedirUbicacion(accion) {
+  if (!auth.currentUser) throw new Error('Sin sesión.');
+  const token = await auth.currentUser.getIdToken();
+  const resp = await fetch(URL_TABLERO_LICENCIAS, { method: 'POST', body: JSON.stringify({ accion, token }) });
+  if (!resp.ok) throw new Error('el script respondió ' + resp.status + '.');
+  const r = await resp.json();
+  if (!r.ok) throw new Error(r.msg || 'el script no respondió bien.');
+  return r;
 }
 
 // ---------------- Trabajos con tensión (TcT) ----------------

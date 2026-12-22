@@ -5,7 +5,7 @@
 import * as db from '../db.js';
 import { ES_PRUEBA } from '../config.js';
 import { S, esc, puede, permisoDeSeccion, planillasVisibles } from '../nucleo.js';
-import { estadoFlujo, saludScript } from '../logica.js';
+import { estadoFlujo, saludScript, saludReclamos } from '../logica.js';
 import { haceCuanto } from './actualizado.js';
 import { panelMain } from './gestion.js';
 
@@ -46,7 +46,7 @@ const CAMINOS = [
 ];
 // [nombre, frecuencia, corridas por día que se esperan (0: está en otro proyecto y no informa sus corridas)]
 /** @type {[string, string, number][]} */
-const SCRIPTS = [['SincronizarReclamos', 'cada 15 min', 0], ['portalSincronizar', 'cada 3 h', 8], ['podaAppSincronizar', 'cada 30 min', 48],
+const SCRIPTS = [['SincronizarReclamos', 'cada 1 h', 0], ['portalSincronizar', 'cada 3 h', 8], ['podaAppSincronizar', 'cada 30 min', 48],
   ['invSincronizar', 'cada 15 min', 96], ['FrancosSync', 'al tocar Actualizar', 0]];
 
 // Medidas del dibujo (unidades del SVG)
@@ -129,17 +129,18 @@ function supFlujo() {
   /** @type {{consumo: any, estado: any, francos: any, planilla: Object<string, string>}} */
   const info = { consumo: null, estado: null, francos: null, planilla: {} };
 
-  /** Cómo viene cada script. Los de otros proyectos: francos avisa cómo salió; el de reclamos todavía no informa. */
+  /** Cómo viene cada script. Los de otros proyectos: francos avisa cómo salió; el de reclamos lo dice su hoja Config. */
   const salud = k => {
     if (ejemplo) return { nivel: 'ok', corto: '', texto: 'Ejemplo: funciona bien.' };
     const [nombre, , esperadas] = SCRIPTS[k];
     if (esperadas) return saludScript(nombre, esperadas, info.consumo, info.estado, Date.now());
+    if (nombre === 'SincronizarReclamos') return saludReclamos(info.estado, Date.now());
     if (nombre === 'FrancosSync' && info.francos) {
       return info.francos.ok === false
         ? { nivel: 'falla', corto: 'Falló la última vez', texto: `La última sincronización falló: ${info.francos.msg || 'sin detalle'}` }
         : { nivel: 'ok', corto: '', texto: `La última sincronización salió bien. ${info.francos.msg || ''}` };
     }
-    return { nivel: 'sin', corto: '', texto: 'Está en otro proyecto de Apps Script y todavía no informa sus corridas.' };
+    return { nivel: 'sin', corto: '', texto: 'Todavía no hay información de sus corridas.' };
   };
   /** Link a la planilla: el que trae el dato o el que está cargado en el menú Planillas */
   const linkPlanilla = c => {

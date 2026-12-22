@@ -506,6 +506,14 @@ describe('Trabajos con tensión (TcT)', () => {
     assert.equal(sal(null), 'sin');
     assert.equal(sal(con(48, 0), { ms: t0 - H, disparadores: ['otra'] }), 'falla');
     assert.equal(sal(con(48, 0), { ms: t0 - H, disparadores: ['f'] }), 'ok');
+    const tr = Date.parse('2026-12-22T09:30:00-03:00');
+    const rec = (f, r) => L.saludReclamos({ ms: tr - H, hojas: [{ nombre: 'OT Cuadrillas (reclamos)', filas: [{ c: 'Última sincronización', v: f }, { c: 'Resultado de la sincronización', v: r }] }] }, tr);
+    assert.equal(rec('22/12/2026 8:50', 'OK 22/12 08:51').nivel, 'ok');
+    assert.equal(rec('22/12/2026 8:50', 'ERROR: sin permiso').nivel, 'falla');
+    assert.equal(rec('22/12/2026 3:10', 'OK').nivel, 'aviso');
+    assert.equal(rec('19/11/2026 11:38', 'OK').corto, 'Parado hace 32 d');
+    assert.equal(L.saludReclamos(null, tr).nivel, 'sin');
+    assert.equal(L.saludReclamos({ ms: tr, hojas: [] }, tr).nivel, 'sin');
     assert.equal(L.estadoFlujo(1000, 2000), 'activo');
     assert.equal(L.estadoFlujo(0, 2000), 'quieto');
     assert.equal(L.estadoFlujo(1000, 1000 + 25 * 3600000), 'quieto');

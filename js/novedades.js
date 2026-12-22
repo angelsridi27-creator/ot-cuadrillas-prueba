@@ -4,9 +4,12 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.40.1', fecha: '2026-12-22', nombre: 'Alerta de la sincronización de reclamos', cambios: [
+    { para: 'admin', txt: 'Flujo de la información: también avisa si la sincronización de reclamos (planilla OT Cuadrillas) falla, se atrasa o se para. Ahora corre cada hora.' }
+  ] },
   { version: '1.40.0', fecha: '2026-12-22', nombre: 'Flujo con detalle y alertas', cambios: [
     { para: 'admin', txt: 'Flujo de la información: tocando una planilla se ilumina su recorrido y se ve qué se lee, qué script la lleva, dónde queda, cuándo llegó el último dato y qué vuelve. También el link para abrirla.' },
-    { para: 'admin', txt: 'Flujo de la información: avisa en rojo si un script falla o dejó de correr, y en ámbar si está atrasado o tuvo algunas fallas. El de reclamos todavía no informa sus corridas.' }
+    { para: 'admin', txt: 'Flujo de la información: avisa en rojo si un script falla o dejó de correr, y en ámbar si está atrasado o tuvo algunas fallas.' }
   ] },
   { version: '1.39.0', fecha: '2026-12-22', nombre: 'Flujo de la información', cambios: [
     { para: 'admin', txt: 'Configuración → Flujo de la información: dibujo en vivo de cada planilla, su script, Firebase y las pantallas del portal. Las líneas se mueven si el dato cambió en las últimas 24 horas y se iluminan cuando llega un cambio. Se puede ver en pantalla completa.' },

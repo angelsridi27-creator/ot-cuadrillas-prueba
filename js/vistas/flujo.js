@@ -4,8 +4,8 @@
 // defecto, salvo el administrador.
 import * as db from '../db.js';
 import { ES_PRUEBA } from '../config.js';
-import { S, esc, puede, permisoDeSeccion } from '../nucleo.js';
-import { estadoFlujo } from '../logica.js';
+import { S, esc, puede, permisoDeSeccion, planillasVisibles } from '../nucleo.js';
+import { estadoFlujo, saludScript } from '../logica.js';
 import { haceCuanto } from './actualizado.js';
 import { panelMain } from './gestion.js';
 
@@ -13,30 +13,41 @@ import { panelMain } from './gestion.js';
  * Cada camino. ida: qué fecha de la base dice cuándo llegó algo de la planilla.
  * vuelta: cuándo se cargó algo en el portal (o en la app de poda) que después va a la planilla.
  * @typedef {{ruta: string, campo: string, items?: string[]}} FuenteFlujo
- * @typedef {{planilla: string, hoja: string, script: number, pantalla: string, seccion: string, ida: FuenteFlujo, vuelta?: FuenteFlujo}} Camino
+ * @typedef {{planilla: string, hoja: string, script: number, pantalla: string, seccion: string, ida: FuenteFlujo, vuelta?: FuenteFlujo,
+ *   lee: string, queda: string, vuelve: string}} Camino
  */
 
 /** @type {Camino[]} */
 const CAMINOS = [
-  { planilla: 'OT Cuadrillas', hoja: 'hoja Reclamos', script: 0, pantalla: 'Emitir OT', seccion: 'emitir',
+  { planilla: 'OT Cuadrillas', lee: 'Los reclamos con su texto de OT, estado, fecha de ejecución y N.º de OT.', queda: 'reclamos', vuelve: 'Lo que se tacha o se edita en el portal: texto, estado, fecha y N.º de OT.',
+    hoja: 'hoja Reclamos', script: 0, pantalla: 'Emitir OT', seccion: 'emitir',
     ida: { ruta: 'reclamos', campo: 'actualizadoPlanilla' }, vuelta: { ruta: 'reclamos', campo: 'actualizado' } },
-  { planilla: 'RelevamientoCBA', hoja: 'ListaGral · solo lectura', script: 0, pantalla: 'Mapa de reclamos', seccion: 'mapa',
+  { planilla: 'RelevamientoCBA', lee: 'Los reclamos que cargan los relevadores y la ubicación de cada piquete.', queda: 'reclamos · portal/piquetes', vuelve: '',
+    hoja: 'ListaGral · solo lectura', script: 0, pantalla: 'Mapa de reclamos', seccion: 'mapa',
     ida: { ruta: 'reclamos', campo: 'actualizadoPlanilla' } },
-  { planilla: 'RAT - Termografía', hoja: 'inspecciones', script: 1, pantalla: 'Puntos calientes', seccion: 'termo',
+  { planilla: 'RAT - Termografía', lee: 'Las inspecciones de cada línea y E.T., con sus puntos calientes.', queda: 'portal/termografia · termo_hist', vuelve: '',
+    hoja: 'inspecciones', script: 1, pantalla: 'Puntos calientes', seccion: 'termo',
     ida: { ruta: 'portal/termografia', campo: 'actualizado' } },
-  { planilla: 'Listado de vehículos RAT', hoja: 'y una hoja por vehículo', script: 1, pantalla: 'Vehículos', seccion: 'vehiculos',
+  { planilla: 'Listado de vehículos RAT', lee: 'Los datos de cada vehículo, su ITV y sus reparaciones.', queda: 'portal/vehiculos · veh_hist', vuelve: '',
+    hoja: 'y una hoja por vehículo', script: 1, pantalla: 'Vehículos', seccion: 'vehiculos',
     ida: { ruta: 'portal/vehiculos', campo: 'actualizado' } },
-  { planilla: 'APP_Poda', hoja: 'Poda · Control de Tramos', script: 2, pantalla: 'Avance de poda', seccion: 'avance',
+  { planilla: 'APP_Poda', lee: 'Los vanos de poda y limpieza de traza, con su prioridad.', queda: 'poda_tramos · lineas', vuelve: 'Lo que certifican los inspectores en la app de poda.',
+    hoja: 'Poda · Control de Tramos', script: 2, pantalla: 'Avance de poda', seccion: 'avance',
     ida: { ruta: 'poda_tramos', campo: 'actualizadoPlanilla' }, vuelta: { ruta: 'poda_tramos', campo: 'actualizado' } },
-  { planilla: 'Inventario Htas', hoja: 'Equipos · Movimientos', script: 3, pantalla: 'Inventario', seccion: 'inv',
+  { planilla: 'Inventario Htas', lee: 'Las herramientas y pértigas, con su estado y ubicación.', queda: 'inv · inv_hist', vuelve: 'Los remitos con herramientas, como movimientos.',
+    hoja: 'Equipos · Movimientos', script: 3, pantalla: 'Inventario', seccion: 'inv',
     ida: { ruta: 'inv/resumen', campo: 'actualizado' }, vuelta: { ruta: 'remitos', campo: 'creado', items: ['hta'] } },
-  { planilla: 'Gestión de Stock - Pañol', hoja: 'insumos y herrajes', script: 3, pantalla: 'Pañol', seccion: 'panol',
+  { planilla: 'Gestión de Stock - Pañol', lee: 'El stock y el mínimo de cada artículo.', queda: 'inv/panol', vuelve: 'Los remitos con insumos, como salidas o devoluciones.',
+    hoja: 'insumos y herrajes', script: 3, pantalla: 'Pañol', seccion: 'panol',
     ida: { ruta: 'inv/panol', campo: 'actualizado' }, vuelta: { ruta: 'remitos', campo: 'creado', items: ['panol'] } },
-  { planilla: 'Licencia - Francos - 63o', hoja: 'licencias y francos', script: 4, pantalla: 'Licencias y francos', seccion: 'francos',
+  { planilla: 'Licencia - Francos - 63o', lee: 'Las licencias, francos, permisos 63 "o" y feriados de cada mes.', queda: 'francos', vuelve: 'Lo que se carga en el calendario del portal.',
+    hoja: 'licencias y francos', script: 4, pantalla: 'Licencias y francos', seccion: 'francos',
     ida: { ruta: 'francos/indice', campo: 'sync.en' }, vuelta: { ruta: 'francos', campo: 'act' } }
 ];
-const SCRIPTS = [['SincronizarReclamos', 'cada 15 min'], ['portalSincronizar', 'cada 3 h'], ['podaAppSincronizar', 'cada 30 min'],
-  ['invSincronizar', 'cada 15 min'], ['FrancosSync', 'al tocar Actualizar']];
+// [nombre, frecuencia, corridas por día que se esperan (0: está en otro proyecto y no informa sus corridas)]
+/** @type {[string, string, number][]} */
+const SCRIPTS = [['SincronizarReclamos', 'cada 15 min', 0], ['portalSincronizar', 'cada 3 h', 8], ['podaAppSincronizar', 'cada 30 min', 48],
+  ['invSincronizar', 'cada 15 min', 96], ['FrancosSync', 'al tocar Actualizar', 0]];
 
 // Medidas del dibujo (unidades del SVG)
 const AN = 1120, AL = 604, ALTO = 54, PASO = 72, Y0 = 62;
@@ -64,7 +75,7 @@ function dibujo() {
     const y = yDe(i), dy = (i - (CAMINOS.length - 1) / 2) * 15;
     lineas.push(linea(curva(PX + PW, y, SX, Y_SCRIPT[c.script]), '', `data-camino="${i}"`));
     lineas.push(linea(curva(CX + borde(dy), CY + dy, QX, y), '', `data-camino="${i}"`));
-    cajas.push(`<g class="fl-caja" data-planilla="${i}"><title></title><rect x="${PX}" y="${y - ALTO / 2}" width="${PW}" height="${ALTO}" rx="10"/>
+    cajas.push(`<g class="fl-caja fl-planilla" data-planilla="${i}" role="button" tabindex="0" aria-pressed="false" aria-label="Ver el recorrido de ${esc(c.planilla)}"><title></title><rect x="${PX}" y="${y - ALTO / 2}" width="${PW}" height="${ALTO}" rx="10"/>
       <text x="${PX + 14}" y="${y - 4}" class="fl-nombre">${esc(c.planilla)}</text><text x="${PX + 14}" y="${y + 15}" class="fl-sub">${esc(c.hoja)}</text></g>`);
     const caja = `<g class="fl-caja" data-pantalla="${i}"><title></title><rect x="${QX}" y="${y - ALTO / 2}" width="${QW}" height="${ALTO}" rx="10"/>
       <text x="${QX + 14}" y="${y - 4}" class="fl-nombre">${esc(c.pantalla)}</text><text x="${QX + 14}" y="${y + 15}" class="fl-sub">consultando…</text></g>`;
@@ -73,8 +84,9 @@ function dibujo() {
   SCRIPTS.forEach(([n, cada], k) => {
     const y = Y_SCRIPT[k], dy = (k - (SCRIPTS.length - 1) / 2) * 26;
     lineas.push(linea(curva(SX + SW, y, CX - borde(dy), CY + dy), '', `data-script="${k}"`));
-    cajas.push(`<g class="fl-caja fl-script"><rect x="${SX}" y="${y - ALTO / 2}" width="${SW}" height="${ALTO}" rx="10"/>
-      <text x="${SX + 14}" y="${y - 4}" class="fl-codigo">${n}</text><text x="${SX + 14}" y="${y + 15}" class="fl-sub">${cada}</text></g>`);
+    cajas.push(`<g class="fl-caja fl-script" data-caja-script="${k}"><title></title><rect x="${SX}" y="${y - ALTO / 2}" width="${SW}" height="${ALTO}" rx="10"/>
+      <text x="${SX + 14}" y="${y - 4}" class="fl-codigo">${n}</text><text x="${SX + 14}" y="${y + 15}" class="fl-sub">${cada}</text>
+      <circle class="fl-salud" cx="${SX + SW - 16}" cy="${y - 9}" r="5"/></g>`);
   });
   const cab = (x, t, ancla = 'start') => `<text x="${x}" y="16" class="fl-cab" text-anchor="${ancla}">${t}</text>`;
   return `<svg class="fl-svg" viewBox="0 0 ${AN} ${AL}" role="group" aria-label="Recorrido de los datos: planillas, scripts, Firebase y pantallas del portal">
@@ -89,12 +101,14 @@ function dibujo() {
 
 function supFlujo() {
   panelMain(`<section class="flujo" data-flujo>
-    <div class="fl-cabeza"><div><h1>Flujo de la información</h1><p>Cada planilla, su script y dónde se ve en el portal. Se actualiza solo.</p></div>
+    <div class="fl-cabeza"><div><h1>Flujo de la información</h1><p>Cada planilla, su script y dónde se ve en el portal. Tocá una planilla para seguir su recorrido.</p></div>
       <div class="fl-botones"><span class="fl-vivo"><i></i>En vivo <b data-fl-hora></b></span>
         ${ES_PRUEBA ? '<button type="button" class="fl-btn" data-fl="ejemplo" aria-pressed="false">Ver movimiento de ejemplo</button>' : ''}
         <button type="button" class="fl-btn" data-fl="pausa" aria-pressed="false">Pausar</button>
         <button type="button" class="fl-btn" data-fl="pantalla">Pantalla completa</button></div></div>
+    <div class="fl-alerta" role="status" data-fl-alerta hidden></div>
     <div class="fl-ancho">${dibujo()}</div>
+    <section class="fl-detalle" data-fl-detalle aria-live="polite" hidden></section>
     <p class="fl-ultimo" role="status" data-fl-ultimo>Los cambios que lleguen con esta pantalla abierta se iluminan en el momento.</p>
     <dl class="fl-pie">
       <div><dt>Copia de seguridad</dt><dd data-fl-copia>—</dd></div>
@@ -102,7 +116,7 @@ function supFlujo() {
       <div><dt>Tareas automáticas</dt><dd data-fl-tareas>—</dd></div>
       <div><dt>Última revisión del sistema</dt><dd data-fl-rev>—</dd></div>
     </dl>
-    <p class="fl-ref"><span class="r-ida"></span>Dato hacia el portal <span class="r-vuelta"></span>Cargado en el portal, vuelve a la planilla <span class="r-quieto"></span>Apagada: sin cambios en las últimas 24 horas</p>
+    <p class="fl-ref"><span class="r-ida"></span>Dato hacia el portal <span class="r-vuelta"></span>Cargado en el portal, vuelve a la planilla <span class="r-falla"></span>Script con fallas <span class="r-quieto"></span>Apagada: sin cambios en las últimas 24 horas</p>
   </section>`);
   const caja = /** @type {HTMLElement|null} */ (document.querySelector('[data-flujo]'));
   if (!caja) return;
@@ -111,6 +125,29 @@ function supFlujo() {
   /** clave de la fuente → { ms, error, nuevo: hasta cuándo se ilumina } */
   const estado = {};
   let ejemplo = false;
+  let elegido = -1;
+  /** @type {{consumo: any, estado: any, francos: any, planilla: Object<string, string>}} */
+  const info = { consumo: null, estado: null, francos: null, planilla: {} };
+
+  /** Cómo viene cada script. Los de otros proyectos: francos avisa cómo salió; el de reclamos todavía no informa. */
+  const salud = k => {
+    if (ejemplo) return { nivel: 'ok', corto: '', texto: 'Ejemplo: funciona bien.' };
+    const [nombre, , esperadas] = SCRIPTS[k];
+    if (esperadas) return saludScript(nombre, esperadas, info.consumo, info.estado, Date.now());
+    if (nombre === 'FrancosSync' && info.francos) {
+      return info.francos.ok === false
+        ? { nivel: 'falla', corto: 'Falló la última vez', texto: `La última sincronización falló: ${info.francos.msg || 'sin detalle'}` }
+        : { nivel: 'ok', corto: '', texto: `La última sincronización salió bien. ${info.francos.msg || ''}` };
+    }
+    return { nivel: 'sin', corto: '', texto: 'Está en otro proyecto de Apps Script y todavía no informa sus corridas.' };
+  };
+  /** Link a la planilla: el que trae el dato o el que está cargado en el menú Planillas */
+  const linkPlanilla = c => {
+    const id = info.planilla[c.planilla];
+    if (id && /^[\w-]{20,}$/.test(id)) return `https://docs.google.com/spreadsheets/d/${id}`;
+    const p = planillasVisibles().find(x => String(x.nombre || '').trim().toLowerCase() === c.planilla.toLowerCase());
+    return p && /^https:/i.test(p.url) ? p.url : '';
+  };
   const clave = f => f.ruta + '|' + f.campo + (f.items ? '|' + f.items.join() : '');
   const msDe = f => ejemplo ? Date.now() - 6 * 60000 : (estado[clave(f)] || {}).ms || 0;
 
@@ -135,7 +172,52 @@ function supFlujo() {
       poner(`[data-planilla="${i}"]`, msVuelta && vuelta && !ejemplo ? `volvió ${haceCuanto(msVuelta, ahora)}` : c.hoja,
         msVuelta && !ejemplo ? `Último cambio cargado en el portal: ${fechaLarga.format(msVuelta)}` : c.hoja);
     });
-    deScript.forEach((s, k) => marcar(caja.querySelector(`[data-script="${k}"]`), s.ida, s.vuelta, s.nuevo));
+    const problemas = [];
+    deScript.forEach((s, k) => {
+      const g = caja.querySelector(`[data-script="${k}"]`), cs = caja.querySelector(`[data-caja-script="${k}"]`), h = salud(k);
+      marcar(g, s.ida, s.vuelta, s.nuevo);
+      g.classList.toggle('falla', h.nivel === 'falla');
+      cs.setAttribute('data-salud', h.nivel);
+      cs.querySelector('.fl-sub').textContent = h.corto || SCRIPTS[k][1];
+      cs.querySelector('title').textContent = `${SCRIPTS[k][0]}: ${h.texto}`;
+      if (h.nivel === 'falla' || h.nivel === 'aviso') problemas.push({ k, h });
+    });
+    const al = el('[data-fl-alerta]');
+    const html = problemas.sort((a, b) => Number(b.h.nivel === 'falla') - Number(a.h.nivel === 'falla')).map(({ k, h }) => `<p><b>${h.nivel === 'falla' ? 'Falla' : 'Aviso'} · ${SCRIPTS[k][0]}</b> ${esc(h.texto)}
+      Afecta a ${CAMINOS.filter(c => c.script === k).map(c => esc(c.planilla)).join(' y ')}.</p>`).join('');
+    if (al.dataset.html !== html) { al.dataset.html = html; al.innerHTML = html; al.hidden = !html; }
+    al.classList.toggle('grave', problemas.some(p => p.h.nivel === 'falla'));
+    pintarDetalle();
+  };
+
+  const pintarDetalle = () => {
+    const caj = el('[data-fl-detalle]'), svg = el('.fl-svg');
+    svg.classList.toggle('con-elegido', elegido >= 0);
+    const c = CAMINOS[elegido];
+    CAMINOS.forEach((_, i) => {
+      caja.querySelectorAll(`[data-camino="${i}"], [data-pantalla="${i}"], [data-planilla="${i}"]`).forEach(g => g.classList.toggle('elegido', i === elegido));
+      caja.querySelector(`[data-planilla="${i}"]`).setAttribute('aria-pressed', String(i === elegido));
+    });
+    SCRIPTS.forEach((_, k) => caja.querySelectorAll(`[data-script="${k}"], [data-caja-script="${k}"]`).forEach(g => g.classList.toggle('elegido', !!c && c.script === k)));
+    caj.hidden = !c;
+    if (!c) { caj.innerHTML = ''; caj.dataset.html = ''; return; }
+    const [nombre, cada] = SCRIPTS[c.script], h = salud(c.script), link = linkPlanilla(c);
+    const cuando = f => { const ms = msDe(f), e = estado[clave(f)] || {}; return ejemplo ? 'hace 6 min (ejemplo)' : ms ? `${haceCuanto(ms)} · ${fechaLarga.format(ms)}` : e.error ? 'tu usuario no puede ver esta fecha' : 'sin fecha todavía'; };
+    const dato = (t, v, pie = '') => `<div><dt>${t}</dt><dd>${v}${pie ? `<small>${pie}</small>` : ''}</dd></div>`;
+    const html = `<div class="fl-det-cab"><h2>${esc(c.planilla)}</h2>
+        ${link ? `<a class="fl-btn" href="${esc(link)}" target="_blank" rel="noopener">Abrir la planilla ↗</a>` : ''}
+        ${puede(permisoDeSeccion(c.seccion)) ? `<a class="fl-btn" href="#/sup/${c.seccion}">Ver ${esc(c.pantalla)}</a>` : ''}
+        <button type="button" class="fl-btn" data-fl="cerrar">Cerrar</button></div>
+      <dl>${dato('Qué se lee', esc(c.lee))}
+        ${dato('Script que la lleva', `<code>${nombre}</code> ${cada}`, esc(h.texto))}
+        ${dato('Dónde queda en Firebase', `<code>${esc(c.queda)}</code>`)}
+        ${dato('Último dato que llegó', esc(cuando(c.ida)))}
+        ${dato('Qué vuelve a la planilla', c.vuelta ? esc(c.vuelve) : 'Nada: de esta planilla solo se lee.', c.vuelta ? `Último cambio cargado: ${esc(cuando(c.vuelta))}` : '')}</dl>`;
+    if (caj.dataset.html !== html) { caj.dataset.html = html; caj.innerHTML = html; }
+  };
+  const elegir = i => {
+    elegido = i === elegido ? -1 : i; pintar();
+    if (elegido >= 0) el('[data-fl-detalle]').scrollIntoView({ block: 'nearest' });
   };
 
   // Escuchas en vivo: solo el documento más nuevo de cada dato (pocas lecturas)
@@ -143,7 +225,9 @@ function supFlujo() {
   const fuentes = {};
   CAMINOS.forEach(c => { fuentes[clave(c.ida)] = c.ida; if (c.vuelta) fuentes[clave(c.vuelta)] = c.vuelta; });
   Object.entries(fuentes).forEach(([k, f]) => {
-    S.subs.push(db.escucharUltimoCambio(f, ms => {
+    S.subs.push(db.escucharUltimoCambio(f, (ms, datos) => {
+      if (datos && datos.planilla) CAMINOS.filter(c => clave(c.ida) === k).forEach(c => { info.planilla[c.planilla] = String(datos.planilla); });
+      if (f.ruta === 'francos/indice') info.francos = (datos && datos.sync) || null;
       const antes = estado[k];
       // (al abrir puede venir primero la copia guardada y después la del servidor: solo cuenta lo que pasó recién)
       const llego = !!(antes && antes.listo && ms > (antes.ms || 0) && Date.now() - ms < 180000);
@@ -164,7 +248,7 @@ function supFlujo() {
   const pintarRev = () => { el('[data-fl-rev]').textContent = pie.rev ? haceCuanto(pie.rev) : '—'; };
   S.subs.push(db.escucharTecnico('estado', d => {
     if (!d || !caja.isConnected) return;
-    pie.rev = d.ms; pintarRev();
+    info.estado = d; pie.rev = d.ms; pintarRev(); pintar();
     if (d.disparadores) el('[data-fl-tareas]').textContent = `${d.disparadores.length} activas`;
     if (d.copia && d.copia.fecha) {
       el('[data-fl-copia]').textContent = `${String(d.copia.fecha).split('-').reverse().join('/')} · Google Drive`;
@@ -172,7 +256,9 @@ function supFlujo() {
     }
   }));
   S.subs.push(db.escucharTecnico('consumo', d => {
-    if (!d || !d.script || !caja.isConnected) return;
+    if (!d || !caja.isConnected) return;
+    info.consumo = d; pintar();
+    if (!d.script) return;
     el('[data-fl-min]').textContent = `${num(d.script.ult24)} de ${(d.limites && d.limites.minutosScript) || 90}`;
   }));
 
@@ -182,10 +268,19 @@ function supFlujo() {
   const t = setInterval(() => { hora(); if (++n % 5 === 0) { pintar(); pintarRev(); } }, 1000);
   S.subs.push(() => clearInterval(t));
 
+  caja.addEventListener('keydown', ev => {
+    const g = /** @type {Element} */ (ev.target).closest('[data-planilla]');
+    if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); elegir(Number(g.getAttribute('data-planilla'))); }
+  });
   caja.addEventListener('click', ev => {
+    const pl = /** @type {Element} */ (ev.target).closest('[data-planilla]');
+    if (pl) { elegir(Number(pl.getAttribute('data-planilla'))); return; }
     const b = /** @type {HTMLElement|null} */ (/** @type {Element} */ (ev.target).closest('[data-fl]'));
     if (!b) return;
-    if (b.dataset.fl === 'pausa') {
+    if (b.dataset.fl === 'cerrar') {
+      const g = /** @type {any} */ (caja.querySelector(`[data-planilla="${elegido}"]`));
+      elegir(elegido); if (g) g.focus();
+    } else if (b.dataset.fl === 'pausa') {
       const p = caja.classList.toggle('pausado');
       b.textContent = p ? 'Reanudar' : 'Pausar'; b.setAttribute('aria-pressed', String(p));
     } else if (b.dataset.fl === 'ejemplo') {

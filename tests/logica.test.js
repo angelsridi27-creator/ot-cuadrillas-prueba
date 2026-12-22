@@ -493,6 +493,19 @@ describe('Trabajos con tensión (TcT)', () => {
     assert.equal(L.puedeVer({}, 'tct', false), true);
     assert.equal(L.puedeVer({}, 'tctCargar', false), false);
     assert.equal(L.puedeVer({}, 'flujo', false), false);
+    const H = 3600000, t0 = 100 * H, con = (n24, fallas24, ms = t0 - H) => ({ ms, script: { tareas: [{ funcion: 'f', n24, fallas24 }] } });
+    const sal = (c, e = null) => L.saludScript('f', 48, c, e, t0).nivel;
+    assert.equal(sal(con(48, 0)), 'ok');
+    assert.equal(sal(con(48, 1)), 'ok');       // puede ser la corrida en marcha
+    assert.equal(sal(con(48, 3)), 'aviso');
+    assert.equal(sal(con(288, 2)), 'ok');      // menos del 5 %
+    assert.equal(sal(con(10, 0)), 'aviso');    // atrasado
+    assert.equal(sal(con(48, 30)), 'falla');
+    assert.equal(sal(con(0, 0)), 'falla');
+    assert.equal(sal(con(48, 0, t0 - 5 * H)), 'sin');
+    assert.equal(sal(null), 'sin');
+    assert.equal(sal(con(48, 0), { ms: t0 - H, disparadores: ['otra'] }), 'falla');
+    assert.equal(sal(con(48, 0), { ms: t0 - H, disparadores: ['f'] }), 'ok');
     assert.equal(L.estadoFlujo(1000, 2000), 'activo');
     assert.equal(L.estadoFlujo(0, 2000), 'quieto');
     assert.equal(L.estadoFlujo(1000, 1000 + 25 * 3600000), 'quieto');

@@ -1097,13 +1097,13 @@ export async function ultimoCambio(fuente) {
  * ruta: 'coleccion' (se escucha solo el documento más nuevo según campo) o 'coleccion/documento'.
  * items: en "remitos", solo cuentan los que tienen renglones de esa clase (hta, panol).
  * @param {{ruta: string, campo: string, items?: string[]}} f
- * @param {(ms: number) => void} cb  milisegundos, o 0 si no se sabe
+ * @param {(ms: number, datos?: any) => void} cb  milisegundos, o 0 si no se sabe; datos: el documento, si es uno fijo
  * @param {(e: any) => void} onError
  */
 export function escucharUltimoCambio(f, cb, onError) {
   const [col, id] = f.ruta.split('/');
   const fecha = d => msDe(f.campo.split('.').reduce((o, k) => o && o[k], d));
-  if (id) return onSnapshot(doc(db, col, id), s => cb(s.exists() ? fecha(s.data()) : 0), onError);
+  if (id) return onSnapshot(doc(db, col, id), s => cb(s.exists() ? fecha(s.data()) : 0, s.exists() ? s.data() : null), onError);
   return onSnapshot(query(collection(db, col), orderBy(f.campo, 'desc'), limit(f.items ? 10 : 1)), s => {
     const docs = s.docs.map(d => d.data()).filter(d => !f.items || (d.items || []).some(it => f.items.includes(it.k)));
     cb(docs.length ? fecha(docs[0]) : 0);

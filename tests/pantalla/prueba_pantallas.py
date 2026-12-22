@@ -415,7 +415,7 @@ class PruebasDePantalla(unittest.TestCase):
         self.ir(p, '#/sup/inicio')
         p.evaluate("""() => { const D = window.__DB, hace = h => new Date(Date.now() - h * 3600000).toISOString();
           D.portal.termografia.actualizado = hace(2); D.portal.vehiculos.actualizado = hace(80);
-          D.tecnico.estado = { fecha: hace(0.5), disparadores: ['a', 'b'], copia: { fecha: '2026-12-22', total: 3786 } }; }""")
+          D.tecnico.estado = { fecha: hace(0.5), disparadores: ['podaAppSincronizar', 'portalSincronizar'], copia: { fecha: '2026-12-22', total: 3786 } }; }""")
         p.evaluate("location.hash = '#/sup/flujo'")
         p.wait_for_selector('[data-camino="2"].con-ida')
         self.assertEqual(p.locator('[data-camino="3"].con-ida').count(), 0, 'más de 24 h: apagada')
@@ -426,6 +426,23 @@ class PruebasDePantalla(unittest.TestCase):
         p.evaluate("window.__DB.portal.vehiculos.actualizado = new Date().toISOString(); window.__emitir()")
         p.wait_for_selector('[data-camino="3"].nuevo')
         self.assertIn('Listado de vehículos RAT', p.inner_text('[data-fl-ultimo]'))
+        # Alertas: al inventario le falta la tarea automática; los demás se apoyan en el consumo (viejo: sin información)
+        self.assertEqual(p.get_attribute('[data-caja-script="3"]', 'data-salud'), 'falla')
+        self.assertIn('invSincronizar', p.inner_text('[data-fl-alerta]'))
+        p.evaluate("window.__DB.tecnico.estado.disparadores.push('invSincronizar'); window.__DB.tecnico.consumo.fecha = new Date().toISOString(); window.__emitir()")
+        p.wait_for_selector('[data-caja-script="3"][data-salud=ok]')
+        self.assertEqual(p.get_attribute('[data-caja-script="2"]', 'data-salud'), 'ok')   # 2 fallas en 288 corridas: no es para avisar
+        # Detalle de una planilla, con el mouse y con el teclado
+        p.click('[data-planilla="4"]')
+        det = p.inner_text('[data-fl-detalle]')
+        self.assertIn('podaAppSincronizar', det)
+        self.assertIn('certifican los inspectores', det)
+        self.assertEqual(p.get_attribute('[data-fl-detalle] a[target=_blank]', 'href'), 'https://docs.google.com/a')
+        self.assertEqual(p.locator('.fl-linea.elegido').count(), 3)
+        p.click('[data-fl=cerrar]')
+        self.assertFalse(p.is_visible('[data-fl-detalle]'))
+        p.keyboard.press('Enter')
+        self.assertTrue(p.is_visible('[data-fl-detalle]'))
         p.click('[data-fl=pausa]')
         self.assertEqual(p.locator('.flujo.pausado').count(), 1)
         self.assertEqual(p.locator('[data-fl=ejemplo]').count(), 0, 'el ejemplo es solo del portal de prueba')

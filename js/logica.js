@@ -948,3 +948,29 @@ export function linkMapsTct(texto) {
 export function estadoFlujo(ms, ahora) {
   return ms > 0 && ahora - ms < 24 * 3600000 ? 'activo' : 'quieto';
 }
+
+/**
+ * Cómo viene un script según lo que informan el consumo (corridas de 24 h) y el Panel técnico (tareas activas).
+ * @param {string} funcion
+ * @param {number} esperadas  corridas por día que tendría que hacer
+ * @param {any} consumo  tecnico/consumo con ms, o null
+ * @param {any} tecnico  tecnico/estado con ms, o null
+ * @param {number} ahora
+ * @returns {{nivel: 'ok'|'aviso'|'falla'|'sin', corto: string, texto: string}}
+ */
+export function saludScript(funcion, esperadas, consumo, tecnico, ahora) {
+  const fresco = d => !!(d && d.ms && ahora - d.ms < 3 * 3600000);
+  if (fresco(tecnico) && Array.isArray(tecnico.disparadores) && !tecnico.disparadores.includes(funcion)) {
+    return { nivel: 'falla', corto: 'Sin tarea automática', texto: 'La tarea automática no está activada: este script no corre solo.' };
+  }
+  if (!fresco(consumo) || !consumo.script) return { nivel: 'sin', corto: '', texto: 'Sin información reciente de sus corridas.' };
+  const t = (consumo.script.tareas || []).find(x => x.funcion === funcion);
+  const n = (t && t.n24) || 0, f = (t && t.fallas24) || 0;
+  if (!n) return { nivel: 'falla', corto: 'No corre hace 24 h', texto: 'No corrió ninguna vez en las últimas 24 horas.' };
+  const cuenta = `${n} corrida${n === 1 ? '' : 's'} en 24 h`;
+  // Una sola "falla" puede ser la corrida que estaba en marcha cuando se contó: no se avisa
+  if (f > 1 && f >= n / 2) return { nivel: 'falla', corto: `Fallaron ${f} de ${n}`, texto: `Fallaron ${f} de sus ${cuenta}.` };
+  if (f > 1 && f >= n * 0.05) return { nivel: 'aviso', corto: `Fallaron ${f} de ${n}`, texto: `Fallaron ${f} de sus ${cuenta}; el resto salió bien.` };
+  if (n < esperadas / 2) return { nivel: 'aviso', corto: `Atrasado: ${n} de ${esperadas}`, texto: `Corrió ${n} veces en 24 h y tendría que hacerlo unas ${esperadas}.` };
+  return { nivel: 'ok', corto: '', texto: `Funciona bien: ${cuenta}, ${f > 1 ? `${f} con falla (menos del 5 %)` : 'sin fallas repetidas'}.` };
+}

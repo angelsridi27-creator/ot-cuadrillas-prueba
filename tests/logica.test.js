@@ -522,12 +522,10 @@ describe('Trabajos con tensión (TcT)', () => {
   });
 });
 
-test('ubicación de cuadrillas según las licencias', () => {
-  const l = (num, c, rec, can = '', sus = '') => ({ num, c, rec, recH: '08:00', can, canH: can && '12:00', sus, linea: 'X' });
-  const r = L.ubicacionCuadrillas({ hoy: '2026-12-22', cuadrillas: ['A', 'B', 'C', 'D', 'E'].map(n => ({ n, base: '' })), lic: [
-    l('1', 'A', '2026-12-22'), l('2', 'A', '2026-12-21', '2026-12-21'), l('3', 'B', '2026-12-22', '2026-12-22'),
-    l('4', 'C', '2026-12-18'), l('5', 'D / Z', '2026-12-20', '2026-12-20'), l('6', 'D', '2026-12-19', '2026-12-19'), l('7', '', '2026-12-22')] });
-  const e = Object.fromEntries(r.cuadrillas.map(c => [c.n, c.estado + ':' + c.lic.map(x => x.num)]));
-  assert.deepEqual(e, { A: 'trabajando:1', B: 'termino:3', C: 'dudosa:4', D: 'anterior:5', E: 'sin:', Z: 'anterior:5' });
-  assert.deepEqual(r.sinCuadrilla.map(x => x.num), ['7']);
+test('en qué línea está hoy cada cuadrilla', () => {
+  const l = (num, c, rec, recH, can = '', sus = '') => ({ num, c, rec, recH, can, canH: can && '12:00', sus });
+  const r = L.cuadrillasHoy({ hoy: '2026-12-22', lic: [
+    l('1', 'B', '2026-12-22', '08:00'), l('2', 'B', '2026-12-21', '09:00', '2026-12-21'), l('3', 'A', '2026-12-22', '08:00', '2026-12-22'),
+    l('4', 'C', '2026-12-18', '08:00'), l('5', 'A / Z', '2026-12-22', '10:00', '2026-12-22'), l('6', '', '2026-12-22', '08:00')] });
+  assert.deepEqual(r.map(c => [c.n, c.abierta, c.lic.map(x => x.num).join()]), [['B', true, '1'], ['A', false, '5,3'], ['Z', false, '5']]);
 });

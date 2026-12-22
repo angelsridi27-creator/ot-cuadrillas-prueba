@@ -4,8 +4,8 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
-  { version: '1.41.1', fecha: '2026-12-22', nombre: 'Ubicación de cuadrillas', cambios: [
-    { para: 'admin', txt: 'Sección nueva "Ubicación de cuadrillas": en qué línea está cada cuadrilla según las licencias a su nombre. El botón "Actualizar ubicación de cuadrillas" lee las novedades de ayer y de hoy.' },
+  { version: '1.41.2', fecha: '2026-12-22', nombre: 'Ubicación de cuadrillas', cambios: [
+    { para: 'admin', txt: 'Sección nueva "Ubicación de cuadrillas": en qué línea está hoy cada cuadrilla, según las licencias a su nombre. El botón "Actualizar ubicación de cuadrillas" lee las novedades en el momento.' },
     { para: 'admin', txt: 'Permiso nuevo en Configuración: "Ubicación de cuadrillas". Nadie lo tiene por defecto.' }
   ] },
   { version: '1.40.1', fecha: '2026-12-22', nombre: 'Alerta de la sincronización de reclamos', cambios: [

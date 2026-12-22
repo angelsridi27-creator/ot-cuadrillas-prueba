@@ -453,14 +453,14 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('no tiene acceso', sup.inner_text('#panel-main'))
         p = self.abrir()
         self.ir(p, '#/sup/ubicacion')
-        p.wait_for_selector('[data-grupo=anterior]')
-        self.assertIn('132 kV Norte – Sur', p.inner_text('[data-grupo=anterior]'))
-        self.assertIn('Gómez', p.inner_text('[data-grupo=sin]'))
+        p.wait_for_selector('.vacio')   # la única licencia guardada es de ayer: no se muestra
+        self.assertNotIn('López', p.inner_text('#panel-main'))
         p.click('[data-ub-actualizar]')
-        p.wait_for_selector('[data-grupo=trabajando]')
-        self.assertIn('66 kV Este – Oeste', p.inner_text('[data-grupo=trabajando]'))
-        self.assertEqual(p.locator('[data-grupo=falta] li b b').count(), 0, 'el texto de la novedad no puede meter HTML')
-        self.assertIn('103', p.inner_text('[data-grupo=falta]'))
+        p.wait_for_selector('.ub-tarjeta')
+        self.assertEqual(p.locator('.ub-tarjeta').count(), 1)
+        self.assertIn('López', p.inner_text('.ub-tarjeta'))
+        self.assertIn('66 kV Este – Oeste', p.inner_text('.ub-tarjeta'))
+        self.assertNotIn('Norte – Sur', p.inner_text('#panel-main'))
 
     def test_novedades(self):
         # Supervisor: la primera vez solo se anota la versión, sin aviso

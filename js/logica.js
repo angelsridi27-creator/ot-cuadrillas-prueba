@@ -1001,24 +1001,16 @@ export function saludReclamos(tecnico, ahora) {
 // ---------------- Ubicación de cuadrillas ----------------
 
 /**
- * Dónde está cada cuadrilla según las licencias a su nombre (lo que devuelve Cuadrillas.gs).
- *   trabajando: tiene una licencia de hoy sin cancelar ni suspender · termino: la de hoy ya se cerró
- *   dudosa: le quedó una de otro día sin cancelar · anterior: su última licencia · sin: ninguna en el período
- * @param {{hoy: string, cuadrillas: {n: string, base: string}[], lic: any[]}} d
+ * En qué línea está hoy cada cuadrilla, según las licencias de hoy a su nombre (lo que devuelve Cuadrillas.gs).
+ * Primero las que tienen una licencia abierta; adentro de cada una, la más nueva arriba.
+ * @param {{hoy: string, lic: any[]}} d
+ * @returns {{n: string, abierta: boolean, lic: any[]}[]}
  */
-export function ubicacionCuadrillas(d) {
-  const nombres = l => String(l.c || '').split('/').map(x => x.trim()).filter(Boolean);
-  const orden = (a, b) => (b.rec + b.recH).localeCompare(a.rec + a.recH);
-  const lista = (d.cuadrillas || []).map(c => ({ n: c.n, base: c.base || '' }));
-  (d.lic || []).forEach(l => nombres(l).forEach(n => { if (!lista.some(c => c.n === n)) lista.push({ n, base: '' }); }));
-  const cuadrillas = lista.map(c => {
-    const suyas = (d.lic || []).filter(l => nombres(l).includes(c.n)).sort(orden);
-    const abiertas = suyas.filter(l => !l.can && !l.sus);
-    const deHoy = abiertas.filter(l => l.rec === d.hoy), cerradas = suyas.filter(l => (l.can || l.sus) === d.hoy);
-    if (deHoy.length) return { ...c, estado: 'trabajando', lic: deHoy };
-    if (cerradas.length) return { ...c, estado: 'termino', lic: cerradas };
-    if (abiertas.length) return { ...c, estado: 'dudosa', lic: abiertas };
-    return suyas.length ? { ...c, estado: 'anterior', lic: suyas.slice(0, 1) } : { ...c, estado: 'sin', lic: [] };
-  });
-  return { cuadrillas, sinCuadrilla: (d.lic || []).filter(l => !nombres(l).length).sort(orden) };
+export function cuadrillasHoy(d) {
+  /** @type {Object<string, any[]>} */
+  const por = {};
+  (d.lic || []).filter(l => l.rec === d.hoy).forEach(l => String(l.c || '').split('/').map(x => x.trim()).filter(Boolean)
+    .forEach(n => { (por[n] = por[n] || []).push(l); }));
+  return Object.keys(por).map(n => ({ n, abierta: por[n].some(l => !l.can && !l.sus), lic: por[n].sort((a, b) => b.recH.localeCompare(a.recH)) }))
+    .sort((a, b) => Number(b.abierta) - Number(a.abierta) || a.n.localeCompare(b.n, 'es'));
 }

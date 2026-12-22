@@ -1069,7 +1069,11 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* Ubicación de cuadrillas */
 .ub-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
 .ub-tarjeta { gap: 8px; border-top: 4px solid var(--borde-fuerte); }
-.ub-tarjeta h2 { margin: 0; font-size: 20px; }
+.ub-tarjeta h3 { margin: 0; font-size: 20px; }
+.ini-ubicacion { margin: 22px 0 4px; display: flex; flex-direction: column; gap: 10px; }
+.ini-ubicacion .ini-cab { flex-wrap: wrap; gap: 8px 16px; margin: 0; }
+.ub-cuando { margin: -6px 0 0; }
+.ub-cuando:empty { display: none; }
 .ub-tarjeta ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .ub-tarjeta li { display: flex; flex-direction: column; gap: 2px; font-size: 16px; }
 .ub-si { border-top-color: #16855F; }

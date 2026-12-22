@@ -461,6 +461,13 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('López', p.inner_text('.ub-tarjeta'))
         self.assertIn('66 kV Este – Oeste', p.inner_text('.ub-tarjeta'))
         self.assertNotIn('Norte – Sur', p.inner_text('#panel-main'))
+        # En el Inicio se ve lo mismo, sin volver a pedirlo; sin el permiso no aparece
+        self.ir(p, '#/sup/inicio')
+        p.wait_for_selector('[data-ub-inicio] .ub-tarjeta')
+        p.click('[data-ub-inicio] [data-ub-actualizar]')
+        p.wait_for_selector('[data-ub-inicio] .ub-tarjeta')
+        self.ir(sup, '#/sup/inicio')
+        self.assertEqual(sup.locator('[data-ub-inicio]').count(), 0)
 
     def test_novedades(self):
         # Supervisor: la primera vez solo se anota la versión, sin aviso

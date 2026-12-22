@@ -6,6 +6,7 @@ import { VERSION_APP } from '../config.js';
 import { novedadesPara, tipoLector } from '../novedades.js';
 import { panelMain } from './gestion.js';
 import { mensajeHtml, iniciarMensaje } from './mensaje.js';
+import { iniciarUbicacion } from './ubicacion.js';
 
 // Dónde se toma el clima (Córdoba capital) y cada cuánto se vuelve a pedir
 const CLIMA = { lat: -31.42, lon: -64.19, lugar: 'Córdoba', cadaMin: 30 };
@@ -48,6 +49,7 @@ function supInicio() {
       </div>
       <div class="inicio-clima" id="inicio-clima" aria-live="polite">${climaHtml(leerClimaGuardado())}</div>
     </section>
+    ${puede('ubicacion') ? '<section class="ini-ubicacion" data-ub-inicio></section>' : ''}
     <div class="ini-cuerpo">
       <section class="ini-accesos">
         <h2 class="inicio-sub">¿Qué querés hacer?</h2>
@@ -67,6 +69,7 @@ function supInicio() {
     document.addEventListener('recordatorios', () => { const c = document.querySelector('[data-ini-hoy]'); if (c) c.innerHTML = paraHoyHtml(); });
   }
   iniciarMensaje();
+  iniciarUbicacion();
   actualizarClima();
 }
 

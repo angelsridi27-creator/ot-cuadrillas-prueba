@@ -492,6 +492,10 @@ describe('Trabajos con tensión (TcT)', () => {
   test('quien carga TcT también los ve; cargar es uno por uno', () => {
     assert.equal(L.puedeVer({}, 'tct', false), true);
     assert.equal(L.puedeVer({}, 'tctCargar', false), false);
+    assert.equal(L.puedeVer({}, 'flujo', false), false);
+    assert.equal(L.estadoFlujo(1000, 2000), 'activo');
+    assert.equal(L.estadoFlujo(0, 2000), 'quieto');
+    assert.equal(L.estadoFlujo(1000, 1000 + 25 * 3600000), 'quieto');
     assert.equal(L.puedeVer({ permisos: { habilitados: ['tctCargar'], ocultos: ['tct'] } }, 'tct', false), true);
   });
 });

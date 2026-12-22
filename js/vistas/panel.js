@@ -21,6 +21,7 @@ import { supCalidad } from './calidad.js';
 import { supDemo } from './demo.js';
 import { supFrancos } from './francos.js';
 import { supTct } from './tct.js';
+import { supFlujo } from './flujo.js';
 import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
 
@@ -99,6 +100,7 @@ function vistaSupervisor(seccion, id = '') {
       ...(puede('usuarios') ? [['usuarios', 'Usuarios']] : []), ...(puede('colores') ? [['colores', 'Colores']] : []),
       ...(puede('opciones') ? [['opciones', 'Opciones']] : []),
       ...(puede('registro') ? [['registro', 'Registro de actividad'], ['calidad', 'Calidad de datos']] : []),
+      ...(puede('flujo') ? [['flujo', 'Flujo de la información']] : []),
       ...(esDueno() ? [['tecnico', 'Panel técnico'], ['errores', 'Errores registrados']] : []),
       ...(ES_PRUEBA && esDueno() ? [['demo', 'Datos de demostración']] : [])] }
   ].filter(g => g.solo || g.items.length);
@@ -200,6 +202,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'mapa') return supMapa();
   if (seccion === 'termo') return supTermo(id);
   if (seccion === 'tct') return supTct();
+  if (seccion === 'flujo') return supFlujo();
   if (seccion === 'vehiculos') return supVehiculos(id);
   if (seccion === 'avance') return supAvance();
   if (seccion === 'planillas') return supPlanillas();
@@ -232,6 +235,7 @@ const DESC_SECCION = {
   registro: 'Quién hizo qué y cuándo: OT, remitos, usuarios, permisos y configuración.',
   calidad: 'Lo que está incompleto o mal escrito en las planillas y no se ve bien en el portal.',
   opciones: 'Ajustes generales del portal.',
+  flujo: 'En vivo: de cada planilla, por su script, a Firebase y al portal.',
   tecnico: 'Versión de cada usuario, errores, sincronizaciones y copias de seguridad.',
   errores: 'Lo que falló en el portal de cada usuario, con la pantalla y la versión.',
   demo: 'Cargar o vaciar los datos ficticios de la base de prueba.'

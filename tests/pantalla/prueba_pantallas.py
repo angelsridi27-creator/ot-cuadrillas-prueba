@@ -41,7 +41,7 @@ CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
                          'wind_gusts_10m_max': [35, 62]}}
 SECCIONES = ['inicio', 'ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo']
 
 
 def _licencias_falsas():
@@ -402,6 +402,33 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('0 de 1 usuarios', texto)
         self.assertIn('Errores', texto)
         self.assertIn('PanelTecnico.gs', texto)   # sin estado del Apps Script todavía
+
+    def test_flujo_de_la_informacion(self):
+        # Oculto para los demás supervisores hasta que se les habilite
+        sup = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(sup, '#/sup/g-config')
+        self.assertEqual(sup.locator('a[href="#/sup/flujo"]').count(), 0)
+        self.ir(sup, '#/sup/flujo')
+        self.assertIn('no tiene acceso', sup.inner_text('#panel-main'))
+        # Administrador: lo ve, y una línea se ilumina cuando llega un cambio
+        p = self.abrir()
+        self.ir(p, '#/sup/inicio')
+        p.evaluate("""() => { const D = window.__DB, hace = h => new Date(Date.now() - h * 3600000).toISOString();
+          D.portal.termografia.actualizado = hace(2); D.portal.vehiculos.actualizado = hace(80);
+          D.tecnico.estado = { fecha: hace(0.5), disparadores: ['a', 'b'], copia: { fecha: '2026-12-22', total: 3786 } }; }""")
+        p.evaluate("location.hash = '#/sup/flujo'")
+        p.wait_for_selector('[data-camino="2"].con-ida')
+        self.assertEqual(p.locator('[data-camino="3"].con-ida').count(), 0, 'más de 24 h: apagada')
+        self.assertIn('hace 2 h', p.text_content('[data-pantalla="2"]'))
+        self.assertIn('3786', p.text_content('[data-fl-docs]'))
+        self.assertIn('22/12/2026', p.inner_text('.fl-pie'))
+        self.assertEqual(p.locator('.fl-linea.nuevo').count(), 0)
+        p.evaluate("window.__DB.portal.vehiculos.actualizado = new Date().toISOString(); window.__emitir()")
+        p.wait_for_selector('[data-camino="3"].nuevo')
+        self.assertIn('Listado de vehículos RAT', p.inner_text('[data-fl-ultimo]'))
+        p.click('[data-fl=pausa]')
+        self.assertEqual(p.locator('.flujo.pausado').count(), 1)
+        self.assertEqual(p.locator('[data-fl=ejemplo]').count(), 0, 'el ejemplo es solo del portal de prueba')
 
     def test_novedades(self):
         # Supervisor: la primera vez solo se anota la versión, sin aviso

@@ -341,7 +341,7 @@ export function podaPeligrosaDe(tramos) {
 export const PERMISOS_PANEL = [
   { grupo: 'Cuadrillas', items: [['ots', 'OT emitidas'], ['emitir', 'Emitir OT'], ['privada', 'Poda privada'], ['mis', 'Vista cuadrilla']] },
   { grupo: 'Planillas', items: [['planillasAdmin', 'Administrar planillas (agregar, editar, borrar)']] },
-  { grupo: 'Configuración', items: [['usuarios', 'Usuarios'], ['colores', 'Colores'], ['opciones', 'Opciones'], ['registro', 'Registro de actividad (quién hizo qué)']] },
+  { grupo: 'Configuración', items: [['usuarios', 'Usuarios'], ['colores', 'Colores'], ['opciones', 'Opciones'], ['registro', 'Registro de actividad (quién hizo qué)'], ['flujo', 'Flujo de la información (en vivo)']] },
   { grupo: 'Reclamos', items: [['mapa', 'Mapa de reclamos'], ['peligrosa', 'Poda peligrosa · Vanos peligrosos'], ['termo', 'Puntos calientes'],
     ['tct', 'Trabajos TcT (ver)'], ['tctCargar', 'Cargar trabajos TcT y marcarlos realizados']] },
   { grupo: 'Privados', items: [['avance', 'Porcentaje de avance de poda']] },
@@ -353,7 +353,7 @@ export const PERMISOS_PANEL = [
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
-export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar', 'tctCargar'];
+export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar', 'tctCargar', 'flujo'];
 // Por ahora solo el administrador (no se pueden habilitar a nadie más; las reglas de la base también lo frenan)
 export const PERMISOS_SOLO_ADMIN = ['francosCargar'];
 
@@ -935,4 +935,16 @@ export function linkMapsTct(texto) {
   const m = t.match(/^(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)$/);
   if (m) return `https://www.google.com/maps?q=${m[1]},${m[2]}`;
   return /^https:\/\/[\w.-]+\.[a-z]{2,}\//i.test(t) ? t.slice(0, 300) : '';
+}
+
+// ---------------- Flujo de la información ----------------
+
+/**
+ * Cómo se dibuja un camino según la última vez que cambió su dato.
+ * @param {number} ms  0 si no se sabe
+ * @param {number} ahora
+ * @returns {'activo'|'quieto'}  activo: cambió en las últimas 24 horas
+ */
+export function estadoFlujo(ms, ahora) {
+  return ms > 0 && ahora - ms < 24 * 3600000 ? 'activo' : 'quieto';
 }

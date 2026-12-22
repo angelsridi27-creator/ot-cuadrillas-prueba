@@ -979,3 +979,54 @@ button.kpi-portal:hover { border-color: var(--c, var(--borde)); }
 .tct-visor { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.82); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
 .tct-visor img { width: min(100%, 1400px); height: calc(100vh - 90px); object-fit: contain; border-radius: 8px; image-rendering: auto; }
 @media (max-width: 760px) { .tct-item { grid-template-columns: 1fr; } .tct-fotos { max-width: none; } .tct-foto { width: 88px; height: 88px; } }
+
+/* Flujo de la información (sala de control: siempre oscura, en los dos temas) */
+.flujo { background: #0A0F0D; color: #E8EFEC; border-radius: 16px; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+.flujo:fullscreen { border-radius: 0; padding: 28px 40px; justify-content: center; overflow: auto; }
+.fl-cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; }
+.fl-cabeza h1 { color: #FFFFFF; }
+.fl-cabeza p, .fl-ref, .fl-ultimo { margin: 4px 0 0; color: #A3B3AC; font-size: 13px; }
+.fl-ultimo { margin: 0; color: #CFE3DA; min-height: 20px; }
+.fl-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fl-vivo { color: #4FC79A; font-weight: 600; font-size: 14px; margin-right: 8px; white-space: nowrap; }
+.fl-vivo i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #4FC79A; margin-right: 7px; }
+.fl-vivo b { color: #FFFFFF; font-variant-numeric: tabular-nums; font-weight: 500; }
+.fl-btn { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #5E7169; background: transparent; color: #E8EFEC; font-weight: 600; font-size: 13px; cursor: pointer; }
+.fl-btn:hover { background: #18221E; }
+.fl-btn[aria-pressed="true"] { background: #1B5C45; border-color: #4FC79A; }
+.fl-btn:focus-visible, .fl-svg a:focus-visible rect { outline: 2px solid #4FC79A; outline-offset: 2px; }
+.fl-ancho { overflow-x: auto; }
+.fl-svg { display: block; width: 100%; min-width: 860px; height: auto; }
+.flujo:fullscreen .fl-svg { max-height: calc(100vh - 270px); }
+.fl-svg text { fill: #E8EFEC; }
+.fl-svg .fl-cab { fill: #A3B3AC; font-size: 11px; font-weight: 600; letter-spacing: .08em; }
+.fl-svg .fl-nombre { font-size: 14px; font-weight: 600; }
+.fl-svg .fl-sub { fill: #A3B3AC; font-size: 12px; }
+.fl-svg .fl-codigo { fill: #8FE3C1; font: 500 12.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.fl-svg .fl-firebase { fill: #FFFFFF; font-size: 21px; font-weight: 700; }
+.fl-caja rect { fill: #121A17; stroke: #2B3A34; }
+.fl-script rect { fill: #0F2920; stroke: #2A6B53; }
+.fl-svg a:hover rect { stroke: #4FC79A; }
+.fl-caja.nuevo rect { stroke: #F2B65C; stroke-width: 2; }
+.fl-nucleo { fill: #0F2920; stroke: #4FC79A; stroke-width: 2; }
+.fl-linea path { fill: none; stroke-linecap: round; }
+.fl-trazo { stroke: #5E7169; stroke-width: 1.6; opacity: .4; }
+.fl-linea.con-ida .fl-trazo, .fl-linea.con-vuelta .fl-trazo { stroke: #2FA37A; opacity: .5; }
+.fl-puntos { stroke-width: 4.5; stroke-dasharray: 0 40; display: none; }
+.fl-ida { stroke: #4FC79A; animation: fl-ida 1.6s linear infinite; }
+.fl-vuelta { stroke: #F2B65C; stroke-dashoffset: 20; animation: fl-vuelta 2s linear infinite; }
+.con-ida .fl-ida, .con-vuelta .fl-vuelta { display: inline; }
+.fl-linea.nuevo .fl-trazo { stroke: #F2B65C; stroke-width: 3; opacity: .9; }
+.fl-linea.nuevo .fl-puntos { stroke-width: 7; animation-duration: .8s; }
+@keyframes fl-ida { to { stroke-dashoffset: -40; } }
+@keyframes fl-vuelta { to { stroke-dashoffset: 60; } }
+.pausado .fl-puntos { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .fl-puntos { animation: none; } }
+.fl-pie { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; margin: 0; border-top: 1px solid #24312C; padding-top: 14px; }
+.fl-pie dt { color: #A3B3AC; font-size: 12px; }
+.fl-pie dd { margin: 2px 0 0; color: #FFFFFF; font-weight: 600; font-size: 15px; }
+.fl-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; }
+.fl-ref span { width: 10px; height: 10px; border-radius: 50%; margin-left: 12px; }
+.fl-ref span:first-child { margin-left: 0; }
+.fl-ref .r-ida { background: #4FC79A; } .fl-ref .r-vuelta { background: #F2B65C; } .fl-ref .r-quieto { width: 20px; height: 2px; border-radius: 0; background: #5E7169; }
+@media (max-width: 560px) { .flujo { padding: 18px 14px; } }

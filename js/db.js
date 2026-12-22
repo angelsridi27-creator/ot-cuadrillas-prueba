@@ -1092,6 +1092,29 @@ export async function ultimoCambio(fuente) {
   return s.empty ? 0 : msDe(s.docs[0].data().actualizado);
 }
 
+/**
+ * En vivo: última vez que cambió un dato (para "Flujo de la información").
+ * ruta: 'coleccion' (se escucha solo el documento más nuevo según campo) o 'coleccion/documento'.
+ * items: en "remitos", solo cuentan los que tienen renglones de esa clase (hta, panol).
+ * @param {{ruta: string, campo: string, items?: string[]}} f
+ * @param {(ms: number) => void} cb  milisegundos, o 0 si no se sabe
+ * @param {(e: any) => void} onError
+ */
+export function escucharUltimoCambio(f, cb, onError) {
+  const [col, id] = f.ruta.split('/');
+  const fecha = d => msDe(f.campo.split('.').reduce((o, k) => o && o[k], d));
+  if (id) return onSnapshot(doc(db, col, id), s => cb(s.exists() ? fecha(s.data()) : 0), onError);
+  return onSnapshot(query(collection(db, col), orderBy(f.campo, 'desc'), limit(f.items ? 10 : 1)), s => {
+    const docs = s.docs.map(d => d.data()).filter(d => !f.items || (d.items || []).some(it => f.items.includes(it.k)));
+    cb(docs.length ? fecha(docs[0]) : 0);
+  }, onError);
+}
+
+/** En vivo: tecnico/estado o tecnico/consumo (solo los lee el administrador; al resto no le llega nada). */
+export function escucharTecnico(nombre, cb) {
+  return onSnapshot(doc(db, 'tecnico', nombre), s => cb(s.exists() ? { ...s.data(), ms: msDe(s.data().fecha) } : null), () => {});
+}
+
 /** Consumo del plan gratis que deja el Apps Script (ConsumosPortal.gs) en tecnico/consumo. */
 export async function leerConsumo() {
   const s = await getDoc(doc(db, 'tecnico', 'consumo'));

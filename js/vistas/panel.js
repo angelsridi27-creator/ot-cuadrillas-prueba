@@ -33,6 +33,7 @@ const ICONOS_NAV = {
   inicio: 'M3 11 12 3l9 8v10h-6v-6H9v6H3z',
   recordatorios: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
   cuadrillas: 'M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01',
+  ubicacion: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
   reclamos: 'M9 3 3 6v15l6-3 6 3 6-3V3l-6 3zM9 3v15M15 6v15',
   privados: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   vehiculos: 'M3 13l2-6h11l3 6v5H3zM7.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4M16.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4',

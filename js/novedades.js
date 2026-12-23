@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.46.2', fecha: '2026-12-22', nombre: 'Francos en un proyecto aparte', cambios: [
+    { para: 'admin', txt: 'Licencias y francos usa la dirección nueva de "Portal · Scripts". El script ya no vive dentro de la planilla.' }
+  ] },
   { version: '1.46.1', fecha: '2026-12-22', nombre: 'Rayos: distancia y tiempo a elección', cambios: [
     { para: 'admin', txt: 'Configuración → Opciones: se puede cambiar a cuántos kilómetros de una línea y de cuántos minutos para atrás se cuentan los rayos del mapa del clima. Vienen en 10 km y 15 minutos.' }
   ] },

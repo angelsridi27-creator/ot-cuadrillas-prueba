@@ -8,7 +8,7 @@ import { supBuscar } from './buscar.js';
 import { supRegistro } from './registro.js';
 import * as db from '../db.js';
 import { fechaAR, textoPiquete, avancePorLinea } from '../logica.js';
-import { URL_APP_PODA, URL_TABLERO_LICENCIAS, TITULO_APP, FIRMA, ES_PRUEBA } from '../config.js';
+import { URL_APP_PODA, URL_APP_PERFILADO, URL_TABLERO_LICENCIAS, TITULO_APP, FIRMA, ES_PRUEBA } from '../config.js';
 import { S, temaActual, contenidoBotonTema, esc, esDueno, puede, planillasVisibles, permisoDeSeccion, primeraSeccion, render, icono } from '../nucleo.js';
 import { supTermo, supVehiculos, supMapa } from './portal.js';
 import { globoRec, supRecordatorios } from './recordatorios.js';
@@ -44,6 +44,7 @@ const ICONOS_NAV = {
   config: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1',
   buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-3.5-3.5',
   poda: 'M12 22V12M12 12C12 7 8 4 4 4c0 5 3 8 8 8zM12 12c0-4 3-7 8-7 0 4-3 7-8 7z',
+  perfilado: 'M5 3h14M12 3v3M8 7h8l-1 3H9zM8 12h8l-1 3H9zM8 17h8l-1 3H9z',
   licencias: 'M8 2v4M16 2v4M3 9h18M5 5h14v16H5z',
   francos: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M3 21v-1a6 6 0 0 1 12 0v1M16 3.1a4 4 0 0 1 0 7.8M21 21v-1a6 6 0 0 0-4-5.6',
   menu: 'M4 6h16M4 12h16M4 18h16',
@@ -152,6 +153,7 @@ function vistaSupervisor(seccion, id = '') {
           <div class="menu-items">${g.items.map(enlace).join('')}</div>
         </details>`)).join('')}
       ${puede('appPoda') ? `<a href="${URL_APP_PODA}" target="_blank" rel="noopener">${ic('poda')}<span>App de poda ↗</span></a>` : ''}
+      ${esDueno() || (S.perfil && S.perfil.perfilado === true) ? `<a href="${URL_APP_PERFILADO}" target="_blank" rel="noopener">${ic('perfilado')}<span>App de perfilado ↗</span></a>` : ''}
       ${puede('licencias') ? `<a href="${URL_TABLERO_LICENCIAS}" target="_blank" rel="noopener">${ic('licencias')}<span>Tablero de licencias ↗</span></a>` : ''}
       <div class="nav-usuario">
         <span class="nav-avatar" aria-hidden="true">${esc(iniciales)}</span>

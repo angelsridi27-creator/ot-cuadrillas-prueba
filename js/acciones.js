@@ -276,6 +276,10 @@ app.addEventListener('click', async e => {
     try { await db.actualizarUsuario(el.dataset.uid, { activo: el.dataset.valor === '1' }); supUsuarios(); }
     catch (err) { toast(err.message, 'error'); }
   }
+  if (acc === 'usr-perfilado') {
+    try { await db.actualizarUsuario(el.dataset.uid, { perfilado: el.dataset.valor === '1' }); supUsuarios(); }
+    catch (err) { toast(err.message, 'error'); }
+  }
 });
 
 app.addEventListener('input', e => {

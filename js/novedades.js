@@ -4,6 +4,10 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.49.0', fecha: '2026-12-23', nombre: 'App de perfilado con los usuarios del portal', cambios: [
+    { para: 'sup', txt: 'Usuarios: columna nueva "Perfilado". La app de perfilado de aisladores ahora se usa con el mismo usuario y contraseña del portal; acá se habilita o se saca el acceso a cada uno, y las contraseñas se cambian como siempre con "Contraseña".' },
+    { para: 'sup', txt: 'Quien tiene la app de perfilado habilitada ve el acceso "App de perfilado" en el menú.' }
+  ] },
   { version: '1.48.0', fecha: '2026-12-23', nombre: 'Empresas privadas en la app de poda', cambios: [
     { para: 'sup', txt: 'Usuarios: rol nuevo "Empresa privada (solo consulta)". Se crea un usuario por empresa y se elige la empresa de la lista. Con ese usuario la empresa entra a la app de poda y ve solo sus vanos (estado, fecha y avance), sin poder cambiar nada.' }
   ] },

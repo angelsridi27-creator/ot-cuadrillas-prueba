@@ -40,6 +40,10 @@ export const NRO_OT_PDF = 'xxxx-xx-xx';
 // App de poda (mismo proyecto de Firebase y mismo sitio: la sesión del administrador se comparte).
 export const URL_APP_PODA = 'https://angelsridi27-creator.github.io/poda-epec/';
 
+// App de perfilado de cadenas de aisladores: entra con el mismo usuario y contraseña del portal (proyecto real).
+// Quién puede usarla se habilita en Usuarios → columna "Perfilado" (campo perfilado del usuario).
+export const URL_APP_PERFILADO = 'https://angelsridi27-creator.github.io/AppPerfilado/v3/';
+
 // Tablero de licencias y recierres (Apps Script aparte).
 export const URL_TABLERO_LICENCIAS = 'https://script.google.com/macros/s/AKfycby8c6VeGA3VJJfCcmOXmvdsHJM8OctIwkNHx3_aFUKRFFYr9GhEA_9t_xnGsTT1dD4I/exec';
 
@@ -58,4 +62,4 @@ export const TITULO_APP = 'Portal de Mantenimiento · CBA';
 export const NOMBRE_DUENO = 'Angel Sridi';
 export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 
-export const VERSION_APP = '1.48.0';
+export const VERSION_APP = '1.49.0';

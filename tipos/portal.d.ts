@@ -30,6 +30,8 @@ interface Usuario {
   empresa?: string;
   empresaId?: string;
   activo?: boolean;
+  /** Puede usar la app de perfilado de aisladores (se habilita en Usuarios). */
+  perfilado?: boolean;
   permisos?: Permisos;
   demo?: boolean;
   creado?: FechaFirebase;

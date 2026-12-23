@@ -490,7 +490,8 @@ export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla, emp
  */
 export async function actualizarUsuario(uid, cambios) {
   await updateDoc(doc(db, 'usuarios', uid), cambios);
-  const texto = Object.entries(cambios).map(([k, v]) => k === 'activo' ? (v ? 'activado' : 'desactivado') : `${k}: ${v}`).join(' · ');
+  const texto = Object.entries(cambios).map(([k, v]) => k === 'activo' ? (v ? 'activado' : 'desactivado')
+    : k === 'perfilado' ? 'app de perfilado ' + (v ? 'habilitada' : 'deshabilitada') : `${k}: ${v}`).join(' · ');
   anotar('Usuario modificado', `${await nombreDe(uid)} · ${texto}`, uid);
 }
 

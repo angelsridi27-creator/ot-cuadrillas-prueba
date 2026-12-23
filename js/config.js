@@ -41,12 +41,11 @@ export const NRO_OT_PDF = 'xxxx-xx-xx';
 export const URL_APP_PODA = 'https://angelsridi27-creator.github.io/poda-epec/';
 
 // Tablero de licencias y recierres (Apps Script aparte).
-export const URL_TABLERO_LICENCIAS = 'https://script.google.com/macros/s/AKfycbxA_SO7NAzyMpFCOc70ckOFwm1sqpw3poZ0oMZ2y_TZiNYBQtl4DYDxZGpwkHmFxJ7eRA/exec';
+export const URL_TABLERO_LICENCIAS = 'https://script.google.com/macros/s/AKfycby8c6VeGA3VJJfCcmOXmvdsHJM8OctIwkNHx3_aFUKRFFYr9GhEA_9t_xnGsTT1dD4I/exec';
 
 // Planilla de licencias, francos y 63o del personal (la sincroniza con el portal FrancosSync.gs).
 // Web app del proyecto "Portal · Scripts", que cambia contraseñas, elimina usuarios y emite remitos.
-// En el entorno de prueba no se usa:
-// escribe en las planillas y en la base reales.
+// En el entorno de prueba no se usa: escribe en las planillas y en la base reales.
 export const URL_ADMIN_USUARIOS = ES_PRUEBA ? '' : 'https://script.google.com/macros/s/AKfycbyEENHr2p1Uy2BOeveacSKJrE75Q9xxh7RBlOMx2z6uqlJkuhqKLCpLLYLArDoH8fFI/exec';
 export const URL_PLANILLA_FRANCOS = 'https://docs.google.com/spreadsheets/d/1irUtMwMsvLGcFSxCmuWr4YImbuNCwLHCoLtZKTzOeIw/edit';
 
@@ -59,4 +58,4 @@ export const TITULO_APP = 'Portal de Mantenimiento · CBA';
 export const NOMBRE_DUENO = 'Angel Sridi';
 export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 
-export const VERSION_APP = '1.46.2';
+export const VERSION_APP = '1.46.3';

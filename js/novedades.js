@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.58.0', fecha: '2026-12-23', nombre: 'La app de perfilado, en Permisos', cambios: [
+    { para: 'admin', txt: 'El acceso a la app de perfilado pasa a ser un permiso más: Usuarios → Permisos → Perfilado de aisladores. Se sacó la columna aparte. El botón Permisos aparece también en operarios e inspectores.' }
+  ] },
   { version: '1.57.0', fecha: '2026-12-23', nombre: 'Maquetas 3D de las estaciones', cambios: [
     { para: 'admin', txt: 'Sección nueva "Maquetas 3D": las estaciones en 3D armadas con las fotos del dron. Tocando un equipo o un punto se ven sus fotos, común y térmica, y se pueden medir distancias.' },
     { para: 'admin', txt: 'Las maquetas se cargan con el botón "Cargar maqueta" (solo el administrador). Las fotos quedan guardadas en la base, no en la página.' },

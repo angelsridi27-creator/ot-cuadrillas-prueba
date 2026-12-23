@@ -784,6 +784,33 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('Sin acceso', s.inner_text('#panel-main'))
         self.assertNotIn('Perfilado de aisladores', s.inner_text('.panel-nav'))
 
+    def test_permiso_app_perfilado(self):
+        # El acceso a la app de perfilado es un permiso más, también para un operario; el campo viejo se toma y se borra al guardar
+        p = self.abrir()
+        self.ir(p, '#/sup/vehiculos', '.tabla-caja')
+        p.evaluate("""() => { window.__DB.usuarios.opP = { nombre: 'Operario Prueba', usuario: 'op.prueba', rol: 'operario', cuadrilla: 'X', activo: true, perfilado: true };
+          window.__DB.usuarios.empP = { nombre: 'Empresa Prueba', usuario: 'emp.prueba', rol: 'empresa', empresa: 'Demo', activo: true }; }""")
+        self.ir(p, '#/sup/usuarios', '[data-accion=usr-permisos][data-uid=opP]')
+        self.assertNotIn('Perfilado', p.locator('.tabla thead').first.inner_text())
+        self.assertEqual(p.locator('[data-accion=usr-permisos][data-uid=empP]').count(), 0)
+        p.click('[data-accion=usr-permisos][data-uid=opP]')
+        casillas = p.locator('[data-form=usr-permisos] input[type=checkbox]')
+        self.assertEqual(casillas.count(), 1); self.assertTrue(casillas.first.is_checked())
+        if CAPTURA:
+            p.screenshot(path=CAPTURA)
+        p.click('[data-form=usr-permisos] [type=submit]')
+        p.wait_for_selector('[data-form=usr-permisos]', state='detached')
+        u = p.evaluate("window.__DB.usuarios.opP")
+        self.assertEqual(u['permisos'], {'ocultos': [], 'planillasOcultas': [], 'habilitados': ['appPerfilado']}); self.assertNotIn('perfilado', u)
+        p.click('[data-accion=usr-permisos][data-uid=opP]')
+        p.uncheck('[data-form=usr-permisos] input[value=appPerfilado]'); p.click('[data-form=usr-permisos] [type=submit]')
+        p.wait_for_selector('[data-form=usr-permisos]', state='detached')
+        self.assertEqual(p.evaluate("window.__DB.usuarios.opP.permisos.habilitados"), [])
+        # El supervisor tiene las dos casillas de perfilado en su grupo
+        p.click('[data-accion=usr-permisos][data-uid=uS2]')
+        g = p.locator('.grupos-permisos fieldset', has_text='Perfilado de aisladores')
+        self.assertEqual(g.locator('input').count(), 2)
+
     def test_maquetas(self):
         # El administrador carga una maqueta (en dos archivos), la abre y ve una foto desde un equipo; los demás no la ven
         import base64

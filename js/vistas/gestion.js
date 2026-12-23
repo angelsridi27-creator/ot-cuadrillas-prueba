@@ -1,6 +1,6 @@
 // Gestión del supervisor: poda peligrosa, OT, emitir, usuarios, planillas, opciones y colores.
 import * as db from '../db.js';
-import { fechaAR, fondoPrioridad, avanceOT, categoriaOT, textoInicialOT, compararPiquetes, CATEGORIAS_OT, COLORES_DEFECTO, textoPiquete, excluidoDeOT, codigoDeLinea, textoRelevamiento, resumenPrivados, PODA_PELIGROSA, podaPeligrosaDe, PERMISOS_PANEL, PERMISOS_OPT_IN, PERMISOS_SOLO_ADMIN } from '../logica.js';
+import { fechaAR, fondoPrioridad, avanceOT, categoriaOT, textoInicialOT, compararPiquetes, CATEGORIAS_OT, COLORES_DEFECTO, textoPiquete, excluidoDeOT, codigoDeLinea, textoRelevamiento, resumenPrivados, PODA_PELIGROSA, podaPeligrosaDe, permisosDeRol, habilitadosDe, PERMISOS_OPT_IN, PERMISOS_SOLO_ADMIN } from '../logica.js';
 import { URL_APP_PODA, URL_APP_PERFILADO, CORREO_ADMIN } from '../config.js';
 import { S, esc, esDueno, puede } from '../nucleo.js';
 import { AJUSTES, ajustesRayos } from '../rayos.js';
@@ -170,7 +170,6 @@ async function supUsuarios() {
   try { S.usuarios = await db.listarUsuarios(); } catch (e) { panelMain(`<p class="error">${esc(e.message)}</p>`); return; }
   S.empresasPoda = await db.empresasPoda();
   const cuadrillas = [...new Set(S.usuarios.map(u => u.cuadrilla).filter(Boolean))];
-  const verPerf = puede('appPerfilado');
   panelMain(`
     <div class="panel-cab"><div><h1>Usuarios</h1><p class="gris">Quién puede entrar al portal y a la app de cuadrillas, con qué rol y en qué cuadrilla.</p></div></div>
     <div class="kpis-portal">
@@ -178,23 +177,21 @@ async function supUsuarios() {
       ${kpiFijo('Operarios', S.usuarios.filter(u => !['supervisor', 'inspector', 'empresa'].includes(u.rol) && u.activo !== false).length, '#1F5FA8', cuadrillas.length + ' cuadrilla' + (cuadrillas.length === 1 ? '' : 's'))}
       ${kpiFijo('Inspectores de poda', S.usuarios.filter(u => u.rol === 'inspector' && u.activo !== false).length, '#8A5300')}
       ${kpiFijo('Empresas privadas', S.usuarios.filter(u => u.rol === 'empresa' && u.activo !== false).length, '#6A1B9A', 'solo consulta en la app de poda')}
-      ${!verPerf ? '' : kpiFijo('App de perfilado', S.usuarios.filter(u => u.perfilado === true && u.rol !== 'empresa' && u.activo !== false).length, '#1D4ED8', 'habilitados')}
       ${kpiFijo('Desactivados', S.usuarios.filter(u => u.activo === false).length, '#53625C')}
     </div>
     <div class="dos-col">
       <section class="tarjeta ancha">
         ${S.usuarios.length ? `<div class="tabla-caja"><table class="tabla">
-          <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Cuadrilla</th>${verPerf ? '<th title="Puede entrar a la app de perfilado de aisladores con este usuario y contraseña">Perfilado</th>' : ''}<th>Acciones</th></tr></thead>
+          <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Cuadrilla</th><th>Acciones</th></tr></thead>
           <tbody>${S.usuarios.map(u => {
             const admin = esCuentaAdmin(u), yo = u.id === S.user.uid;
             return `<tr class="${u.activo === false ? 'fila-inactiva' : ''}">
             <td class="negrita">${esc(u.nombre)}${u.activo === false ? ' <span class="chico gris">(desactivado)</span>' : ''}${u.rol === 'supervisor' && !admin && permisosLimitados(u) ? ' <span class="etiqueta-limitado">Acceso limitado</span>' : ''}</td><td class="mono">${esc(u.usuario)}</td>
             <td>${u.rol === 'supervisor' ? 'Supervisor' : u.rol === 'inspector' ? 'Inspector de poda' : u.rol === 'empresa' ? 'Empresa privada' : 'Operario'}</td><td>${esc(u.rol === 'empresa' ? u.empresa : u.cuadrilla)}</td>
-            ${verPerf ? `<td>${celdaPerfilado(u, admin)}</td>` : ''}
             <td><div class="acciones-usr">${admin ? '<span class="chico gris">Administrador</span>' : `
               <button class="btn btn-chico" data-accion="activo" data-uid="${esc(u.id)}" data-valor="${u.activo === false ? '1' : '0'}">${u.activo === false ? 'Reactivar' : 'Desactivar'}</button>
               <button class="btn btn-chico" data-accion="usr-clave" data-uid="${esc(u.id)}">Contraseña</button>
-              ${esDueno() && u.rol === 'supervisor' ? `<button class="btn btn-chico" data-accion="usr-permisos" data-uid="${esc(u.id)}">Permisos</button>` : ''}
+              ${esDueno() && permisosDeRol(u.rol).length ? `<button class="btn btn-chico" data-accion="usr-permisos" data-uid="${esc(u.id)}">Permisos</button>` : ''}
               ${yo ? '' : `<button class="btn btn-chico btn-peligro" data-accion="usr-eliminar" data-uid="${esc(u.id)}">Eliminar</button>`}`}
             </div></td>
           </tr>`; }).join('')}</tbody></table></div>` : '<p class="nota">Todavía no hay usuarios. Creá el primero con el formulario.</p>'}
@@ -214,7 +211,7 @@ async function supUsuarios() {
         <button class="btn btn-primario btn-grande" type="submit">Crear usuario</button>
         <p class="nota">Una empresa privada entra a la app de poda y ve solo sus vanos (estado, fecha y avance), sin poder cambiar nada. Se crea un usuario por empresa.</p>
         <p class="nota">El operario ingresa con el usuario y la contraseña. Anotáselos: la contraseña no se puede volver a ver (si se la olvida, le ponés una nueva con "Contraseña").</p>
-        ${!verPerf ? '' : `<p class="nota">La <a href="${URL_APP_PERFILADO}" target="_blank" rel="noopener">app de perfilado</a> usa el mismo usuario y contraseña. Para que alguien la use, tocá "No" en la columna Perfilado (pasa a "Habilitado"); se aplica en minutos.</p>`}
+        <p class="nota">Para que alguien use la <a href="${URL_APP_PERFILADO}" target="_blank" rel="noopener">app de perfilado</a> con este usuario, el administrador se lo habilita en "Permisos".</p>
       </form>
     </div>`);
 }
@@ -222,31 +219,24 @@ async function supUsuarios() {
 const esCuentaAdmin = u => String(u.usuario || '').toLowerCase() === CORREO_ADMIN ||
   (u.id === S.user.uid && String(S.user.email || '').toLowerCase() === CORREO_ADMIN);
 
-/** Columna "Perfilado": habilita o saca el acceso a la app de perfilado (mismo usuario y contraseña). */
-function celdaPerfilado(u, admin) {
-  if (admin) return '<span class="chico gris">Siempre</span>';
-  if (u.rol === 'empresa') return '<span class="chico gris">—</span>';
-  const si = u.perfilado === true;
-  return `<button class="btn btn-chico ${si ? 'btn-primario' : ''}" data-accion="usr-perfilado" data-uid="${esc(u.id)}" data-valor="${si ? '0' : '1'}" aria-pressed="${si}" title="${si ? 'Tocá para sacarle el acceso' : 'Tocá para habilitarle la app de perfilado'}">${si ? 'Habilitado' : 'No'}</button>`;
-}
-
 const permisosLimitados = u => !!(u.permisos && ((u.permisos.ocultos || []).length || (u.permisos.planillasOcultas || []).length || (u.permisos.habilitados || []).length));
 
-/** Permisos de un supervisor: qué partes del panel y qué planillas ve (solo la cuenta de administrador). */
+/** Permisos de un usuario (solo la cuenta de administrador). Supervisor: qué ve del panel y qué planillas. Los demás: la app de perfilado. */
 function hojaPermisos(u) {
   if (!u) return '';
   const ocultos = (u.permisos && u.permisos.ocultos) || [];
   const plOcultas = (u.permisos && u.permisos.planillasOcultas) || [];
-  const habilitados = (u.permisos && u.permisos.habilitados) || [];
+  const habilitados = habilitadosDe(u);
+  const panel = u.rol === 'supervisor';
   const casilla = (nombre, valor, texto, marcado) =>
     `<label class="casilla"><input type="checkbox" name="${nombre}" value="${esc(valor)}" ${marcado ? 'checked' : ''}><span>${texto}</span></label>`;
   const planillas = S.config.planillas || [];
   return `
   <div class="velo velo-fijo" data-accion="usr-permisos-cerrar">
     <form class="hoja hoja-permisos" role="dialog" aria-modal="true" aria-label="Permisos" data-form="usr-permisos" data-accion="nada">
-      <div><span class="etiqueta">Permisos del panel</span><strong class="hoja-pq">${esc(u.nombre)}</strong><span class="chico gris">Tildado = lo ve. Lo que destildes desaparece de su menú.</span></div>
+      <div><span class="etiqueta">${panel ? 'Permisos del panel' : 'Permisos'}</span><strong class="hoja-pq">${esc(u.nombre)}</strong><span class="chico gris">${panel ? 'Tildado = lo ve. Lo que destildes desaparece de su menú.' : 'Tildado = lo puede usar.'}</span></div>
       <div class="grupos-permisos">
-        ${PERMISOS_PANEL.map(g => `
+        ${permisosDeRol(u.rol).map(g => `
           <fieldset><legend>${g.grupo}</legend>
             ${g.items.map(([k, t]) => PERMISOS_SOLO_ADMIN.includes(k)
               ? `<label class="casilla"><input type="checkbox" disabled><span>${esc(t)} <span class="chico gris">(por ahora solo el administrador)</span></span></label>`
@@ -256,8 +246,8 @@ function hojaPermisos(u) {
               : '<span class="chico gris">Todavía no hay planillas cargadas.</span>') : ''}
           </fieldset>`).join('')}
       </div>
-      <div class="fila-esp"><button class="enlace" type="button" data-accion="perm-todo">Marcar todo</button><button class="enlace" type="button" data-accion="perm-nada">Desmarcar todo</button></div>
-      <p class="nota">Se aplica al instante, aunque esté usando la app. Las planillas igual dependen de los permisos de Google Drive.</p>
+      ${!panel ? '' : `<div class="fila-esp"><button class="enlace" type="button" data-accion="perm-todo">Marcar todo</button><button class="enlace" type="button" data-accion="perm-nada">Desmarcar todo</button></div>`}
+      <p class="nota">${panel ? 'Se aplica al instante, aunque esté usando la app. Las planillas igual dependen de los permisos de Google Drive. ' : ''}La app de perfilado toma el cambio en unos minutos.</p>
       <button class="btn btn-primario btn-grande" type="submit">Guardar permisos</button>
       <button class="btn btn-secundario" type="button" data-accion="usr-permisos-cerrar">Cancelar</button>
     </form>

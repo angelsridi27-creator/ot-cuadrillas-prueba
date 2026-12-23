@@ -348,7 +348,8 @@ export const PERMISOS_PANEL = [
   { grupo: 'Vehículos', items: [['vehiculos', 'Vehículos']] },
   { grupo: 'Herramientas y pañol', items: [['inventario', 'Inventario (herramientas, a cargo de, afuera)'], ['pertigas', 'Pértigas'], ['panol', 'Stock del pañol'], ['remitosHist', 'Remitos históricos'], ['remitos', 'Emitir remitos (registra en las planillas)']] },
   { grupo: 'Personal', items: [['francos', 'Ver licencias, francos y 63o del personal'], ['francosCargar', 'Cargar licencias, francos, 63o y feriados']] },
-  { grupo: 'Otros', items: [['calendario', 'Calendario de recordatorios'], ['maquetas', 'Maquetas 3D de las estaciones'], ['clima', 'Clima sobre las líneas (mapa con pronóstico)'], ['appPoda', 'App de poda'], ['appPerfilado', 'App de perfilado (link y columna en Usuarios)'], ['perfilado', 'Resultados del perfilado de aisladores'], ['licencias', 'Tablero de licencias (link)']] }
+  { grupo: 'Perfilado de aisladores', items: [['appPerfilado', 'Usar la app de perfilado (con su usuario y contraseña)'], ['perfilado', 'Ver los resultados del perfilado']] },
+  { grupo: 'Otros', items: [['calendario', 'Calendario de recordatorios'], ['maquetas', 'Maquetas 3D de las estaciones'], ['clima', 'Clima sobre las líneas (mapa con pronóstico)'], ['appPoda', 'App de poda'], ['licencias', 'Tablero de licencias (link)']] }
 ];
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
@@ -374,6 +375,24 @@ export function puedeVer(perfil, clave, dueno) {
   if (PERMISOS_OPT_IN.includes(clave)) return habilitados.includes(clave);
   const ocultos = (perfil && perfil.permisos && perfil.permisos.ocultos) || [];
   return !ocultos.includes(clave);
+}
+
+/** Permisos que se le pueden dar a un rol. El operario y el inspector no entran al panel: solo la app de perfilado. */
+export function permisosDeRol(rol) {
+  if (rol === 'supervisor') return PERMISOS_PANEL;
+  if (rol === 'empresa') return [];
+  return PERMISOS_PANEL.map(g => ({ grupo: g.grupo, items: g.items.filter(([k]) => k === 'appPerfilado') })).filter(g => g.items.length);
+}
+
+/**
+ * Permisos habilitados uno por uno de un usuario. Hasta la 1.57 el acceso a la app de perfilado era un campo
+ * aparte (perfilado: true): se toma como el permiso, y al guardar los permisos ese campo se borra.
+ * @param {{permisos?: {habilitados?: string[]}, perfilado?: boolean}} u
+ * @returns {string[]}
+ */
+export function habilitadosDe(u) {
+  const h = (u.permisos && u.permisos.habilitados) || [];
+  return u.perfilado === true && !h.includes('appPerfilado') ? [...h, 'appPerfilado'] : h;
 }
 
 /**

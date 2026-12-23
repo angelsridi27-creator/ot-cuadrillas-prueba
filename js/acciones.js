@@ -291,10 +291,6 @@ app.addEventListener('click', async e => {
     try { await db.actualizarUsuario(el.dataset.uid, { activo: el.dataset.valor === '1' }); supUsuarios(); }
     catch (err) { toast(err.message, 'error'); }
   }
-  if (acc === 'usr-perfilado') {
-    try { await db.actualizarUsuario(el.dataset.uid, { perfilado: el.dataset.valor === '1' }); supUsuarios(); }
-    catch (err) { toast(err.message, 'error'); }
-  }
 });
 
 app.addEventListener('input', e => {
@@ -556,9 +552,10 @@ app.addEventListener('submit', async e => {
     const marcados = new Set([...f.querySelectorAll('input[name=ver]:checked')].map(c => c.value));
     const plMarcadas = new Set([...f.querySelectorAll('input[name=planilla]:checked')].map(c => c.value));
     const claves = PERMISOS_PANEL.flatMap(g => g.items.map(([k]) => k));
-    const ocultos = claves.filter(k => !PERMISOS_OPT_IN.includes(k) && !marcados.has(k));
+    const panel = u.rol === 'supervisor';   // los demás solo tienen los que se habilitan uno por uno
+    const ocultos = panel ? claves.filter(k => !PERMISOS_OPT_IN.includes(k) && !marcados.has(k)) : [];
     const habilitados = claves.filter(k => PERMISOS_OPT_IN.includes(k) && marcados.has(k));
-    const planillasOcultas = (S.config.planillas || []).map(p => p.id || p.url).filter(k => !plMarcadas.has(k));
+    const planillasOcultas = !panel ? [] : (S.config.planillas || []).map(p => p.id || p.url).filter(k => !plMarcadas.has(k));
     ocupado(true);
     try {
       await db.guardarPermisos(u.id, { ocultos, planillasOcultas, habilitados });

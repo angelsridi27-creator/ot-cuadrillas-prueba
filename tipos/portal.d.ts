@@ -30,7 +30,7 @@ interface Usuario {
   empresa?: string;
   empresaId?: string;
   activo?: boolean;
-  /** Puede usar la app de perfilado de aisladores (se habilita en Usuarios). */
+  /** Viejo (hasta la 1.57): acceso a la app de perfilado. Ahora es el permiso appPerfilado. */
   perfilado?: boolean;
   permisos?: Permisos;
   demo?: boolean;

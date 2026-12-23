@@ -164,13 +164,14 @@ export function guardarPlanillas(lista) {
 }
 
 /**
- * Permisos de un supervisor (solo los cambia la cuenta de administrador).
+ * Permisos de un usuario (solo los cambia la cuenta de administrador).
  * @param {string} uid
  * @param {Permisos} permisos
  */
 export async function guardarPermisos(uid, permisos) {
   await updateDoc(doc(db, 'usuarios', uid), {
-    permisos: { ocultos: permisos.ocultos || [], planillasOcultas: permisos.planillasOcultas || [], habilitados: permisos.habilitados || [] }
+    permisos: { ocultos: permisos.ocultos || [], planillasOcultas: permisos.planillasOcultas || [], habilitados: permisos.habilitados || [] },
+    perfilado: deleteField()   // hasta la 1.57 el acceso a la app de perfilado era este campo; ahora es el permiso appPerfilado
   });
   anotar('Permisos cambiados', `${await nombreDe(uid)} · ocultos: ${(permisos.ocultos || []).join(', ') || 'ninguno'} · habilitados: ${(permisos.habilitados || []).join(', ') || 'ninguno'}`, uid);
 }
@@ -490,8 +491,7 @@ export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla, emp
  */
 export async function actualizarUsuario(uid, cambios) {
   await updateDoc(doc(db, 'usuarios', uid), cambios);
-  const texto = Object.entries(cambios).map(([k, v]) => k === 'activo' ? (v ? 'activado' : 'desactivado')
-    : k === 'perfilado' ? 'app de perfilado ' + (v ? 'habilitada' : 'deshabilitada') : `${k}: ${v}`).join(' · ');
+  const texto = Object.entries(cambios).map(([k, v]) => k === 'activo' ? (v ? 'activado' : 'desactivado') : `${k}: ${v}`).join(' · ');
   anotar('Usuario modificado', `${await nombreDe(uid)} · ${texto}`, uid);
 }
 

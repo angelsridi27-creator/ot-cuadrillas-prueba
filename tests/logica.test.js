@@ -164,6 +164,15 @@ describe('Permisos', () => {
     assert.equal(L.puedeVer({ permisos: { habilitados: ['appPerfilado'] } }, 'appPerfilado', false), true);
     assert.equal(L.puedeVer({}, 'appPerfilado', true), true);
   });
+
+  test('app de perfilado: el campo viejo cuenta como permiso y cada rol ve los suyos', () => {
+    assert.deepEqual(L.habilitadosDe({ perfilado: true }), ['appPerfilado']);
+    assert.deepEqual(L.habilitadosDe({ perfilado: true, permisos: { habilitados: ['clima', 'appPerfilado'] } }), ['clima', 'appPerfilado']);
+    assert.deepEqual(L.habilitadosDe({}), []);
+    assert.equal(L.permisosDeRol('supervisor'), L.PERMISOS_PANEL);
+    assert.deepEqual(L.permisosDeRol('operario').flatMap(g => g.items.map(i => i[0])), ['appPerfilado']);
+    assert.deepEqual(L.permisosDeRol('empresa'), []);
+  });
   test('el administrador ve todo', () => {
     assert.equal(L.puedeVer({ permisos: { ocultos: ['inventario'] } }, 'inventario', true), true);
     assert.equal(L.puedeVer({}, 'remitos', true), true);

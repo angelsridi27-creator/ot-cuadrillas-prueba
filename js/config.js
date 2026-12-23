@@ -41,7 +41,7 @@ export const NRO_OT_PDF = 'xxxx-xx-xx';
 export const URL_APP_PODA = 'https://angelsridi27-creator.github.io/poda-epec/';
 
 // App de perfilado de cadenas de aisladores: entra con el mismo usuario y contraseña del portal (proyecto real).
-// Quién puede usarla se habilita en Usuarios → columna "Perfilado" (campo perfilado del usuario).
+// Quién puede usarla se habilita en Usuarios → Permisos ("Usar la app de perfilado", permiso appPerfilado).
 export const URL_APP_PERFILADO = 'https://angelsridi27-creator.github.io/AppPerfilado/v3/';
 
 // Tablero de licencias y recierres (Apps Script aparte).
@@ -66,4 +66,4 @@ export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 // si una versión solo trae cosas del administrador, se deja la anterior y a los demás no les aparece nada.
 // Tiene que ir ARRIBA de VERSION_APP: js/version.js toma el primer número que encuentra en este archivo.
 export const AVISAR_VERSION_APP = '1.50.0';
-export const VERSION_APP = '1.57.0';
+export const VERSION_APP = '1.58.0';

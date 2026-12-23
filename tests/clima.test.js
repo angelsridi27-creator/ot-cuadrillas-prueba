@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as C from '../js/clima.js';
 
-const N = C.GRILLA.nx * C.GRILLA.ny;
+const N = C.GRILLA.nx * C.GRILLA.ny + C.LEJOS.nx * C.LEJOS.ny;
 /** Respuesta como la de Open-Meteo: f(punto, hora) → datos */
 const respuesta = (horas, f) => Array.from({ length: N }, (_, p) => {
   const x = Array.from({ length: horas }, (_, h) => ({ t: 20, l: 0, c: 1, v: 10, d: 0, g: 20, ...f(p, h) }));
@@ -34,6 +34,11 @@ describe('clima', () => {
     const { lon0, lat0, paso, nx } = C.GRILLA, v = Array.from({ length: N }, (_, k) => k % nx);
     assert.ok(Math.abs(C.valorEn(v, lon0 + paso * 2.5, lat0 + paso) - 2.5) < 1e-9);
     assert.equal(C.valorEn(v, -90, -32), 0); assert.equal(C.valorEn(v, 0, -10), nx - 1);
+  });
+  test('el fondo usa el detalle en la provincia y la otra grilla lejos', () => {
+    const v = Array.from({ length: N }, (_, k) => k < C.LEJOS.desde ? 1 : 5);
+    assert.equal(C.valorCampo(v, -64, -32), 1); assert.equal(C.valorCampo(v, -70, -32), 5);
+    const m = C.valorCampo(v, C.GRILLA.lon0 + 0.3, -32); assert.ok(m > 1 && m < 5);
   });
   test('línea: toma el peor punto; lo que viene junta las horas seguidas', () => {
     const { lon0, lat0, paso, nx } = C.GRILLA, foco = 5 * nx + 5;

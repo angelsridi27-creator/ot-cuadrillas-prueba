@@ -7,17 +7,13 @@ import { S, esc, puede } from '../nucleo.js';
 import { cuadrillasHoy } from '../logica.js';
 import { cargarRecursos } from '../mapa.js';
 import { indiceLineas } from '../lineas-mapa.js';
-import { CAPAS, GRILLA, HORAS, RAFAGA_FUERTE, climaDeLinea, colorDe, leerClima, loQueViene, muestrasDe, nombreCorto, pasoActual, urlClima, valorEn } from '../clima.js';
+import { CAPAS, HORAS, LEJOS, RAFAGA_FUERTE, climaDeLinea, colorDe, leerClima, loQueViene, muestrasDe, nombreCorto, pasoActual, urlClima, valorCampo, valorEn } from '../clima.js';
 import { panelMain } from './gestion.js';
 
 const CLAVE = 'climaProvincia', CADA_MS = 3 * 3600000;
 const URL_RADAR = 'https://www.windy.com/-Weather-radar-radar?radar,-31.900,-64.000,7';
 const CIUDADES = [['Córdoba', -64.19, -31.42], ['Río Cuarto', -64.35, -33.12], ['Villa María', -63.24, -32.41], ['San Francisco', -62.08, -31.43],
   ['Villa Dolores', -65.19, -31.94], ['Deán Funes', -64.35, -30.42], ['Laboulaye', -63.39, -34.13], ['Marcos Juárez', -62.10, -32.70]];
-const ICONO = {
-  raf: 'M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5', tor: 'M13 3 5 14h6l-1 7 8-11h-6z',
-  llu: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z', tmp: 'M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0z'
-};
 const TZ = 'America/Argentina/Cordoba';
 const fDia = new Intl.DateTimeFormat('es-AR', { timeZone: TZ, weekday: 'short', day: 'numeric' });
 const fHora = new Intl.DateTimeFormat('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
@@ -32,7 +28,7 @@ const pron = { d: null, en: 0, aviso: '' };
 function leerGuardado() {
   try {
     const g = JSON.parse(localStorage.getItem(CLAVE) || 'null');
-    if (g && g.v === 1 && g.d && g.d.t.length) { pron.d = g.d; pron.en = g.en; }
+    if (g && g.v === 2 && g.d && g.d.t.length) { pron.d = g.d; pron.en = g.en; }
   } catch (_) { /* sin guardar: se pide */ }
 }
 
@@ -44,7 +40,7 @@ async function pedirPronostico() {
     const r = await fetch(urlClima(), { cache: 'no-store' });
     if (!r.ok) throw new Error('respuesta ' + r.status);
     pron.d = leerClima(await r.json()); pron.en = Date.now();
-    try { localStorage.setItem(CLAVE, JSON.stringify({ v: 1, en: pron.en, d: pron.d })); } catch (_) { /* sin lugar: igual se muestra */ }
+    try { localStorage.setItem(CLAVE, JSON.stringify({ v: 2, en: pron.en, d: pron.d })); } catch (_) { /* sin lugar: igual se muestra */ }
   } catch (err) {
     // Con un pronóstico viejo que todavía alcanza para adelante, se sigue mostrando y se avisa
     if (!pron.d || pron.d.t[pron.d.t.length - 1] * 1000 < Date.now() + 6 * 3600000) { pron.d = null; throw err; }
@@ -53,11 +49,11 @@ async function pedirPronostico() {
 }
 
 function supClima() {
-  panelMain(`
-    <div class="panel-cab"><div><h1>Clima sobre las líneas</h1><p class="gris" data-cl-cuando>Pronóstico de las próximas ${HORAS} horas en toda la provincia.</p></div>
-      <a class="btn btn-secundario" href="${URL_RADAR}" target="_blank" rel="noopener">Ver el radar en Windy ↗</a></div>
-    <div class="clima-lineas" data-cl><p class="cl-espera" role="status">Cargando el pronóstico…</p></div>`);
+  panelMain('<h1 class="sr">Clima sobre las líneas</h1><div class="clima-lineas" data-cl><p class="cl-espera" role="status">Cargando el pronóstico…</p></div>');
   const caja = /** @type {HTMLElement} */ (document.querySelector('[data-cl]'));
+  // El mapa ocupa todo el alto que queda en la pantalla (en el celular va una cosa abajo de la otra)
+  const alto = () => { caja.style.height = innerWidth > 900 && !document.fullscreenElement ? Math.max(480, innerHeight - Math.max(0, caja.getBoundingClientRect().top + scrollY)) + 'px' : ''; };
+  alto(); addEventListener('resize', alto); S.subs.push(() => removeEventListener('resize', alto));
   Promise.all([cargarRecursos(), pedirPronostico()]).then(([geo]) => { if (caja.isConnected) iniciar(caja, geo); })
     .catch(err => {
       console.warn('clima', err);
@@ -78,76 +74,77 @@ function iniciar(caja, geo) {
   /** @type {any[]} */
   let ahora = [];
 
-  const cuando = document.querySelector('[data-cl-cuando]');
-  if (cuando) cuando.innerHTML = `Pronóstico de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> bajado ${esc(dia(pron.en / 1000).toLowerCase())}, ${hora(pron.en / 1000)}. Es un cálculo por modelo, no una medición.${pron.aviso ? ` <b class="ambar">${esc(pron.aviso)}</b>` : ''}`;
-
   // Marcas de los días en la barra de tiempo
   const dias = [];
   for (let h = h0; h <= hMax; h++) if (h === h0 || hora(d.t[h]) === '00:00') dias.push([(h - h0) / Math.max(1, hMax - h0) * 100, h === h0 ? 'Ahora' : dia(d.t[h])]);
   if (dias.length > 1 && Number(dias[1][0]) < 9) dias.shift();
-  const svg = (p, n = 20) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
+  const fuente = `<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, bajado ${esc(dia(pron.en / 1000).toLowerCase())}, ${hora(pron.en / 1000)}`;
   caja.innerHTML = `
     <div class="cl-mapa" data-cl-mapa></div>
-    <div class="cl-capas" role="group" aria-label="Qué ver en el mapa">${Object.entries(CAPAS).map(([k, c]) => `<button type="button" data-cl-capa="${k}">${c.nombre}${svg(ICONO[/** @type {'raf'} */ (k)])}</button>`).join('')}
-      <div class="cl-ver"><label>Viento animado<input type="checkbox" data-cl-viento checked></label>
-      ${puede('ubicacion') ? '<label>Cuadrillas<input type="checkbox" data-cl-cuad checked></label>' : ''}</div></div>
+    <div class="cl-izq">
+      <div data-cl-linea-elegida></div>
+      <div class="cl-ver"><label><input type="checkbox" data-cl-viento checked>Viento animado</label>
+        ${puede('ubicacion') ? '<label><input type="checkbox" data-cl-cuad checked>Cuadrillas</label>' : ''}</div>
+      <p class="cl-fuente">Pronóstico por modelo, no una medición. ${fuente}.${pron.aviso ? ` <b>${esc(pron.aviso)}</b>` : ''}</p>
+      <div class="cl-botones"><a href="${URL_RADAR}" target="_blank" rel="noopener">Ver el radar en Windy ↗</a>${caja.requestFullscreen ? '<button type="button" data-cl-pantalla>Pantalla completa</button>' : ''}</div>
+    </div>
+    <div class="cl-der" data-cl-lista></div>
+    <div class="cl-escala" data-cl-escala></div>
     <div class="cl-tiempo">
       <button type="button" class="cl-play" data-cl-play aria-label="Reproducir"></button>
       <strong class="cl-hora" data-cl-hora aria-live="polite"></strong>
       <div class="cl-barra"><input type="range" data-cl-rango min="${h0}" max="${hMax}" step="1" value="${h0}" aria-label="Hora del pronóstico">
         <div class="cl-dias">${dias.map(([x, t]) => `<span style="left:${Number(x).toFixed(1)}%">${esc(t)}</span>`).join('')}</div></div>
-      <div class="cl-escala" data-cl-escala></div>
-    </div>
-    <div class="cl-panel" data-cl-panel></div>`;
+      <div class="cl-capas" role="group" aria-label="Qué ver en el mapa">${Object.entries(CAPAS).map(([k, c]) => `<button type="button" data-cl-capa="${k}">${c.nombre}</button>`).join('')}</div>
+    </div>`;
   const $ = s => /** @type {any} */ (caja.querySelector(s));
 
   // ---- Mapa ----
-  const mapa = L.map($('[data-cl-mapa]'), { zoomControl: false, attributionControl: false, minZoom: 5, maxZoom: 12, zoomSnap: 0.25 });
+  const mapa = L.map($('[data-cl-mapa]'), { zoomControl: false, attributionControl: false, minZoom: 5.5, maxZoom: 12, zoomSnap: 0.25, maxBoundsViscosity: 1 });
   const panel = (n, z) => { const p = mapa.createPane(n); p.style.zIndex = String(z); p.style.pointerEvents = 'none'; return p; };
   panel('cl-campo', 250); panel('cl-fuera', 300);
   const paneViento = panel('cl-viento', 350);
   mapa.createPane('cl-lineas').style.zIndex = '420';
   L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
   // El encuadre deja libre lo que tapan los paneles en la pantalla grande
-  const encuadrar = () => { const ancho = caja.clientWidth > 900; mapa.fitBounds([[-35.02, -65.8], [-29.48, -61.75]], ancho ? { paddingTopLeft: [330, 16], paddingBottomRight: [200, 104] } : { padding: [8, 8] }); };
+  const encuadrar = () => { const ancho = caja.clientWidth > 900; mapa.fitBounds([[-35.02, -65.8], [-29.48, -61.75]], ancho ? { paddingTopLeft: [330, 14], paddingBottomRight: [320, 100] } : { padding: [8, 8] }); };
   encuadrar();
   /** @type {(c: number[]) => [number, number]} */
   const ll = c => [c[1], c[0]];
 
-  const { lon0, lat0, paso, nx, ny } = GRILLA, lon1 = lon0 + paso * (nx - 1), lat1 = lat0 + paso * (ny - 1);
+  const { lon0, lat0, paso, nx, ny } = LEJOS, lon1 = lon0 + paso * (nx - 1), lat1 = lat0 + paso * (ny - 1);
+  /** @type {[[number, number], [number, number]]} */
+  const todo = [[lat0, lon0], [lat1, lon1]];
+  mapa.setMaxBounds(todo);
   const merc = y => Math.log(Math.tan(Math.PI / 4 + y * Math.PI / 360)), inv = m => (Math.atan(Math.exp(m)) - Math.PI / 4) * 360 / Math.PI;
-  /** Cuánto se ve el campo cerca del borde de la grilla: se desvanece en los últimos 0,7° */
-  const borde = (lon, lat) => Math.max(0, Math.min(1, Math.min(lon - lon0, lon1 - lon, lat - lat0, lat1 - lat) / 0.35));
-  const lienzo = document.createElement('canvas'); lienzo.width = 156; lienzo.height = 224;
-  const campo = L.imageOverlay('data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', [[lat0, lon0], [lat1, lon1]], { pane: 'cl-campo', className: 'cl-campo' }).addTo(mapa);
+  const lienzo = document.createElement('canvas'); lienzo.width = 250; lienzo.height = 238;
+  const campo = L.imageOverlay('data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', todo, { pane: 'cl-campo', className: 'cl-campo' }).addTo(mapa);
+  const my0 = merc(lat0), my1 = merc(lat1);
   function pintarCampo() {
-    const x = lienzo.getContext('2d'), im = x.createImageData(lienzo.width, lienzo.height), a = merc(lat0), b = merc(lat1), datos = d[st.capa][st.h];
+    const x = lienzo.getContext('2d'), im = x.createImageData(lienzo.width, lienzo.height), datos = d[st.capa][st.h];
     for (let j = 0, p = 0; j < lienzo.height; j++) {
-      const lat = inv(b + (a - b) * (j + 0.5) / lienzo.height);
+      const lat = inv(my1 + (my0 - my1) * (j + 0.5) / lienzo.height);
       for (let i = 0; i < lienzo.width; i++, p += 4) {
-        const lon = lon0 + (lon1 - lon0) * (i + 0.5) / lienzo.width, c = colorDe(st.capa, valorEn(datos, lon, lat));
-        im.data[p] = c[0]; im.data[p + 1] = c[1]; im.data[p + 2] = c[2]; im.data[p + 3] = 255 * borde(lon, lat);
+        const c = colorDe(st.capa, valorCampo(datos, lon0 + (lon1 - lon0) * (i + 0.5) / lienzo.width, lat));
+        im.data[p] = c[0]; im.data[p + 1] = c[1]; im.data[p + 2] = c[2]; im.data[p + 3] = 255;
       }
     }
     x.putImageData(im, 0, 0);
     campo.setUrl(lienzo.toDataURL());
   }
-  // Afuera de la provincia, más oscuro: un velo con la provincia recortada (el trazo tapa las juntas entre departamentos)
-  const velo = document.createElement('canvas'); velo.width = 780; velo.height = 1120;
-  const vx = velo.getContext('2d'), my0 = merc(lat0), my1 = merc(lat1);
-  vx.fillStyle = 'rgba(8,17,14,.55)'; vx.fillRect(0, 0, velo.width, velo.height);
-  vx.globalCompositeOperation = 'destination-out'; vx.fillStyle = vx.strokeStyle = '#000'; vx.lineWidth = 3; vx.lineJoin = 'round';
-  for (const g of geo.base.prov) for (const pol of g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates]) {
-    vx.beginPath();
-    pol[0].forEach((p, k) => vx[k ? 'lineTo' : 'moveTo']((p[0] - lon0) / (lon1 - lon0) * velo.width, (my1 - merc(p[1])) / (my1 - my0) * velo.height));
-    vx.closePath(); vx.fill(); vx.stroke();
-  }
-  L.imageOverlay(velo.toDataURL(), [[lat0, lon0], [lat1, lon1]], { pane: 'cl-fuera' }).addTo(mapa);
+  // Afuera de la provincia, un poco más oscuro: un velo con la provincia recortada (el trazo tapa las juntas entre departamentos)
+  const VX = 2500, VY = Math.round(VX * (my1 - my0) / ((lon1 - lon0) * Math.PI / 180));
+  const trazo = geo.base.prov.flatMap(g => g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates])
+    .map(pol => 'M' + pol[0].map(p => `${((p[0] - lon0) / (lon1 - lon0) * VX).toFixed(1)} ${((my1 - merc(p[1])) / (my1 - my0) * VY).toFixed(1)}`).join('L') + 'Z').join('');
+  const velo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  velo.setAttribute('viewBox', `0 0 ${VX} ${VY}`);
+  velo.innerHTML = `<mask id="cl-recorte"><rect width="${VX}" height="${VY}" fill="#fff"/><path d="${trazo}" fill="#000" stroke="#000" stroke-width="1.5"/></mask><rect width="${VX}" height="${VY}" fill="#0A1836" fill-opacity=".4" mask="url(#cl-recorte)"/>`;
+  L.svgOverlay(velo, todo, { pane: 'cl-fuera' }).addTo(mapa);
   const pv = geo.base.provline;
-  L.polyline(pv.type === 'MultiLineString' ? pv.coordinates.map(p => p.map(ll)) : pv.type ? pv.coordinates.map(ll) : [], { pane: 'cl-fuera', color: '#08110E', weight: 1.5, opacity: 0.8, interactive: false }).addTo(mapa);
+  L.polyline(pv.type === 'MultiLineString' ? pv.coordinates.map(p => p.map(ll)) : pv.type ? pv.coordinates.map(ll) : [], { pane: 'cl-fuera', color: '#FFFFFF', weight: 1, opacity: 0.35, interactive: false }).addTo(mapa);
 
   const rend = L.canvas({ pane: 'cl-lineas', padding: 0.3, tolerance: 7 });
-  const bordes = geo.lines.map(l => L.polyline(l.g.map(s => s.map(ll)), { renderer: rend, color: '#08110E', opacity: 0.7, interactive: false }).addTo(mapa));
+  const bordes = geo.lines.map(l => L.polyline(l.g.map(s => s.map(ll)), { renderer: rend, color: '#0A1836', opacity: 0.8, interactive: false }).addTo(mapa));
   const trazos = geo.lines.map((l, i) => L.polyline(l.g.map(s => s.map(ll)), { renderer: rend, color: '#FFFFFF' })
     .on('click', () => elegir(i)).bindTooltip(`${esc(lineas[i].n)} · ${l.v} kV`, { sticky: true, className: 'map-tip' }).addTo(mapa));
 
@@ -174,20 +171,18 @@ function iniciar(caja, geo) {
     const t = mapa.getSize(); cv.width = t.x; cv.height = t.y;
     L.DomUtil.setPosition(cv, mapa.containerPointToLayerPoint([0, 0]));
     if (!st.viento || !t.x) return;
-    cols = Math.ceil(t.x / CEL); filas = Math.ceil(t.y / CEL); vec = new Float32Array(cols * filas * 2); const libres = [];
+    cols = Math.ceil(t.x / CEL); filas = Math.ceil(t.y / CEL); vec = new Float32Array(cols * filas * 2);
     for (let j = 0; j < filas; j++) for (let i = 0; i < cols; i++) {
       const g = mapa.containerPointToLatLng([(i + 0.5) * CEL, (j + 0.5) * CEL]), k = j * cols + i;
-      if (borde(g.lng, g.lat) < 0.5) { vec[k * 2] = NaN; continue; }
-      vec[k * 2] = valorEn(d.u[st.h], g.lng, g.lat); vec[k * 2 + 1] = -valorEn(d.v[st.h], g.lng, g.lat); libres.push(k);
+      vec[k * 2] = valorCampo(d.u[st.h], g.lng, g.lat); vec[k * 2 + 1] = -valorCampo(d.v[st.h], g.lng, g.lat);
     }
-    if (!libres.length) return;
-    const nace = p => { const k = libres[Math.floor(Math.random() * libres.length)]; p.x = (k % cols + Math.random()) * CEL; p.y = (Math.floor(k / cols) + Math.random()) * CEL; p.e = Math.random() * 90; return p; };
+    const nace = p => { p.x = Math.random() * cv.width; p.y = Math.random() * cv.height; p.e = Math.random() * 90; return p; };
     P.length = 0;
-    for (let i = Math.min(1400, Math.round(libres.length * 0.45)); i > 0; i--) P.push(nace({}));
+    for (let i = Math.min(1300, Math.round(cols * filas * 0.24)); i > 0; i--) P.push(nace({}));
     const x = cv.getContext('2d');
     const avanzar = () => {
       x.globalCompositeOperation = 'destination-in'; x.fillStyle = 'rgba(0,0,0,.94)'; x.fillRect(0, 0, cv.width, cv.height);
-      x.globalCompositeOperation = 'source-over'; x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1.2; x.beginPath();
+      x.globalCompositeOperation = 'source-over'; x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 1.2; x.beginPath();
       for (const p of P) {
         const k = Math.floor(p.y / CEL) * cols + Math.floor(p.x / CEL), u = p.x >= 0 && p.x < cv.width && p.y >= 0 && p.y < cv.height ? vec[k * 2] : NaN;
         if (++p.e > 95 || !(u === u)) { nace(p); if (p.e > 95) p.e = 0; continue; }
@@ -209,9 +204,9 @@ function iniciar(caja, geo) {
     const cerca = mapa.getZoom() >= 9 ? 1.4 : 1, arriba = [];
     ahora.forEach((c, i) => {
       const fuerte = c.raf >= RAFAGA_FUERTE || c.tor, elegida = st.sel === i;
-      const w = (elegida ? 5.5 : fuerte ? 3 : 1.4) * cerca;
-      trazos[i].setStyle({ weight: w, opacity: elegida || fuerte ? 1 : 0.85 });
-      bordes[i].setStyle({ weight: w + (elegida ? 7 : fuerte ? 3 : 1.8) });
+      const w = (elegida ? 6.5 : fuerte ? 4 : 2.1) * cerca;
+      trazos[i].setStyle({ weight: w });
+      bordes[i].setStyle({ weight: w + (elegida ? 7 : fuerte ? 3.4 : 2.4) });
       if (fuerte && !elegida) arriba.push(i);
     });
     if (st.sel >= 0) arriba.push(st.sel);
@@ -223,21 +218,20 @@ function iniciar(caja, geo) {
     const orden = ahora.map((c, i) => ({ c, l: lineas[i] })).filter(x => st.capa === 'tor' ? x.c.tor : st.capa === 'llu' ? x.c.llu > 0 : true)
       .sort((a, b) => st.capa === 'tor' ? b.c.raf - a.c.raf : Number(b.c[st.capa]) - Number(a.c[st.capa]))
       .filter(x => { const k = x.l.kv + x.l.n; return !vistos.has(k) && vistos.add(k); });
-    const dato = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
-    let cab;
-    if (st.sel >= 0) {
-      const c = ahora[st.sel], l = lineas[st.sel], q = loQueViene(d, l.m, h0);
-      cab = `<div class="cl-cab"><div><h2>${esc(l.n)}</h2><span>${esc(l.kv)} kV · el peor punto de la traza</span></div><button type="button" class="cl-cerrar" data-cl-cerrar aria-label="Cerrar la línea">×</button></div>
-        <dl class="cl-datos">${dato('Ráfagas', conUnidad('raf', c.raf))}${dato('Tormenta', conUnidad('tor', c.tor))}${dato('Lluvia', conUnidad('llu', c.llu))}${dato('Temperatura', conUnidad('tmp', c.tmp))}</dl>
+    const nTor = new Set(ahora.map((c, i) => c.tor ? lineas[i].kv + lineas[i].n : '').filter(Boolean)).size;
+    const elegida = st.sel >= 0, max = Math.max(...ahora.map(c => Number(c[st.capa])));
+    const c = elegida ? ahora[st.sel] : null, l = elegida ? lineas[st.sel] : null;
+    /** El número grande: lo de la línea elegida o, si no hay, lo máximo de toda la red */
+    const [num, un] = st.capa === 'tor' ? (c ? [c.tor ? 'Sí' : 'No', ''] : [String(nTor), nTor === 1 ? ' línea' : ' líneas']) : [String(c ? c[st.capa] : max).replace('.', ','), capa.unidad];
+    const q = elegida ? loQueViene(d, l.m, h0) : null;
+    $('[data-cl-linea-elegida]').innerHTML = `<div class="cl-cab"><h2>${elegida ? esc(l.n) : 'Toda la red'}</h2>${elegida ? '<button type="button" class="cl-cerrar" data-cl-cerrar aria-label="Volver a toda la red">×</button>' : ''}</div>
+      <p class="cl-num">${num}<small>${un}</small></p>
+      ${elegida ? `<p>${esc(l.kv)} kV. Ráfagas ${conUnidad('raf', c.raf)}, ${c.tor ? 'con tormenta' : 'sin tormenta'}, lluvia ${conUnidad('llu', c.llu)}, ${conUnidad('tmp', c.tmp)}.</p>
         <p class="cl-viene"><b>Próximas ${hMax - h0} horas</b><span>Ráfaga máxima: ${q.max.v} km/h, ${rato([q.max.h, q.max.h])}</span>
-        <span>${q.tormentas.length ? 'Tormenta: ' + q.tormentas.slice(0, 3).map(rato).join('; ') + (q.tormentas.length > 3 ? ' y más' : '') : 'Sin tormenta prevista'}</span></p>`;
-    } else {
-      const nTor = new Set(ahora.map((c, i) => c.tor ? lineas[i].kv + lineas[i].n : '').filter(Boolean)).size, max = Math.max(...ahora.map(c => c.raf));
-      cab = `<div class="cl-cab"><div><h2>Toda la red</h2><span>Tocá una línea para ver sus datos</span></div></div>
-        <dl class="cl-datos">${dato('Ráfaga máxima', max + ' km/h')}${dato('Con tormenta', nTor + (nTor === 1 ? ' línea' : ' líneas'))}</dl>`;
-    }
-    $('[data-cl-panel]').innerHTML = `${cab}<h3>${capa.lista}</h3>${orden.length ? `<div class="cl-lista">${orden.slice(0, 6).map(x => `<button type="button" data-cl-linea="${x.l.i}" ${x.l.i === st.sel ? 'aria-current="true"' : ''}><span>${esc(x.l.n)}</span><b>${st.capa === 'tor' ? x.c.raf + ' km/h' : conUnidad(st.capa, x.c[st.capa])}</b></button>`).join('')}</div>`
-      : `<p class="cl-nada">${st.capa === 'tor' ? 'Ninguna línea con tormenta prevista.' : 'Sin lluvia prevista sobre las líneas.'}</p>`}
+        <span>${q.tormentas.length ? 'Tormenta: ' + q.tormentas.slice(0, 3).map(rato).join('; ') + (q.tormentas.length > 3 ? ' y más' : '') : 'Sin tormenta prevista'}</span></p>`
+        : `<p>${st.capa === 'tor' ? 'con tormenta prevista a esta hora.' : { raf: 'La ráfaga más fuerte sobre una línea.', llu: 'La lluvia más fuerte sobre una línea.', tmp: 'La temperatura más alta sobre una línea.' }[st.capa]} Tocá una línea para ver sus datos.</p>`}`;
+    $('[data-cl-lista]').innerHTML = `<h3>${capa.lista}</h3>${orden.length ? `<div class="cl-lista">${orden.slice(0, 6).map(x => `<button type="button" data-cl-linea="${x.l.i}" ${x.l.i === st.sel ? 'aria-current="true"' : ''}><span>${esc(x.l.n)}</span><b>${st.capa === 'tor' ? x.c.raf + ' km/h' : conUnidad(st.capa, x.c[st.capa])}</b></button>`).join('')}</div>`
+      : `<p>${st.capa === 'tor' ? 'Ninguna línea con tormenta prevista.' : 'Sin lluvia prevista sobre las líneas.'}</p>`}
       <p class="cl-nota">Líneas gruesas: ráfagas de ${RAFAGA_FUERTE} km/h o más, o tormenta prevista.</p>`;
   }
   function pintarHora() {
@@ -267,11 +261,15 @@ function iniciar(caja, geo) {
     else if (b.dataset.clLinea) elegir(Number(b.dataset.clLinea));
     else if (b.dataset.clCerrar !== undefined) elegir(-1);
     else if (b.dataset.clPlay !== undefined) reproducir(!st.corre);
+    else if (b.dataset.clPantalla !== undefined) { if (document.fullscreenElement) document.exitFullscreen(); else caja.requestFullscreen().catch(() => null); }
   });
   $('[data-cl-rango]').addEventListener('input', e => { reproducir(false); st.h = Number(e.target.value); pintarHora(); });
   $('[data-cl-viento]').addEventListener('change', e => { st.viento = e.target.checked; prepararViento(); });
   if ($('[data-cl-cuad]')) $('[data-cl-cuad]').addEventListener('change', e => { if (e.target.checked) capaCuad.addTo(mapa); else capaCuad.remove(); });
   mapa.on('zoomend', pintarLineas);
+  const alCambiar = () => { const b = $('[data-cl-pantalla]'); if (b) b.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa'; dispatchEvent(new Event('resize')); mapa.invalidateSize(); encuadrar(); };
+  document.addEventListener('fullscreenchange', alCambiar);
+  S.subs.push(() => { document.removeEventListener('fullscreenchange', alCambiar); if (document.fullscreenElement) document.exitFullscreen().catch(() => null); });
   S.subs.push(() => { reproducir(false); cancelAnimationFrame(cuadro); quieto.removeEventListener('change', prepararViento); try { mapa.remove(); } catch (_) { /* ya no está */ } });
 
   reproducir(false); pintarCapa(); pintarHora();

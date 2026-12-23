@@ -1078,61 +1078,76 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ub-tarjeta li { display: flex; flex-direction: column; gap: 2px; font-size: 16px; }
 .ub-si { border-top-color: #16855F; }
 
-/* Clima sobre las líneas: mapa oscuro con los paneles encima (en el celular, uno abajo del otro) */
-.clima-lineas { position: relative; height: calc(100dvh - 165px); min-height: 520px; border-radius: 16px; overflow: hidden; background: #0E1B18; color: #FFFFFF; color-scheme: dark; }
-.clima-lineas button { font: inherit; color: inherit; cursor: pointer; }
-.clima-lineas button:focus-visible, .clima-lineas input:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
-.cl-espera { margin: 0; padding: 40px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: #FFFFFF; }
-.clima-lineas .cl-mapa { position: absolute; inset: 0; background: #0E1B18; z-index: 0; }
-.cl-panel, .cl-tiempo, .cl-ver { background: rgba(10,18,15,.88); }
-.cl-panel { position: absolute; left: 16px; top: 16px; width: 300px; max-height: calc(100% - 124px); overflow-y: auto; box-sizing: border-box; padding: 18px; border-radius: 14px; }
-.cl-panel h2 { margin: 0; font-size: 17px; line-height: 23px; }
-.cl-panel h3 { margin: 14px 0 4px; padding-top: 14px; border-top: 1px solid #3A4A43; font-size: 14px; }
-.cl-cab { display: flex; justify-content: space-between; gap: 8px; }
-.cl-cab span, .cl-datos dt, .cl-viene, .cl-nada, .cl-nota { font-size: 13px; line-height: 19px; color: #C3D0CA; }
-.cl-cerrar { flex-shrink: 0; width: 44px; height: 44px; margin: -10px -10px 0 0; border: 0; background: none; font-size: 24px !important; }
-.cl-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 12px 0 0; }
-.cl-datos dd { margin: 0; font-size: 19px; line-height: 25px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cl-viene { display: flex; flex-direction: column; margin: 12px 0 0; }
-.cl-viene b { color: #FFFFFF; }
-.cl-lista button { width: calc(100% + 16px); min-height: 44px; margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; font-size: 14px; line-height: 18px; }
-.cl-lista button:hover { background: #1C2C26; }
-.cl-lista button[aria-current] { background: #2B4A3F; }
+/* Clima sobre las líneas: el mapa ocupa toda la sección, con los datos escritos encima (en el celular, abajo) */
+.panel-main:has(> .clima-lineas) { padding: 0; gap: 0; }
+.clima-lineas { position: relative; min-height: 480px; overflow: hidden; background: #12264F; color: #FFFFFF; }
+.clima-lineas:fullscreen { height: 100%; }
+.clima-lineas button { font: inherit; cursor: pointer; }
+.clima-lineas :is(button, input, a):focus-visible { outline: 3px solid #F2DDA0; outline-offset: 2px; }
+.clima-lineas :is(h2, h3, p) { margin: 0; color: inherit; }
+.cl-espera { padding: 40px 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.clima-lineas .cl-mapa { position: absolute; inset: 0; background: #12264F; z-index: 0; }
+/* sombra suave a los costados para que el texto se lea con cualquier color atrás */
+.clima-lineas::before, .clima-lineas::after { content: ""; position: absolute; top: 0; bottom: 0; width: 400px; z-index: 1; pointer-events: none; }
+.clima-lineas::before { left: 0; background: linear-gradient(90deg, rgba(8,20,46,.6) 45%, rgba(8,20,46,0)); }
+.clima-lineas::after { right: 0; background: linear-gradient(270deg, rgba(8,20,46,.6) 45%, rgba(8,20,46,0)); }
+.cl-izq, .cl-der { position: absolute; z-index: 2; top: 24px; font-size: 14px; line-height: 20px; }
+.cl-izq { left: 28px; width: 280px; display: flex; flex-direction: column; gap: 14px; }
+.cl-der { right: 28px; width: 280px; }
+.cl-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.clima-lineas .cl-cab h2 { font-size: 17px; line-height: 23px; }
+.cl-cerrar { flex-shrink: 0; width: 44px; height: 44px; margin: -11px -8px -11px 0; padding: 0; border: 0; background: none; color: #FFFFFF; font-size: 24px !important; }
+.cl-num { font-size: 64px; line-height: 70px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.cl-num small { font-size: 21px; letter-spacing: 0; }
+.cl-viene { display: flex; flex-direction: column; padding-top: 10px; }
+.cl-ver { display: flex; gap: 18px; }
+.clima-lineas .cl-ver label { min-height: 44px; margin: 0; color: #FFFFFF; font-size: 14px; font-weight: 500; display: flex; flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
+.clima-lineas .cl-ver input { width: 20px; min-width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: #6DC0B2; }
+.cl-fuente, .cl-nota { font-size: 13px; line-height: 18px; color: #D5DFEE !important; }
+.cl-fuente a { color: #FFFFFF; }
+.cl-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-botones > * { min-height: 44px; box-sizing: border-box; padding: 0 16px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: rgba(8,20,46,.45); color: #FFFFFF; font-size: 14px !important; font-weight: 600 !important; text-decoration: none; }
+.cl-botones > *:hover { background: #FFFFFF; color: #10264D; }
+.clima-lineas .cl-der h3 { font-size: 14px; line-height: 20px; font-weight: 600; margin-bottom: 4px; }
+.cl-lista button { width: calc(100% + 24px); min-height: 44px; margin: 0 -12px; padding: 4px 12px; border: 0; border-radius: 10px; background: none; color: #FFFFFF; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; font-size: 14px; line-height: 18px; }
+.cl-lista button:hover { background: rgba(255,255,255,.12); }
+.cl-lista button[aria-current] { background: rgba(255,255,255,.24); }
 .cl-lista b { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cl-nada { margin: 6px 0; }
-.cl-nota { margin: 10px 0 0; }
-.cl-capas { position: absolute; right: 16px; top: 16px; width: 170px; display: flex; flex-direction: column; gap: 8px; }
-.cl-capas > button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: rgba(10,18,15,.88); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; }
-.cl-capas > button[aria-pressed=true] { background: #FFFFFF; color: #0B5D44; }
-.cl-ver { padding: 4px 16px; border-radius: 14px; }
-.clima-lineas .cl-ver label { min-height: 44px; margin: 0; color: #FFFFFF; font-weight: 500; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; cursor: pointer; }
-.clima-lineas .cl-ver input { width: 20px; min-width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: #4FC79A; }
-.cl-tiempo { position: absolute; left: 16px; right: 16px; bottom: 16px; box-sizing: border-box; padding: 10px 18px; border-radius: 14px; display: flex; align-items: center; gap: 16px; }
-.cl-play { flex-shrink: 0; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: #FFFFFF; color: #0B5D44 !important; display: flex; align-items: center; justify-content: center; }
-.cl-hora { flex-shrink: 0; width: 132px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.clima-lineas .cl-nota { margin-top: 8px; }
+.cl-tiempo { position: absolute; z-index: 3; left: 24px; right: 24px; bottom: 18px; box-sizing: border-box; min-height: 64px; padding: 6px 12px; border-radius: 32px; background: #FFFFFF; color: #10264D; display: flex; align-items: center; gap: 14px; }
+.cl-play { flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #10264D; color: #FFFFFF; display: flex; align-items: center; justify-content: center; }
+.cl-hora { flex-shrink: 0; width: 122px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .cl-barra { flex: 1; min-width: 0; }
-.clima-lineas .cl-barra input { display: block; width: 100%; height: 30px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; accent-color: #4FC79A; cursor: pointer; }
-.cl-dias { position: relative; height: 18px; font-size: 13px; line-height: 18px; color: #C3D0CA; overflow: hidden; }
-.cl-dias span { position: absolute; top: 0; padding-left: 6px; border-left: 1px solid #5E7169; white-space: nowrap; }
-.cl-escala { width: 230px; flex-shrink: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
-.cl-escala i { display: block; height: 12px; margin-bottom: 4px; border-radius: 6px; }
+.clima-lineas .cl-barra input { display: block; width: 100%; height: 26px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; accent-color: #1A6F84; cursor: pointer; }
+.cl-dias { position: relative; height: 18px; font-size: 13px; line-height: 18px; color: #4A5A78; overflow: hidden; }
+.cl-dias span { position: absolute; top: 0; padding-left: 6px; border-left: 1px solid #A9B4C8; white-space: nowrap; }
+.cl-capas { display: flex; gap: 2px; }
+.cl-capas button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: none; color: #10264D; font-size: 14px; font-weight: 600; }
+.cl-capas button:hover { background: #E6EDF3; }
+.cl-capas button[aria-pressed=true] { background: #1A6F84; color: #FFFFFF; }
+.cl-escala { position: absolute; z-index: 2; right: 28px; bottom: 96px; width: 210px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cl-escala i { display: block; height: 10px; margin-bottom: 4px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(255,255,255,.5); }
 .cl-escala div { display: flex; justify-content: space-between; }
 .cl-ciudad span, .cl-cuad span { position: absolute; white-space: nowrap; font-family: Inter, system-ui, sans-serif; }
-.cl-ciudad span { left: 8px; bottom: 2px; font-size: 13px; font-weight: 600; color: #FFFFFF; text-shadow: 0 0 3px #08110E, 0 0 3px #08110E, 0 0 5px #08110E; }
-.cl-ciudad.izq span { left: auto; right: 8px; }
-.cl-ciudad.abajo span { bottom: auto; top: 4px; }
-.cl-ciudad::before { content: ""; position: absolute; left: -4px; top: -4px; width: 6px; height: 6px; border: 1.5px solid #08110E; border-radius: 50%; background: #FFFFFF; }
-.cl-cuad span { transform: translate(-50%, -50%); padding: 4px 10px; border: 1.5px solid #08110E; border-radius: 14px; background: #FFFFFF; color: #0B5D44; font-size: 13px; font-weight: 700; }
-.clima-lineas .leaflet-bottom.leaflet-right { bottom: 92px; right: 6px; }
+.cl-ciudad span { left: 9px; bottom: 2px; font-size: 13px; font-weight: 600; color: #FFFFFF; text-shadow: 0 0 2px #0A1836, 0 0 3px #0A1836, 0 0 4px #0A1836, 0 0 6px #0A1836; }
+.cl-ciudad.izq span { left: auto; right: 9px; }
+.cl-ciudad.abajo span { bottom: auto; top: 6px; }
+.cl-ciudad::before { content: ""; position: absolute; left: -5px; top: -5px; width: 7px; height: 7px; border: 2px solid #0A1836; border-radius: 50%; background: #FFFFFF; }
+.cl-cuad span { transform: translate(-50%, -50%); padding: 4px 10px; border: 1.5px solid #0A1836; border-radius: 14px; background: #F2DDA0; color: #10264D; font-size: 13px; font-weight: 700; }
+.clima-lineas .leaflet-bottom.leaflet-right { bottom: 86px; right: 400px; }
+@media (max-width: 1240px) { .cl-izq, .cl-der { width: 230px; } .cl-tiempo { flex-wrap: wrap; border-radius: 24px; } .cl-capas { margin-left: auto; } .cl-barra { flex: 1 1 260px; } }
 @media (max-width: 900px) {
-  .clima-lineas { height: auto; min-height: 0; display: flex; flex-direction: column; border-radius: 14px; }
-  .clima-lineas .cl-mapa { position: relative; inset: auto; height: 62dvh; min-height: 420px; order: 2; }
-  .cl-capas { position: static; order: 1; width: auto; flex-direction: row; flex-wrap: wrap; padding: 10px; background: #0A120F; }
-  .cl-capas > button { flex: 1 1 calc(50% - 8px); background: #1C2C26; }
-  .cl-ver { flex: 1 1 100%; display: flex; gap: 24px; padding: 0 6px; background: none; }
-  .cl-tiempo { position: static; order: 3; flex-wrap: wrap; border-radius: 0; gap: 10px 14px; padding: 12px 14px; background: #0A120F; }
+  .clima-lineas { height: auto; display: flex; flex-direction: column; }
+  .clima-lineas:fullscreen { overflow-y: auto; }
+  .clima-lineas::before, .clima-lineas::after { display: none; }
+  .clima-lineas .cl-mapa { position: relative; inset: auto; height: 60dvh; min-height: 420px; flex-shrink: 0; order: 1; }
+  .cl-tiempo { position: static; order: 2; gap: 8px 12px; padding: 12px 14px; border-radius: 0; }
   .cl-hora { width: auto; flex: 1; }
-  .cl-barra, .cl-escala { flex: 1 1 100%; width: 100%; }
-  .cl-panel { position: static; order: 4; width: auto; max-height: none; border-radius: 0; background: #0A120F; border-top: 1px solid #24312C; }
-  .clima-lineas .leaflet-bottom.leaflet-right { bottom: 6px; }
+  .cl-barra, .cl-capas { flex: 1 1 100%; }
+  .cl-capas { margin: 0; justify-content: space-between; gap: 0; }
+  .cl-capas button { padding: 0 11px; }
+  .cl-escala { position: static; order: 3; width: auto; padding: 16px 16px 0; }
+  .cl-izq, .cl-der { position: static; order: 4; width: auto; padding: 18px 16px 0; }
+  .cl-der { order: 5; padding-bottom: 24px; }
+  .clima-lineas .leaflet-bottom.leaflet-right { bottom: 6px; right: 6px; }
 }

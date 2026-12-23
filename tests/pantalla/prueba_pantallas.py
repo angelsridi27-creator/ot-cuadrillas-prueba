@@ -505,7 +505,7 @@ class PruebasDePantalla(unittest.TestCase):
         p = self.abrir()
         self.ir(p, '#/sup/clima')
         p.wait_for_selector('[data-cl-linea]')
-        self.assertIn('Toda la red', p.inner_text('[data-cl-panel]'))
+        self.assertIn('Toda la red', p.inner_text('.cl-izq'))
         # Tocar una línea de la lista muestra sus datos; cerrar vuelve al resumen
         nombre = p.inner_text('[data-cl-linea] span')
         p.click('[data-cl-linea]')

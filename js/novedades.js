@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.44.0', fecha: '2026-12-22', nombre: 'Mapa del clima renovado', cambios: [
+    { para: 'admin', txt: 'Clima sobre las líneas: diseño nuevo, con el mapa a todo el ancho y las líneas más gruesas y con borde. También se puede ver en pantalla completa.' }
+  ] },
   { version: '1.43.1', fecha: '2026-12-22', nombre: 'Clima sobre las líneas', cambios: [
     { para: 'admin', txt: 'Sección nueva "Clima sobre las líneas": mapa animado de la provincia con el viento, las tormentas, la lluvia y la temperatura previstos para las próximas 48 horas, y las líneas arriba. Tocando una línea se ve su pronóstico.' },
     { para: 'admin', txt: 'Permiso nuevo en Configuración: "Clima sobre las líneas". Nadie lo tiene por defecto.' }

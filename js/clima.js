@@ -1,9 +1,13 @@
 // Clima de toda la provincia cruzado con las líneas (desde 1.43.0): cálculos, sin pantalla.
-// El pronóstico es de Open-Meteo (modelo, no mediciones), en una grilla de puntos cada 0,4° (unos 40 km).
+// El pronóstico es de Open-Meteo (modelo, no mediciones), en una grilla de puntos cada 0,5° (unos 50 km).
 // Entre punto y punto se interpola; a cada línea se le toma el peor valor a lo largo de su traza.
+// Alrededor de la provincia hay otra grilla, mucho más abierta, solo para que el fondo del mapa no quede vacío.
 
-/** Grilla de puntos: cubre la provincia y un margen */
-export const GRILLA = { lon0: -66.2, lat0: -35.2, paso: 0.4, nx: 13, ny: 16 };
+/** @typedef {{lon0: number, lat0: number, paso: number, nx: number, ny: number, desde: number}} Grilla  desde: posición de su primer punto */
+/** La provincia y un margen: de acá salen los datos de las líneas. @type {Grilla} */
+export const GRILLA = { lon0: -66.2, lat0: -35.2, paso: 0.5, nx: 11, ny: 13, desde: 0 };
+/** Los alrededores. @type {Grilla} */
+export const LEJOS = { lon0: -77, lat0: -42, paso: 2.5, nx: 11, ny: 9, desde: GRILLA.nx * GRILLA.ny };
 export const HORAS = 48;
 /** Desde estas ráfagas (km/h), o con tormenta prevista, la línea se dibuja más gruesa */
 export const RAFAGA_FUERTE = 55;
@@ -17,20 +21,20 @@ export const RAFAGA_FUERTE = 55;
 /** @type {Record<Capa, {nombre: string, lista: string, unidad: string, marcas: number[], colores: number[][]}>} */
 export const CAPAS = {
   raf: { nombre: 'Viento', lista: 'Más ráfagas a esta hora', unidad: ' km/h', marcas: [0, 15, 30, 45, 60, 80],
-    colores: [[59, 90, 166], [47, 143, 168], [63, 164, 91], [201, 181, 46], [217, 103, 43], [158, 42, 91]] },
+    colores: [[18, 38, 79], [26, 76, 120], [35, 128, 154], [109, 192, 178], [242, 221, 160], [245, 143, 99]] },
   tor: { nombre: 'Tormenta', lista: 'Con tormenta prevista a esta hora', unidad: '', marcas: [0, 1],
-    colores: [[42, 74, 94], [207, 79, 42]] },
+    colores: [[24, 64, 106], [245, 143, 99]] },
   llu: { nombre: 'Lluvia', lista: 'Más lluvia a esta hora', unidad: ' mm', marcas: [0, 1, 3, 6, 10, 15],
-    colores: [[51, 80, 90], [62, 127, 150], [47, 127, 196], [43, 79, 184], [90, 53, 168], [160, 44, 138]] },
+    colores: [[18, 38, 79], [26, 76, 120], [35, 128, 154], [109, 192, 178], [242, 221, 160], [245, 143, 99]] },
   tmp: { nombre: 'Temperatura', lista: 'Más calor a esta hora', unidad: '°', marcas: [0, 8, 16, 24, 32, 40],
-    colores: [[70, 70, 160], [59, 110, 176], [47, 143, 150], [100, 165, 80], [217, 140, 43], [163, 38, 56]] }
+    colores: [[27, 47, 107], [35, 103, 143], [63, 163, 155], [185, 207, 150], [245, 192, 106], [235, 123, 91]] }
 };
 
-/** Dirección del pedido: todos los puntos de la grilla en una sola consulta */
+/** Dirección del pedido: todos los puntos de las dos grillas en una sola consulta */
 export function urlClima(horas = HORAS + 6) {
   const lat = [], lon = [];
-  for (let j = 0; j < GRILLA.ny; j++) for (let i = 0; i < GRILLA.nx; i++) {
-    lat.push((GRILLA.lat0 + j * GRILLA.paso).toFixed(1)); lon.push((GRILLA.lon0 + i * GRILLA.paso).toFixed(1));
+  for (const g of [GRILLA, LEJOS]) for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
+    lat.push((g.lat0 + j * g.paso).toFixed(1)); lon.push((g.lon0 + i * g.paso).toFixed(1));
   }
   return `https://api.open-meteo.com/v1/forecast?latitude=${lat.join(',')}&longitude=${lon.join(',')}`
     + '&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m'
@@ -42,7 +46,7 @@ export function urlClima(horas = HORAS + 6) {
  * @param {any} json @returns {Clima}
  */
 export function leerClima(json) {
-  const n = GRILLA.nx * GRILLA.ny;
+  const n = GRILLA.nx * GRILLA.ny + LEJOS.nx * LEJOS.ny;
   if (!Array.isArray(json) || json.length !== n || !json[0].hourly || !json[0].hourly.time.length) throw new Error('El pronóstico llegó incompleto.');
   const t = json[0].hourly.time;
   /** @type {any} */
@@ -66,11 +70,20 @@ export function leerClima(json) {
 }
 
 /** Valor en un lugar, interpolado entre los cuatro puntos que lo rodean (afuera de la grilla, el del borde) */
-export function valorEn(paso, lon, lat) {
-  const { lon0, lat0, paso: p, nx, ny } = GRILLA;
+export function valorEn(paso, lon, lat, grilla = GRILLA) {
+  const { lon0, lat0, paso: p, nx, ny, desde } = grilla;
   const x = Math.min(nx - 1, Math.max(0, (lon - lon0) / p)), y = Math.min(ny - 1, Math.max(0, (lat - lat0) / p));
-  const i = Math.min(nx - 2, Math.floor(x)), j = Math.min(ny - 2, Math.floor(y)), a = x - i, b = y - j, k = j * nx + i;
+  const i = Math.min(nx - 2, Math.floor(x)), j = Math.min(ny - 2, Math.floor(y)), a = x - i, b = y - j, k = desde + j * nx + i;
   return (paso[k] * (1 - a) + paso[k + 1] * a) * (1 - b) + (paso[k + nx] * (1 - a) + paso[k + nx + 1] * a) * b;
+}
+
+/** Valor para pintar el mapa: el detallado en la provincia, que pasa de a poco al de los alrededores */
+export function valorCampo(paso, lon, lat) {
+  const { lon0, lat0, paso: p, nx, ny } = GRILLA;
+  const f = Math.max(0, Math.min(1, Math.min(lon - lon0, lon0 + p * (nx - 1) - lon, lat - lat0, lat0 + p * (ny - 1) - lat) / 0.6));
+  if (f === 1) return valorEn(paso, lon, lat);
+  const lejos = valorEn(paso, lon, lat, LEJOS);
+  return f === 0 ? lejos : lejos + (valorEn(paso, lon, lat) - lejos) * f;
 }
 
 /** Color de un valor, mezclando los de las marcas vecinas. @param {Capa} capa @returns {number[]} */

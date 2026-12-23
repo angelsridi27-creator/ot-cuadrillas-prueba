@@ -8,10 +8,11 @@
     getBounds(){ return 'b'; } getLatLng(){ return this.ll; } }
   class Mapa extends Capa { constructor(el){ super('map'); el.innerHTML='<div class="stub-mapa">mapa</div>'; this.z=7; }
     fitBounds(b){ reg.vistas.push('fit'); return this; } setView(p,z){ reg.vistas.push('view'); this.z=z; return this; } getZoom(){ return this.z; } remove(){ reg.destruido=true; }
+    setMaxBounds(){ return this; } invalidateSize(){ return this; }
     createPane(){ return document.createElement('div'); } getSize(){ return { x: 0, y: 0 }; } containerPointToLayerPoint(p){ return p; } containerPointToLatLng(){ return { lat: -32, lng: -64 }; } }
   window.L = { map: el => (reg.mapa = new Mapa(el)), canvas: () => ({}), latLngBounds: b => b, layerGroup: () => new Capa('g'),
     polygon: (g,o) => new Capa('poly',o), tileLayer: () => new Capa('tile'), DomUtil: { setPosition(){} }, control: { zoom: () => new Capa('zoom') },
-    imageOverlay: () => { const c = new Capa('img'); c.setUrl = u => { reg.campo = u; return c; }; return c; }, divIcon: o => o,
+    svgOverlay: () => new Capa('svg'), imageOverlay: () => { const c = new Capa('img'); c.setUrl = u => { reg.campo = u; return c; }; return c; }, divIcon: o => o,
     polyline: (g,o) => { const c = new Capa('line',o); reg.lineas.push(c); return c; },
     marker: (p,o) => { const c = new Capa('mk',o); c.ll=p; if (o.interactive!==false) reg.marcadores.push(c); return c; },
     circleMarker: (p,o) => { const c = new Capa('et',o); c.ll=p; reg.ets.push(c); return c; } };

@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.54.0', fecha: '2026-12-23', nombre: 'Perfilado: elegir las fases del gráfico', cambios: [
+    { para: 'admin', txt: 'Perfilado de aisladores: arriba de las curvas se elige qué fases se ven. Tocando una se ve solo esa, tocando otra se suma, y "Todas" vuelve a mostrar todas. La elección se mantiene al cambiar de piquete.' }
+  ] },
   { version: '1.53.0', fecha: '2026-12-23', nombre: 'Perfilado con las cadenas dibujadas', cambios: [
     { para: 'admin', txt: 'Perfilado de aisladores: se elige el piquete arriba y se ven sus cadenas dibujadas, con la lectura al lado de cada aislador y el color según el valor, y debajo las curvas de las tres fases. Marca las lecturas en 0 y los aisladores sin lectura.' }
   ] },

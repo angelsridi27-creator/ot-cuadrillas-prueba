@@ -16,8 +16,8 @@ import { panelMain, kpiFijo } from './gestion.js';
 
 const estado = () => {
   /** @type {{indice: {lineas: LineaPerfilado[]}|null|undefined, lineas: Record<string, {linea: string, registros: RegPerfilado[]}|null>,
-   *   subIndice: Function|null, subLinea: Function|null, idLinea: string, abierto: string, q: string, error: string}} */
-  const st = S.perf || (S.perf = { indice: undefined, lineas: {}, subIndice: null, subLinea: null, idLinea: '', abierto: '', q: '', error: '' });
+   *   subIndice: Function|null, subLinea: Function|null, idLinea: string, abierto: string, fases: string[], q: string, error: string}} */
+  const st = S.perf || (S.perf = { indice: undefined, lineas: {}, subIndice: null, subLinea: null, idLinea: '', abierto: '', fases: [], q: '', error: '' });
   return st;
 };
 
@@ -146,13 +146,22 @@ function ladoHtml(r, l, max) {
   const cant = r.cant || Math.max(...l.cols.map(c => (r.lect[c.key] || []).length));
   const conInt = l.cols.some(c => c.cara === 'INT');
   const unico = r.modo === 'SS';
+  const elegidas = fasesElegidas(r);
   const nombre = c => 'Fase ' + c.fase.slice(1) + (conInt ? (c.cara === 'EXT' ? ' ext' : ' int') : '');
   return `<article class="tarjeta perf-lado${unico ? ' perf-unico' : ''}">
       <h3>${unico ? 'Cadena' : 'Lado ' + l.lado + (l.nombre ? ' · ' + esc(l.nombre) : '')}</h3>
       <div class="perf-cadenas">${l.cols.map(c => cadena(r.lect[c.key] || [], cant, max, nombre(c))).join('')}</div>
-      <div class="perf-curvas"><div class="perf-refs">${l.cols.map(c => `<span><svg width="28" height="14" viewBox="0 0 28 14" aria-hidden="true"><line x1="0" x2="28" y1="7" y2="7" class="perf-s-${c.fase}" ${c.cara === 'INT' ? 'stroke-dasharray="5 3"' : ''}></line>${marca(c.fase, 14, 7)}</svg>${nombre(c)}</span>`).join('')}</div>
-      ${grafico(r, l, cant, max)}</div>
+      <div class="perf-curvas"><div class="perf-refs" role="group" aria-label="Fases que se ven en el gráfico">
+        <button type="button" data-perf-fase="" aria-pressed="${!elegidas.length}">Todas</button>${l.cols.map(c => `<button type="button" data-perf-fase="${c.fase}_${c.cara}" aria-pressed="${elegidas.includes(c.fase + '_' + c.cara)}"><svg width="28" height="14" viewBox="0 0 28 14" aria-hidden="true"><line x1="0" x2="28" y1="7" y2="7" class="perf-s-${c.fase}" ${c.cara === 'INT' ? 'stroke-dasharray="5 3"' : ''}></line>${marca(c.fase, 14, 7)}</svg>${nombre(c)}</button>`).join('')}</div>
+      ${grafico(r, { ...l, cols: elegidas.length ? l.cols.filter(c => elegidas.includes(c.fase + '_' + c.cara)) : l.cols }, cant, max)}</div>
     </article>`;
+}
+
+/** Fases elegidas para el gráfico (vacío = todas). Vale para los dos lados y se mantiene al cambiar de piquete. */
+/** @param {RegPerfilado} r */
+function fasesElegidas(r) {
+  const hay = ladosPerfilado(r).flatMap(l => l.cols.map(c => c.fase + '_' + c.cara));
+  return estado().fases.filter(f => hay.includes(f));
 }
 
 /** Una cadena dibujada, de la cruceta (arriba) al conductor (abajo). */
@@ -190,7 +199,7 @@ function grafico(r, l, cant, max) {
   }).join('');
   const ejeX = Array.from({ length: cant }, (_, i) => `<text x="${X(i + 1).toFixed(1)}" y="${H - abj + 16}" text-anchor="middle">${i + 1}</text>`).join('');
   const series = l.cols.map(c => {
-    const corre = (Number(c.fase.slice(1)) - 2) * 4;   // apenas corridas, para que dos fases iguales no se tapen
+    const corre = l.cols.length === 1 ? 0 : (Number(c.fase.slice(1)) - 2) * 4;   // apenas corridas, para que dos fases iguales no se tapen
     let d = '', antes = false, puntos = '';
     (r.lect[c.key] || []).forEach((v, i) => {
       if (typeof v !== 'number') { antes = false; return; }   // sin lectura: la curva se corta
@@ -200,7 +209,7 @@ function grafico(r, l, cant, max) {
     return `<path d="${d.trim()}" fill="none" stroke-linejoin="round" class="perf-s-${c.fase}" ${c.cara === 'INT' ? 'stroke-dasharray="6 4"' : ''}></path>${puntos}`;
   }).join('');
   return `<svg class="perf-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Curvas del lado ${l.lado}: lectura de cada aislador por fase">
-      ${grilla}${ejeX}<text x="${(izq + W - der) / 2}" y="${H - 5}" text-anchor="middle">Aislador (el 1 es el más cercano al conductor)</text>${series}</svg>`;
+      ${grilla}${ejeX}<text x="${(izq + W - der) / 2}" y="${H - 5}" text-anchor="middle">Aislador (el 1 es el más cercano al conductor)</text>${series || `<text x="${(izq + W - der) / 2}" y="${(H - abj) / 2}" text-anchor="middle">Este lado no tiene lecturas de esa fase</text>`}</svg>`;
 }
 
 /** Tope del eje: cuatro divisiones de un paso redondo (1, 1,5, 2, 2,5 o 5). */
@@ -230,6 +239,18 @@ function conectar() {
     const ir = () => { location.hash = '#/sup/perfilado/' + encodeURIComponent(fila.dataset.perfLinea || ''); };
     fila.onclick = e => { if (!/** @type {HTMLElement} */ (e.target).closest('a')) ir(); };
     fila.onkeydown = e => { if (e.key === 'Enter') ir(); };
+  });
+  main.querySelectorAll('[data-perf-fase]').forEach((x, n) => {
+    const boton = /** @type {HTMLElement} */ (x);
+    boton.onclick = () => {
+      const f = boton.dataset.perfFase || '';
+      const reg = ((st.lineas[st.idLinea] || {}).registros || []).find(r => r.id === (main.querySelector('.perf-piquetes [aria-pressed=true]')?.getAttribute('data-perf-piq')));
+      const ahora = reg ? fasesElegidas(reg) : [];
+      // "Todas" limpia; una fase se suma o se saca; al sacar la última se vuelve a ver todas
+      st.fases = !f ? [] : ahora.includes(f) ? ahora.filter(z => z !== f) : [...ahora, f];
+      pintar();
+      const b = /** @type {HTMLElement|undefined} */ (document.querySelectorAll('[data-perf-fase]')[n]); if (b) b.focus();
+    };
   });
   main.querySelectorAll('[data-perf-piq]').forEach(x => {
     const boton = /** @type {HTMLElement} */ (x);

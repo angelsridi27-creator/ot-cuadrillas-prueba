@@ -23,7 +23,7 @@ export const AYUDA = {
     items: ['Cada tarjeta es una prioridad y filtra la lista al tocarla.', 'ΔT: diferencia de temperatura con un punto normal; cuanto más alto, más urgente.',
       'Antigüedad: días desde la inspección en que se encontró.'] },
   perfilado: { de: 'Resultados de la app de perfilado de aisladores: el último perfilado de cada piquete, por línea. Los envía la planilla App_Perfilado_v3 cada 10 minutos.',
-    items: ['Tocá una línea y elegí un piquete: se ven sus cadenas dibujadas con cada lectura y, debajo, las curvas.', 'Cuanto más oscuro el aislador, más alta la lectura (en modo oscuro, más claro). La escala es la misma para toda la línea.', 'En rojo, las lecturas en 0. Con línea punteada, los aisladores sin lectura.', 'Las lecturas del perfilador no tienen unidad.',
+    items: ['Tocá una línea y elegí un piquete: se ven sus cadenas dibujadas con cada lectura y, debajo, las curvas.', 'Cuanto más oscuro el aislador, más alta la lectura (en modo oscuro, más claro). La escala es la misma para toda la línea.', 'Arriba de las curvas se elige qué fases se ven: tocá una para ver solo esa, otra para sumarla, o "Todas".', 'En rojo, las lecturas en 0. Con línea punteada, los aisladores sin lectura.', 'Las lecturas del perfilador no tienen unidad.',
       'Aislador 1 es el más cercano al conductor. En las curvas, la cara externa va en línea llena y la interna, punteada.'] },
   ubicacion: { de: 'Las novedades de EPEC de hoy: la línea sale de la licencia y la cuadrilla, del apellido que figura en el texto.',
     items: ['Tocá el botón para leer las novedades en el momento.', 'Trabajando: la licencia de hoy sigue abierta. Terminó: ya se canceló.', 'Los trabajos sin licencia, o con una licencia que no nombra a nadie, no aparecen.'] },

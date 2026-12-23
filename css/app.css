@@ -1231,7 +1231,10 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .perf-ais.falta > .mono { color: var(--gris); }
 .sr-perf { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .perf-refs, .perf-leyenda { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; }
-.perf-refs { font-weight: 600; }
+.perf-refs { gap: 8px; }
+.perf-refs button { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--borde-fuerte); background: var(--sup); color: var(--tinta); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.perf-refs button:hover { background: var(--hover); }
+.perf-refs button[aria-pressed="true"] { background: var(--hover); border-color: var(--perf-alto); box-shadow: inset 0 0 0 1px var(--perf-alto); }
 .perf-curvas { border-top: 1px solid var(--linea); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .perf-volver { white-space: nowrap; flex: none; }
 @media (min-width: 1100px) {
@@ -1244,6 +1247,7 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
   .perf-cadena { width: 94px; } .perf-cadena > b, .perf-conductor { width: 60px; } .perf-cruceta { width: 58px; margin-left: 1px; }
   .perf-ais { height: 34px; gap: 4px; } .perf-ais svg { width: 60px; height: 34px; } .perf-ais > .mono { font-size: 14px; }
   .perf-lado .perf-graf text { font-size: 15px; }
+  .perf-refs { gap: 5px; } .perf-refs button { min-height: 44px; padding: 0 7px; gap: 5px; } .perf-refs button svg { width: 18px; }
 }
 .perf-refs span, .perf-leyenda span { display: flex; align-items: center; gap: 7px; }
 .perf-leyenda { color: var(--gris); }

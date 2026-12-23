@@ -348,12 +348,12 @@ export const PERMISOS_PANEL = [
   { grupo: 'Vehículos', items: [['vehiculos', 'Vehículos']] },
   { grupo: 'Herramientas y pañol', items: [['inventario', 'Inventario (herramientas, a cargo de, afuera)'], ['pertigas', 'Pértigas'], ['panol', 'Stock del pañol'], ['remitosHist', 'Remitos históricos'], ['remitos', 'Emitir remitos (registra en las planillas)']] },
   { grupo: 'Personal', items: [['francos', 'Ver licencias, francos y 63o del personal'], ['francosCargar', 'Cargar licencias, francos, 63o y feriados']] },
-  { grupo: 'Otros', items: [['clima', 'Clima sobre las líneas (mapa con pronóstico)'], ['appPoda', 'App de poda'], ['appPerfilado', 'App de perfilado (link y columna en Usuarios)'], ['licencias', 'Tablero de licencias (link)']] }
+  { grupo: 'Otros', items: [['calendario', 'Calendario de recordatorios'], ['clima', 'Clima sobre las líneas (mapa con pronóstico)'], ['appPoda', 'App de poda'], ['appPerfilado', 'App de perfilado (link y columna en Usuarios)'], ['licencias', 'Tablero de licencias (link)']] }
 ];
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
-export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar', 'tctCargar', 'flujo', 'ubicacion', 'clima', 'appPerfilado'];
+export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar', 'tctCargar', 'flujo', 'ubicacion', 'clima', 'appPerfilado', 'calendario'];
 // Por ahora solo el administrador (no se pueden habilitar a nadie más; las reglas de la base también lo frenan)
 export const PERMISOS_SOLO_ADMIN = ['francosCargar'];
 
@@ -557,6 +557,66 @@ export function textoFechaRecordatorio(r, ahora = new Date()) {
  */
 export function ordenarRecordatorios(a, b) {
   return (a.fecha || '').localeCompare(b.fecha || '') || (a.hora || '').localeCompare(b.hora || '') || (a.texto || '').localeCompare(b.texto || '');
+}
+
+/**
+ * Suma meses a una fecha. Si el día no existe en ese mes (31 de febrero), usa el último.
+ * @param {string} iso
+ * @param {number} n
+ * @param {number} [dia]  día del mes que se busca (por defecto, el de la fecha)
+ */
+export function sumarMeses(iso, n, dia = 0) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m + n, 0, 12)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(dia || d, ultimo), 12)).toISOString().slice(0, 10);
+}
+
+const sumarDias = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
+/**
+ * Próxima fecha de un recordatorio que se repite: la primera después de la suya y de hoy. '' si no se repite.
+ * @param {Recordatorio} r
+ * @param {Date} [ahora]
+ * @returns {string}
+ */
+export function proximaFecha(r, ahora = new Date()) {
+  if (!r.fecha || !['semana', 'mes'].includes(r.repite || '')) return '';
+  const hoy = hoyISO(ahora);
+  let f = r.fecha;
+  for (let n = 1; f <= hoy || f === r.fecha; n++) f = r.repite === 'semana' ? sumarDias(r.fecha, 7 * n) : sumarMeses(r.fecha, n, r.diaMes);
+  return f;
+}
+
+/**
+ * Recordatorios que caen un día, contando las vueltas futuras de los que se repiten.
+ * @param {Recordatorio[]} lista
+ * @param {string} dia
+ */
+export function recordatoriosDelDia(lista, dia) {
+  return (lista || []).filter(r => {
+    if (r.fecha === dia) return true;
+    if (r.hecho || !r.fecha || dia < r.fecha) return false;
+    if (r.repite === 'semana') return (Date.parse(dia) - Date.parse(r.fecha)) / 86400000 % 7 === 0;
+    if (r.repite === 'mes') {
+      const meses = (Number(dia.slice(0, 4)) - Number(r.fecha.slice(0, 4))) * 12 + Number(dia.slice(5, 7)) - Number(r.fecha.slice(5, 7));
+      return meses > 0 && sumarMeses(r.fecha, meses, r.diaMes) === dia;
+    }
+    return false;
+  });
+}
+
+/**
+ * Días que muestra el calendario de un mes: semanas completas, de lunes a domingo.
+ * @param {string} mes  'YYYY-MM'
+ * @returns {string[]}
+ */
+export function diasDelMes(mes) {
+  const uno = mes + '-01';
+  const inicio = sumarDias(uno, -((new Date(uno + 'T12:00:00Z').getUTCDay() + 6) % 7));
+  const fin = sumarMeses(uno, 1);
+  const dias = [];
+  for (let d = inicio; d < fin || dias.length % 7; d = sumarDias(d, 1)) dias.push(d);
+  return dias;
 }
 
 // ---------------- Herramientas, pértigas y pañol ----------------

@@ -14,7 +14,7 @@ const config = leer('js/config.js');
 
 describe('Publicación', () => {
   test('la versión del portal coincide con la del caché del celular (si no, los teléfonos no se actualizan)', () => {
-    const app = (config.match(/VERSION_APP\s*=\s*'([^']+)'/) || [])[1];
+    const app = (config.match(/const VERSION_APP\s*=\s*'([^']+)'/) || [])[1];
     const cache = (sw.match(/VERSION\s*=\s*'cuadrillas-v([^']+)'/) || [])[1];
     assert.ok(app, 'no se encontró VERSION_APP en js/config.js');
     assert.equal(cache, app, `sw.js dice ${cache} y config.js dice ${app}`);

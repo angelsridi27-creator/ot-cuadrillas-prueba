@@ -60,6 +60,8 @@ export const AYUDA = {
     items: ['La clase (persona, depósito, taller, laboratorio) no sale en el remito: solo define el estado de las herramientas.',
       'Dar de baja no borra: deja de aparecer al emitir.'] },
   recordatorios: { de: 'Tus recordatorios y los que te mandan otros usuarios.', items: ['El globito rojo cuenta los vencidos y los de hoy.'] },
+  calendario: { de: 'Los mismos recordatorios de la pantalla Recordatorios, ordenados por mes.',
+    items: ['Tocá un día para ver lo que tiene y agregar uno nuevo.', 'Rojo: vencido. Naranja: hoy. Verde: próximo. Tachado: hecho.', 'Al marcar como hecho uno que se repite, pasa solo a su próxima fecha.'] },
   registro: { de: 'Lo que hace cada usuario en el portal: OT, remitos, permisos, cargas.', items: ['Sirve para saber quién hizo qué y cuándo.'] },
   calidad: { de: 'Revisa las planillas que llegan al portal: vehículos, inventario, pértigas, reclamos de poda y termografía.',
     items: ['Cada bloque dice qué falta, en qué planilla se corrige y la lista de casos.', 'Al corregir la planilla, el dato se arregla solo en la próxima sincronización.'] },

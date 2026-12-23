@@ -18,6 +18,7 @@ async function revisar() {
   try {
     const resp = await fetch(new URL('./config.js?v=' + Date.now(), import.meta.url), { cache: 'no-store' });
     if (!resp.ok) return;
+    // El primero del archivo es AVISAR_VERSION_APP: la última versión que se les avisa a todos
     const m = /VERSION_APP\s*=\s*'([\d.]+)'/.exec(await resp.text());
     if (m && compararVersiones(m[1], VERSION_APP) > 0) mostrar(m[1]);
   } catch (_) { /* sin conexión: se vuelve a probar más tarde */ }

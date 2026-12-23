@@ -6,11 +6,18 @@ import { NOVEDADES, novedadesPara, novedadesNuevas, tipoLector } from '../js/nov
 import { compararVersion } from '../js/logica.js';
 
 const config = readFileSync(new URL('../js/config.js', import.meta.url), 'utf8');
-const VERSION_APP = (config.match(/VERSION_APP\s*=\s*'([^']+)'/) || [])[1];
+const VERSION_APP = (config.match(/const VERSION_APP\s*=\s*'([^']+)'/) || [])[1];
 
 describe('Novedades: registro de cambios', () => {
   test('la primera entrada es la versión que se está publicando (si no, falta escribir qué trae)', () => {
     assert.equal(NOVEDADES[0].version, VERSION_APP, `agregá arriba de todo en js/novedades.js la entrada de la v${VERSION_APP}`);
+  });
+
+  test('si la versión trae algo para los demás, se les avisa (AVISAR_VERSION_APP al día)', () => {
+    const avisar = (config.match(/VERSION_APP\s*=\s*'([^']+)'/) || [])[1];   // el primero, igual que js/version.js
+    assert.ok(compararVersion(avisar, VERSION_APP) <= 0, 'AVISAR_VERSION_APP no puede ser mayor que VERSION_APP');
+    const ultima = NOVEDADES.find(v => v.cambios.some(c => c.para !== 'admin'));
+    assert.ok(compararVersion(avisar, ultima.version) >= 0, `subí AVISAR_VERSION_APP en js/config.js a ${ultima.version}`);
   });
 
   test('las versiones van de la más nueva a la más vieja, sin repetirse', () => {

@@ -12,6 +12,7 @@ import { URL_APP_PODA, URL_APP_PERFILADO, URL_TABLERO_LICENCIAS, TITULO_APP, FIR
 import { S, temaActual, contenidoBotonTema, esc, esDueno, puede, planillasVisibles, permisoDeSeccion, primeraSeccion, render, icono } from '../nucleo.js';
 import { supTermo, supVehiculos, supMapa } from './portal.js';
 import { globoRec, supRecordatorios } from './recordatorios.js';
+import { supCalendario } from './calendario.js';
 import { supInventario, supCargo, supAfuera, supPertigas, supPanol, supRemitosHist } from './herramientas.js';
 import { globoRem, asegurarRemitos, supRemitoNuevo, supRemitos } from './remitos.js';
 import { supDestinatarios } from './destinatarios.js';
@@ -33,6 +34,7 @@ import { navegar } from '../main.js';
 const ICONOS_NAV = {
   inicio: 'M3 11 12 3l9 8v10h-6v-6H9v6H3z',
   recordatorios: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+  calendario: 'M8 2v4M16 2v4M3 10h18M4 5h16v16H4zM8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01',
   cuadrillas: 'M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01',
   ubicacion: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
   clima: 'M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5',
@@ -75,6 +77,7 @@ function vistaSupervisor(seccion, id = '') {
   const grupos = [
     { id: 'inicio', solo: ['inicio', 'Inicio'], items: [] },
     { id: 'recordatorios', solo: ['recordatorios', `Recordatorios${globoRec()}`], items: [] },
+    ...(puede('calendario') ? [{ id: 'calendario', solo: ['calendario', 'Calendario'], items: [] }] : []),
     { id: 'cuadrillas', sec: 'Operación', titulo: 'Cuadrillas y OT', items: [
       ...(puede('ots') ? [['ots', 'OT emitidas']] : []), ...(puede('emitir') ? [['emitir', 'Emitir OT']] : []),
       ...(S.config.tachadoPodaPrivada && puede('privada') ? [['privada', `Poda privada${S.nRevisar ? ' · ' + S.nRevisar : ''}`]] : []),
@@ -186,6 +189,7 @@ function vistaSupervisor(seccion, id = '') {
       : 'Tu usuario no tiene acceso a esta sección.'} Pedile al administrador que lo revise.</span></div>`);
   }
   if (seccion === 'recordatorios') return supRecordatorios();
+  if (seccion === 'calendario') return supCalendario();
   if (seccion === 'francos') return supFrancos(id);
   if (seccion === 'registro') return supRegistro();
   if (seccion === 'inv') return supInventario(id);

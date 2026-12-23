@@ -45,7 +45,7 @@ CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
                          'wind_gusts_10m_max': [35, 62]}}
 SECCIONES = ['inicio', 'ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo', 'ubicacion', 'clima']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo', 'ubicacion', 'clima', 'calendario']
 
 
 def _clima_provincia(url):
@@ -707,6 +707,35 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('Herramientas', p.inner_text('#panel-main'))
         self.ir(p, '#/sup/buscar/zzzz-no-existe', '.vacio')
         p.wait_for_function("document.querySelector('.vacio').innerText.includes('No se encontró')")
+
+    def test_calendario(self):
+        # El administrador ve sus recordatorios por mes, agrega uno que se repite y al hacerlo pasa a la semana siguiente
+        p = self.abrir()
+        self.ir(p, '#/sup/calendario', '.cal-grilla')
+        hoy = p.get_attribute('.cal-elegido', 'data-cal-dia')
+        p.click('[data-cal-mover="1"]')
+        dia = p.get_attribute('.cal-elegido', 'data-cal-dia')
+        self.assertEqual(dia[8:], '01'); self.assertGreater(dia, hoy)
+        p.fill('.cal-nuevo [name=texto]', 'Repaso <b>semanal</b>')
+        p.select_option('.cal-nuevo [name=repite]', 'semana')
+        p.click('.cal-nuevo [type=submit]')
+        p.wait_for_selector('.cal-elegido .cal-rec')
+        self.assertIn('Repaso <b>semanal</b>', p.inner_text('.cal-elegido'))
+        self.assertGreater(p.locator('.cal-dia:not(.cal-elegido) .cal-rec').count(), 2, 'se ven las próximas vueltas')
+        self.assertEqual(p.input_value('.cal-nuevo [name=fecha]'), dia, 'después de agregar sigue en el día elegido')
+        p.click('[data-cal-lista] [data-accion=rec-editar]')
+        p.fill('.rec-editando [name=texto]', 'Repaso de los lunes'); p.click('.rec-editando [type=submit]')
+        p.wait_for_selector('.cal-elegido >> text=Repaso de los lunes')
+        p.click('[data-cal-lista] [data-accion=rec-hecho]')
+        p.wait_for_function("d => Object.values(window.__DB['usuarios/" + DUENO['uid'] + "/recordatorios'])[0].fecha > d", arg=dia)
+        self.assertEqual(p.locator('.cal-elegido .cal-rec').count(), 0)
+        # Un supervisor no lo ve ni entra por la dirección, y su formulario de recordatorios sigue como siempre
+        s = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(s, '#/sup/calendario')
+        self.assertIn('Sin acceso', s.inner_text('#panel-main'))
+        self.assertNotIn('Calendario', s.inner_text('.panel-nav'))
+        self.ir(s, '#/sup/recordatorios', '.rec-form')
+        self.assertEqual(s.locator('[name=repite]').count(), 0)
 
     def test_recordatorio_para_otro_y_registro(self):
         # El administrador le manda un recordatorio a un operario (no a sí mismo)

@@ -209,6 +209,10 @@ interface Recordatorio {
   nota?: string;
   hecho?: boolean;
   hechoEn?: string;
+  /** Se repite: '' (no), 'semana' o 'mes'. Al marcarlo hecho pasa a la próxima fecha. */
+  repite?: string;
+  /** Con repite 'mes': día del mes elegido (para que el 31 no se corra después de febrero). */
+  diaMes?: number;
   /** Si lo mandó otro usuario (un supervisor), quién. */
   de?: { uid: string; nombre: string };
 }

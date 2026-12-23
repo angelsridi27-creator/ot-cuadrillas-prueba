@@ -1,6 +1,6 @@
 // Acciones: clics, cambios y formularios de toda la interfaz.
 import * as db from './db.js';
-import { hoyISO, fechaAR, secuenciaDeNro, codigoDeLinea, textoRelevamiento, fechaRelevISO, PERMISOS_PANEL, PERMISOS_OPT_IN } from './logica.js';
+import { hoyISO, fechaAR, secuenciaDeNro, codigoDeLinea, textoRelevamiento, fechaRelevISO, proximaFecha, PERMISOS_PANEL, PERMISOS_OPT_IN } from './logica.js';
 import { NRO_OT_PDF } from './config.js';
 import { ajustesRayos } from './rayos.js';
 import { S, app, temaActual, aplicarTema, esSup, esDueno, limpiarSubs, toast, conservarScroll, pend } from './nucleo.js';
@@ -181,6 +181,14 @@ app.addEventListener('click', async e => {
   if (acc === 'rec-hecho') {
     const r = S.rec.find(x => x.id === el.dataset.id); if (!r) return;
     const hecho = !r.hecho;
+    // Uno que se repite no se cierra: pasa a su próxima fecha
+    const prox = hecho ? proximaFecha(r) : '';
+    if (prox) {
+      r.fecha = prox; actualizarGlobos(); pintarRecordatorios();
+      db.guardarRecordatorio(S.user.uid, r.id, { fecha: prox }).catch(err => toast('No se pudo guardar: ' + err.message, 'error'));
+      toast(`Hecho. Vuelve el ${fechaAR(prox)}`, 'ok');
+      return;
+    }
     r.hecho = hecho; actualizarGlobos(); pintarRecordatorios();
     db.guardarRecordatorio(S.user.uid, r.id, { hecho, hechoEn: hecho ? new Date().toISOString() : '' }).catch(err => toast('No se pudo guardar: ' + err.message, 'error'));
     return;
@@ -457,7 +465,8 @@ app.addEventListener('submit', async e => {
     const texto = String(d.texto || '').trim();
     if (!texto) { toast('Escribí qué tenés que recordar.', 'error'); f.querySelector('[name=texto]').focus(); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha || '')) { toast('Elegí una fecha.', 'error'); return; }
-    const datos = { texto: texto.slice(0, 200), fecha: d.fecha, hora: d.hora || '', nota: String(d.nota || '').trim().slice(0, 1000) };
+    const datos = { texto: texto.slice(0, 200), fecha: d.fecha, hora: d.hora || '', nota: String(d.nota || '').trim().slice(0, 1000),
+      ...('repite' in d ? { repite: d.repite, diaMes: d.repite === 'mes' ? Number(d.fecha.slice(8)) : 0 } : {}) };
     const id = f.dataset.form === 'rec-editar' ? f.dataset.id : '';
     if (id) {
       db.guardarRecordatorio(S.user.uid, id, datos).catch(err => toast('No se pudo guardar: ' + err.message, 'error'));
@@ -476,7 +485,7 @@ app.addEventListener('submit', async e => {
     otros.forEach(o => db.guardarRecordatorio(o.uid, '', { ...datos, de })
       .catch(err => toast(`No se pudo mandar a ${o.nombre}: ${err.code === 'permission-denied' ? 'sin permiso' : err.message}`, 'error')));
     if (otros.length) db.anotar('Recordatorio enviado', `"${texto.slice(0, 120)}" para el ${datos.fecha} → ${otros.map(o => o.nombre).join(', ')}`);
-    f.reset(); f.querySelector('[name=fecha]').value = hoyISO(); resumenDestinatarios();
+    f.reset(); f.querySelector('[name=fecha]').value = f.dataset.fecha || hoyISO(); resumenDestinatarios();
     const det = f.querySelector('[data-rec-para]'); if (det) /** @type {HTMLDetailsElement} */ (det).open = false;
     toast(otros.length ? `Recordatorio enviado a ${otros.length === 1 ? otros[0].nombre : otros.length + ' personas'}${paraMi ? ' (y a vos)' : ''}` : 'Recordatorio agregado');
     return;

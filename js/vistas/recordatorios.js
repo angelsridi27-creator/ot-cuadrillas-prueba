@@ -19,18 +19,20 @@ function actualizarGlobos() {
   try { if ('setAppBadge' in navigator) { n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (_) { /* no disponible */ }
 }
 
-function formRecordatorio(r = null) {
+/** r: el que se edita (null = nuevo). fecha: la que trae puesta uno nuevo. paraOtros: ofrecer mandárselo a otros. */
+function formRecordatorio(r = null, fecha = '', paraOtros = true) {
   const id = r ? r.id : '';
   return `
-  <form class="rec-form ${r ? 'rec-form-editar' : 'tarjeta'}" data-form="${r ? 'rec-editar' : 'rec-nuevo'}" ${id ? `data-id="${esc(id)}"` : ''} novalidate>
+  <form class="rec-form ${r ? 'rec-form-editar' : 'tarjeta'}" data-form="${r ? 'rec-editar' : 'rec-nuevo'}" ${id ? `data-id="${esc(id)}"` : ''} ${fecha ? `data-fecha="${esc(fecha)}"` : ''} novalidate>
     ${r ? '' : '<strong class="rec-form-titulo">Nuevo recordatorio</strong>'}
     <input name="texto" maxlength="200" required placeholder="¿Qué tenés que recordar?" value="${esc(r ? r.texto : '')}" aria-label="Recordatorio">
     <div class="rec-form-fila">
-      <label>Fecha<input type="date" name="fecha" required value="${esc(r ? r.fecha : hoyISO())}"></label>
+      <label>Fecha<input type="date" name="fecha" required value="${esc(r ? r.fecha : fecha || hoyISO())}"></label>
       <label>Hora <span class="gris">(opcional)</span><input type="time" name="hora" value="${esc(r ? r.hora || '' : '')}"></label>
     </div>
+    ${puede('calendario') ? `<label class="rec-repite">Se repite<select name="repite">${[['', 'No'], ['semana', 'Cada semana'], ['mes', 'Cada mes']].map(([v, t]) => `<option value="${v}" ${(r && r.repite || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
     <textarea name="nota" maxlength="1000" rows="2" placeholder="Nota (opcional)" aria-label="Nota">${esc(r ? r.nota || '' : '')}</textarea>
-    ${!r && esSup() ? elegirDestinatarios() : ''}
+    ${!r && paraOtros && esSup() ? elegirDestinatarios() : ''}
     <div class="rec-form-botones">
       ${r ? '<button type="button" class="btn" data-accion="rec-cancelar">Cancelar</button>' : ''}
       <button type="submit" class="btn btn-primario">${r ? 'Guardar' : 'Agregar'}</button>
@@ -80,7 +82,7 @@ function itemRecordatorio(r, ahora) {
     <div class="rec-cuerpo">
       <strong>${esc(r.texto)}</strong>
       ${r.de && r.de.uid !== (S.user && S.user.uid) ? `<span class="rec-de">De: ${esc(r.de.nombre)}</span>` : ''}
-      <span class="rec-fecha">${e === 'vencido' ? 'Vencido · ' : ''}${esc(textoFechaRecordatorio(r, ahora))}</span>
+      <span class="rec-fecha">${e === 'vencido' ? 'Vencido · ' : ''}${esc(textoFechaRecordatorio(r, ahora))}${r.repite && !r.hecho ? (r.repite === 'mes' ? ' · cada mes' : ' · cada semana') : ''}</span>
       ${r.nota ? `<p class="rec-nota">${esc(r.nota)}</p>` : ''}
     </div>
     <div class="rec-acciones">
@@ -109,6 +111,7 @@ function listaRecordatorios() {
 function pintarRecordatorios() {
   const l = document.querySelector('[data-rec-lista]');
   if (l) l.innerHTML = listaRecordatorios();
+  if (S.pintarCalendario) S.pintarCalendario();   // si está abierto el Calendario, también
 }
 
 function supRecordatorios() {
@@ -138,4 +141,4 @@ function iniciarRecordatorios(uid) {
   if (!S.recReloj) S.recReloj = setInterval(() => { actualizarGlobos(); if (!document.querySelector('.rec-editando, .rec-form :focus')) pintarRecordatorios(); }, 60000);
 }
 
-export { resumenDestinatarios, botonCampana, globoRec, supRecordatorios, actualizarGlobos, pintarRecordatorios, iniciarRecordatorios, vistaRecordatorios };
+export { formRecordatorio, itemRecordatorio, resumenDestinatarios, botonCampana, globoRec, supRecordatorios, actualizarGlobos, pintarRecordatorios, iniciarRecordatorios, vistaRecordatorios };

@@ -62,4 +62,8 @@ export const TITULO_APP = 'Portal de Mantenimiento · CBA';
 export const NOMBRE_DUENO = 'Angel Sridi';
 export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 
-export const VERSION_APP = '1.50.0';
+// Última versión que se le avisa a todos ("Hay una versión nueva del portal"). Normalmente es igual a VERSION_APP;
+// si una versión solo trae cosas del administrador, se deja la anterior y a los demás no les aparece nada.
+// Tiene que ir ARRIBA de VERSION_APP: js/version.js toma el primer número que encuentra en este archivo.
+export const AVISAR_VERSION_APP = '1.50.0';
+export const VERSION_APP = '1.51.0';

@@ -4,6 +4,11 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.51.0', fecha: '2026-12-23', nombre: 'Calendario de recordatorios', cambios: [
+    { para: 'admin', txt: 'Sección nueva "Calendario": tus recordatorios por mes. Tocando un día se ve lo que tiene y se agrega uno nuevo.' },
+    { para: 'admin', txt: 'Los recordatorios se pueden repetir cada semana o cada mes: al marcarlos como hechos pasan solos a la próxima fecha.' },
+    { para: 'admin', txt: 'Permiso nuevo en Permisos → Otros: "Calendario de recordatorios". Nadie lo tiene por defecto.' }
+  ] },
   { version: '1.50.0', fecha: '2026-12-23', nombre: 'App de perfilado en los permisos', cambios: [
     { para: 'admin', txt: 'Permisos → Otros: "App de perfilado". Por defecto nadie la ve salvo el administrador (ni el acceso del menú ni la columna Perfilado de Usuarios); se habilita por persona desde Permisos.' }
   ] },

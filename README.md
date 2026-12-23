@@ -12,7 +12,7 @@ Es una aplicación web instalable (PWA) que usa Firebase (inicio de sesión y ba
 | `js/main.js` | Arranque y router (qué pantalla mostrar según la dirección) |
 | `js/nucleo.js` | Estado compartido, utilidades, permisos, tema claro/oscuro, íconos |
 | `licencias/index.html` | Tablero de licencias y recierres (d3), que el panel muestra en la sección "Licencias y recierres". Los datos los entrega el Apps Script del tablero con `?datos=1`; las trazas salen de `data/geo.json` |
-| `js/vistas/` | Una pantalla o grupo de pantallas por archivo: `licencias` (marco del tablero), `acceso`, `cuadrilla` (celular), `panel` (menú del supervisor), `gestion` (OT, usuarios, opciones), `portal` (termografía, vehículos, mapa), `recordatorios` (propios y para otros usuarios), `herramientas` (inventario, pértigas, pañol), `remitos`, `inicio`, `buscar` (buscador general), `registro` (registro de actividad), `demo` |
+| `js/vistas/` | Una pantalla o grupo de pantallas por archivo: `licencias` (marco del tablero), `acceso`, `cuadrilla` (celular), `panel` (menú del supervisor), `gestion` (OT, usuarios, opciones), `portal` (termografía, vehículos, mapa), `recordatorios` (propios y para otros usuarios), `calendario` (los recordatorios por mes), `herramientas` (inventario, pértigas, pañol), `remitos`, `inicio`, `buscar` (buscador general), `registro` (registro de actividad), `demo` |
 | `js/acciones.js` | Qué pasa al tocar botones, cambiar campos y enviar formularios |
 | `js/logica.js` | Cálculos sin Firebase ni pantalla (fechas, avance de OT, ITV, ensayos, remitos, permisos) |
 | `js/db.js` | Lectura y escritura en Firebase |
@@ -72,7 +72,7 @@ GitHub corre las cuatro tandas de pruebas solas en cada cambio (pestaña *Action
 
 ## Publicar una versión nueva
 
-1. Subir el número en `js/config.js` (`VERSION_APP`) y el mismo en `sw.js` (`VERSION`).
+1. Subir el número en `js/config.js` (`VERSION_APP`) y el mismo en `sw.js` (`VERSION`). Subir también `AVISAR_VERSION_APP`, salvo que la versión traiga solo cosas del administrador: así a los demás no les sale el aviso de versión nueva.
 2. Agregar arriba de todo en `js/novedades.js` la entrada de la versión: número, fecha, un nombre corto y qué trae, en palabras del usuario. Cada cambio dice para quién es: `todos` (cuadrillas y supervisores), `sup` o `admin` (solo el administrador). Es lo que ve cada uno en la pantalla Novedades y en el aviso que sale después de actualizar.
 3. Correr `npm test` (avisa si falta la entrada de la versión nueva).
 4. Subir los archivos cambiados. GitHub Pages publica solo.

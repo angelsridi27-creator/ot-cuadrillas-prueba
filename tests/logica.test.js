@@ -246,6 +246,31 @@ describe('Vehículos: ITV', () => {
   });
 });
 
+describe('Calendario de recordatorios', () => {
+  test('arma semanas completas de lunes a domingo', () => {
+    const d = L.diasDelMes('2027-01');
+    assert.equal(d[0], '2026-12-28'); assert.equal(d.at(-1), '2027-01-31'); assert.equal(d.length % 7, 0);
+    assert.equal(L.diasDelMes('2027-02').length, 28);
+  });
+  test('los que se repiten aparecen en sus próximas fechas y nunca antes', () => {
+    const l = [{ texto: 's', fecha: '2026-12-28', repite: 'semana' }, { texto: 'm', fecha: '2027-01-31', repite: 'mes', diaMes: 31 }, { texto: 'u', fecha: '2027-01-04' }];
+    const en = dia => L.recordatoriosDelDia(l, dia).map(r => r.texto);
+    assert.deepEqual(en('2027-01-04'), ['s', 'u']); assert.deepEqual(en('2026-12-21'), []); assert.deepEqual(en('2027-01-05'), []);
+    assert.deepEqual(en('2027-02-28'), ['m']); assert.deepEqual(en('2027-03-31'), ['m']); assert.deepEqual(en('2027-03-28'), []);
+  });
+  test('al hacerlo pasa a la próxima fecha, aunque esté atrasado o se haga antes', () => {
+    const ahora = new Date('2027-01-13T12:00:00-03:00');
+    assert.equal(L.proximaFecha({ fecha: '2026-12-28', repite: 'semana' }, ahora), '2027-01-18');
+    assert.equal(L.proximaFecha({ fecha: '2027-01-18', repite: 'semana' }, ahora), '2027-01-25');
+    assert.equal(L.proximaFecha({ fecha: '2027-02-28', repite: 'mes', diaMes: 31 }, ahora), '2027-03-31');
+    assert.equal(L.proximaFecha({ fecha: '2027-01-04' }, ahora), '');
+  });
+  test('permiso: oculto salvo para el administrador', () => {
+    assert.equal(L.puedeVer({}, 'calendario', false), false);
+    assert.equal(L.puedeVer({}, 'calendario', true), true);
+  });
+});
+
 describe('Recordatorios', () => {
   const ahora = new Date('2026-12-10T15:00:00Z'); // 12:00 en Córdoba
   test('vencido, hoy, próximo y hecho', () => {

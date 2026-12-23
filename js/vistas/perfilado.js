@@ -3,8 +3,9 @@
 // y portal/perfilado_<línea> (piquetes con sus lecturas). Solo lectura. Las lecturas son adimensionales.
 // Permiso "perfilado" (se habilita uno por uno; el administrador lo ve siempre).
 import * as db from '../db.js';
-import { ladosPerfilado, resumenPerfilado, fechaHoraAR, compararPiquetes } from '../logica.js';
-import { S, esc } from '../nucleo.js';
+import { ladosPerfilado, resumenPerfilado, fechaHoraAR, compararPiquetes, escalaPerfilado, tipoCadena, conComa } from '../logica.js';
+import { S, esc, toast } from '../nucleo.js';
+import { bajar } from '../excel.js';
 import { panelMain, kpiFijo } from './gestion.js';
 
 /**
@@ -94,29 +95,28 @@ function vistaLinea(st) {
   const regs = (doc.registros || []).slice().sort((a, b) => compararPiquetes(a.piquete, b.piquete));
   const sel = regs.find(r => r.id === st.abierto) || regs[0];
   // Misma escala en toda la línea, para poder comparar un piquete con otro
-  const max = escala(Math.max(0, ...regs.map(r => resumenPerfilado(r).maximo || 0)));
+  const max = escalaPerfilado(Math.max(0, ...regs.map(r => resumenPerfilado(r).maximo || 0)));
   return `
-    <div class="fila-esp"><h2 class="sub-portal">${esc(doc.linea)}</h2>${volver}</div>
+    <div class="fila-esp"><h2 class="sub-portal">${esc(doc.linea)}</h2><span class="perf-acc">${volver}
+      ${sel ? '<button type="button" class="btn btn-primario btn-chico" data-perf-pdf="">Informe PDF de la línea</button>' : ''}</span></div>
     <div class="perf-piquetes" role="group" aria-label="Elegir piquete"><b>Piquete</b>${regs.map(r =>
       `<button type="button" data-perf-piq="${esc(r.id)}" aria-pressed="${r === sel}">${esc(r.piquete)}</button>`).join('')}</div>
     ${sel ? detalle(sel, max) : ''}
     <section class="tarjeta">
       <h2 class="sub-portal">Todos los piquetes</h2>
-      <div class="tabla-caja"><table class="tabla">
+      <div class="tabla-caja"><table class="tabla" data-informe="perfilado">
         <thead><tr><th>Piquete</th><th>Fecha</th><th>Cadena</th><th class="num">Aisl.</th><th class="num">Lecturas</th><th class="num">Mín.</th><th class="num">Máx.</th><th>Perfilador</th><th>Observaciones</th></tr></thead>
         <tbody>${regs.map(filaPiquete).join('')}</tbody>
       </table></div>
     </section>`;
 }
 
-const coma = (/** @type {number|null} */ v) => (v === null ? '—' : String(v).replace('.', ','));
-
 /** @param {RegPerfilado} r */
 function filaPiquete(r) {
   const res = resumenPerfilado(r);
   return `<tr><td><strong>${esc(r.piquete)}</strong></td><td class="mono">${esc(fechaHoraAR(r.fecha))}</td>
-      <td>${esc(cap(r.tipo))}</td><td class="num">${r.cant || '—'}</td>
-      <td class="num">${res.lecturas || '<span class="gris">sin lecturas</span>'}</td><td class="num">${coma(res.minimo)}</td><td class="num">${coma(res.maximo)}</td>
+      <td>${esc(tipoCadena(r.tipo))}</td><td class="num">${r.cant || '—'}</td>
+      <td class="num">${res.lecturas || '<span class="gris">sin lecturas</span>'}</td><td class="num">${conComa(res.minimo)}</td><td class="num">${conComa(res.maximo)}</td>
       <td>${esc(r.perfilador)}</td><td>${esc(r.obs) || '<span class="gris">—</span>'}</td></tr>`;
 }
 
@@ -129,12 +129,13 @@ function detalle(r, max) {
   const ceros = Object.values(r.lect || {}).some(c => c.includes(0));
   const faltan = lados.some(l => l.cols.some(c => r.lect[c.key].some(v => typeof v !== 'number')));
   return `<section class="perf-det">
-      <div class="perf-datos"><h2 class="sub-portal">Piquete ${esc(r.piquete)} · ${esc(cap(r.tipo))}</h2>
+      <div class="perf-datos"><h2 class="sub-portal">Piquete ${esc(r.piquete)} · ${esc(tipoCadena(r.tipo))}</h2>
         ${datos.map(d => `<span>${esc(d)}</span>`).join('')}<span class="mono">${esc(fechaHoraAR(r.fecha))}</span>
-        ${gps ? `<a href="https://www.google.com/maps?q=${Number(r.lat)},${Number(r.lng)}" target="_blank" rel="noopener">Ver en el mapa ↗</a>` : ''}</div>
+        ${gps ? `<a href="https://www.google.com/maps?q=${Number(r.lat)},${Number(r.lng)}" target="_blank" rel="noopener">Ver en el mapa ↗</a>` : ''}
+        <button type="button" class="btn btn-secundario btn-chico" data-perf-pdf="${esc(r.id)}">PDF de este piquete</button></div>
       ${r.obs ? `<p class="perf-obs"><b>Observaciones:</b> ${esc(r.obs)}</p>` : ''}
       ${lados.length ? `<div class="perf-lados">${lados.map(l => ladoHtml(r, l, max)).join('')}</div>
-      <div class="perf-leyenda"><span>0 <i class="perf-escala"></i> ${coma(max)}</span>
+      <div class="perf-leyenda"><span>0 <i class="perf-escala"></i> ${conComa(max)}</span>
         ${ceros ? '<span><i class="perf-muestra cero"></i>Lectura en 0</span>' : ''}${faltan ? '<span><i class="perf-muestra falta"></i>Sin lectura</span>' : ''}
         <span>Arriba, la cruceta. Abajo, el conductor (aislador 1).</span></div>`
         : '<p class="nota">Este piquete no tiene lecturas cargadas.</p>'}
@@ -173,7 +174,7 @@ function cadena(lect, cant, max, nombre) {
     filas.push(`<div class="perf-ais${!hay ? ' falta' : v === 0 ? ' cero' : ''}" style="--t:${hay ? Math.round((v / max) * 100) : 0}%" title="Aislador ${n}">
         <svg width="78" height="45" viewBox="0 0 108 62" aria-hidden="true"><rect x="45" y="0" width="18" height="15" rx="3" class="perf-metal"></rect><rect x="51" y="44" width="6" height="18" class="perf-metal"></rect>
         <path class="perf-vidrio" d="M42 15 C30 17 14 23 5 30 Q3 33 7 34 Q12 36 17 36 Q19 41 24 41 Q29 41 30 36 Q35 35.5 39 36 Q41 44 54 44.5 Q67 44 69 36 Q73 35.5 78 36 Q79 41 84 41 Q89 41 91 36 Q96 36 101 34 Q105 33 103 30 C94 23 78 17 66 15 Z"></path></svg>
-        <span class="mono"><span class="sr-perf">Aislador ${n}: </span>${hay ? coma(v) : '—'}</span></div>`);
+        <span class="mono"><span class="sr-perf">Aislador ${n}: </span>${hay ? conComa(v) : '—'}</span></div>`);
   }
   return `<div class="perf-cadena"><b>${nombre}</b><i class="perf-cruceta"></i>${filas.join('')}<i class="perf-conductor"></i></div>`;
 }
@@ -195,7 +196,7 @@ function grafico(r, l, cant, max) {
   const Y = v => H - abj - (v / max) * (H - abj - arr);
   const grilla = [0, 1, 2, 3, 4].map(i => {
     const v = (max * i) / 4, y = Y(v).toFixed(1);
-    return `<line x1="${izq}" x2="${W - der}" y1="${y}" y2="${y}" class="perf-grilla"></line><text x="${izq - 7}" y="${y}" text-anchor="end" dominant-baseline="middle">${coma(Math.round(v * 100) / 100)}</text>`;
+    return `<line x1="${izq}" x2="${W - der}" y1="${y}" y2="${y}" class="perf-grilla"></line><text x="${izq - 7}" y="${y}" text-anchor="end" dominant-baseline="middle">${conComa(Math.round(v * 100) / 100)}</text>`;
   }).join('');
   const ejeX = Array.from({ length: cant }, (_, i) => `<text x="${X(i + 1).toFixed(1)}" y="${H - abj + 16}" text-anchor="middle">${i + 1}</text>`).join('');
   const series = l.cols.map(c => {
@@ -212,16 +213,18 @@ function grafico(r, l, cant, max) {
       ${grilla}${ejeX}<text x="${(izq + W - der) / 2}" y="${H - 5}" text-anchor="middle">Aislador (el 1 es el más cercano al conductor)</text>${series || `<text x="${(izq + W - der) / 2}" y="${(H - abj) / 2}" text-anchor="middle">Este lado no tiene lecturas de esa fase</text>`}</svg>`;
 }
 
-/** Tope del eje: cuatro divisiones de un paso redondo (1, 1,5, 2, 2,5 o 5). */
-/** @param {number} max */
-function escala(max) {
-  if (!(max > 0)) return 4;
-  const base = Math.pow(10, Math.floor(Math.log10(max / 4)));
-  const paso = [1, 1.5, 2, 2.5, 5, 10].map(x => x * base).find(x => x * 4 >= max - 1e-9) || 10 * base;
-  return Math.round(paso * 4 * 1e6) / 1e6;
+/**
+ * Informe en PDF: una hoja por piquete, con el valor de cada aislador y los gráficos.
+ * @param {string} [soloId]  solo ese piquete (vacío = toda la línea)
+ */
+export async function bajarInformePerfilado(soloId) {
+  const st = estado(), doc = st.lineas[st.idLinea];
+  if (!doc) return;
+  const { armarPdfPerfilado } = await import('../pdf-perfilado.js');
+  const bytes = await armarPdfPerfilado(doc.linea, doc.registros || [], { autor: (S.perfil && S.perfil.nombre) || '', soloId });
+  const reg = soloId && doc.registros.find(r => r.id === soloId);
+  toast('Descargado: ' + bajar(bytes, 'Perfilado ' + doc.linea + (reg ? ' - Piquete ' + reg.piquete : ''), 'pdf', 'application/pdf'));
 }
-
-const cap = (/** @type {string} */ s) => String(s || '').toLowerCase().replace(/\b(suspensi|retenci)on\b/g, '$1ón').replace(/^./, c => c.toUpperCase());
 
 function conectar() {
   const st = estado();
@@ -239,6 +242,16 @@ function conectar() {
     const ir = () => { location.hash = '#/sup/perfilado/' + encodeURIComponent(fila.dataset.perfLinea || ''); };
     fila.onclick = e => { if (!/** @type {HTMLElement} */ (e.target).closest('a')) ir(); };
     fila.onkeydown = e => { if (e.key === 'Enter') ir(); };
+  });
+  main.querySelectorAll('[data-perf-pdf]').forEach(x => {
+    const boton = /** @type {HTMLButtonElement} */ (x);
+    boton.onclick = async () => {
+      const antes = boton.textContent;
+      boton.disabled = true; boton.textContent = 'Armando el PDF…';
+      try { await bajarInformePerfilado(boton.dataset.perfPdf || ''); }
+      catch (err) { toast('No se pudo armar el PDF: ' + err.message, 'error'); }
+      boton.disabled = false; boton.textContent = antes;
+    };
   });
   main.querySelectorAll('[data-perf-fase]').forEach((x, n) => {
     const boton = /** @type {HTMLElement} */ (x);

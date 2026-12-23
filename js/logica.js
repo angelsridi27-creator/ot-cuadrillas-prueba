@@ -1118,3 +1118,19 @@ export function fechaHoraAR(iso) {
   const p = n => String(n).padStart(2, '0');
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+/** Tope del eje de los gráficos: cuatro divisiones de un paso redondo (1, 1,5, 2, 2,5 o 5). */
+export function escalaPerfilado(max) {
+  if (!(max > 0)) return 4;
+  const base = Math.pow(10, Math.floor(Math.log10(max / 4)));
+  const paso = [1, 1.5, 2, 2.5, 5, 10].map(x => x * base).find(x => x * 4 >= max - 1e-9) || 10 * base;
+  return Math.round(paso * 4 * 1e6) / 1e6;
+}
+
+/** "SUSPENSION SIMPLE" → "Suspensión simple" */
+export function tipoCadena(t) {
+  return String(t || '').toLowerCase().replace(/\b(suspensi|retenci)on\b/g, '$1ón').replace(/^./, c => c.toUpperCase());
+}
+
+/** Número con coma decimal; sin dato, una raya. @param {number|null} v */
+export const conComa = v => (v === null ? '—' : String(v).replace('.', ','));

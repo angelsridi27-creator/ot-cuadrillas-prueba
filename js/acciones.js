@@ -84,6 +84,13 @@ app.addEventListener('click', async e => {
       return;
     }
     el.disabled = true;
+    // El perfilado tiene su propio informe: una hoja por piquete con los valores de cada aislador y los gráficos
+    if (tabla.dataset.informe === 'perfilado') {
+      try { await (await import('./vistas/perfilado.js')).bajarInformePerfilado(); }
+      catch (err) { toast('No se pudo armar el PDF: ' + err.message, 'error'); }
+      el.disabled = false;
+      return;
+    }
     try { const n = await tablaAPdf(/** @type {HTMLTableElement} */ (tabla), titulo); toast('Descargado: ' + n); }
     catch (err) { toast('No se pudo armar el PDF: ' + err.message, 'error'); }
     el.disabled = false;

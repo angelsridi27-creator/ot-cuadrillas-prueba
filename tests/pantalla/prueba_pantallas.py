@@ -758,6 +758,12 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('Lado A · Abasto', det); self.assertIn('flameo', det)
         self.assertEqual(p.locator('.perf-graf').count(), 2)
         self.assertEqual(p.locator('.perf-ais').count(), 18)
+        # Informe PDF: de toda la línea (también con el botón PDF de la tabla) o de un piquete
+        for sel, nombre in (('[data-perf-pdf=""]', 'MALVINAS 20'), ('.perf-det [data-perf-pdf]', 'Piquete 12'), ('.tabla-excel [data-accion=pdf-tabla]', 'MALVINAS 20')):
+            with p.expect_download() as d:
+                p.click(sel)
+            self.assertIn(nombre, d.value.suggested_filename)
+            self.assertEqual(Path(d.value.path()).read_bytes()[:5], b'%PDF-')
         # Elegir qué fases se ven en el gráfico (vale para los dos lados; las cadenas no cambian)
         curvas = lambda: p.locator('.perf-graf path[fill=none]').count()
         self.assertEqual(curvas(), 3)

@@ -578,6 +578,11 @@ describe('Perfilado de aisladores', () => {
     assert.equal(L.fechaHoraAR(new Date(2026, 8, 29, 9, 7).toISOString()), '29/09/2026 09:07');
     assert.equal(L.fechaHoraAR(''), '');
   });
+  test('escala, tipo de cadena y coma', () => {
+    assert.deepEqual([0, 3.5, 4, 5, 7, 0.9, 130].map(L.escalaPerfilado), [4, 4, 4, 6, 8, 1, 200]);
+    assert.equal(L.tipoCadena('RETENCION DOBLE'), 'Retención doble');
+    assert.deepEqual([L.conComa(2.5), L.conComa(0), L.conComa(null)], ['2,5', '0', '—']);
+  });
   test('permiso de resultados del perfilado: oculto salvo para el administrador o quien lo tenga habilitado', () => {
     assert.equal(L.puedeVer({}, 'perfilado', false), false);
     assert.equal(L.puedeVer({ permisos: { habilitados: ['perfilado'] } }, 'perfilado', false), true);

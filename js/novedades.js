@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.55.0', fecha: '2026-12-23', nombre: 'Informe PDF del perfilado', cambios: [
+    { para: 'admin', txt: 'Perfilado de aisladores: informe PDF nuevo, con una hoja por piquete. Trae el valor de cada plato, la mínima y la máxima, las observaciones y un gráfico por fase. Se baja de toda la línea o de un solo piquete.' }
+  ] },
   { version: '1.54.0', fecha: '2026-12-23', nombre: 'Perfilado: elegir las fases del gráfico', cambios: [
     { para: 'admin', txt: 'Perfilado de aisladores: arriba de las curvas se elige qué fases se ven. Tocando una se ve solo esa, tocando otra se suma, y "Todas" vuelve a mostrar todas. La elección se mantiene al cambiar de piquete.' }
   ] },

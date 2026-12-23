@@ -24,7 +24,7 @@ export const AYUDA = {
       'Antigüedad: días desde la inspección en que se encontró.'] },
   ubicacion: { de: 'Las novedades de EPEC de hoy: la línea sale de la licencia y la cuadrilla, del apellido que figura en el texto.',
     items: ['Tocá el botón para leer las novedades en el momento.', 'Trabajando: la licencia de hoy sigue abierta. Terminó: ya se canceló.', 'Los trabajos sin licencia, o con una licencia que no nombra a nadie, no aparecen.'] },
-  flujo: { de: 'La fecha del último cambio de cada dato en la base, en vivo. No lee las planillas.',
+  flujo: { de: 'La fecha del último cambio de cada dato en la base, en vivo. No lee las planillas. Lo de línea punteada va directo al portal y no tiene fecha guardada.',
     items: ['Puntos verdes: el dato que vino de la planilla cambió en las últimas 24 horas.', 'Puntos ámbar: en las últimas 24 horas se cargó algo en el portal o en la app de poda que vuelve a la planilla.',
       'Línea apagada: no hubo cambios en 24 horas. No es una falla: los scripts solo escriben cuando la planilla cambió.', 'Tocando una planilla se ve su recorrido completo; tocando una pantalla de la derecha se abre esa sección.',
       'El punto de cada script: verde funciona bien, ámbar está atrasado o tuvo algunas fallas, rojo falla o no corre, gris no hay información. Se revisa cada una hora.'] },

@@ -1047,6 +1047,8 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .fl-linea path { fill: none; stroke-linecap: round; }
 .fl-trazo { stroke: #5E7169; stroke-width: 1.6; opacity: .4; }
 .fl-linea.con-ida .fl-trazo, .fl-linea.con-vuelta .fl-trazo { stroke: #2FA37A; opacity: .5; }
+.fl-directa .fl-trazo { stroke: #7FB5D6; opacity: .75; stroke-dasharray: 2 7; stroke-width: 2.2; }
+.fl-corte { stroke: #2B3A34; stroke-width: 1; }
 .fl-puntos { stroke-width: 4.5; stroke-dasharray: 0 40; display: none; }
 .fl-ida { stroke: #4FC79A; animation: fl-ida 1.6s linear infinite; }
 .fl-vuelta { stroke: #F2B65C; stroke-dashoffset: 20; animation: fl-vuelta 2s linear infinite; }
@@ -1063,7 +1065,7 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .fl-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; }
 .fl-ref span { width: 10px; height: 10px; border-radius: 50%; margin-left: 12px; }
 .fl-ref span:first-child { margin-left: 0; }
-.fl-ref .r-ida { background: #4FC79A; } .fl-ref .r-vuelta { background: #F2B65C; } .fl-ref .r-falla { background: #F2877F; } .fl-ref .r-quieto { width: 20px; height: 2px; border-radius: 0; background: #5E7169; }
+.fl-ref .r-ida { background: #4FC79A; } .fl-ref .r-vuelta { background: #F2B65C; } .fl-ref .r-falla { background: #F2877F; } .fl-ref .r-directa { font-weight: 400; white-space: nowrap; margin-left: 12px; } .fl-ref .r-directa::before { content: ""; display: inline-block; width: 20px; border-top: 2px dotted #7FB5D6; vertical-align: middle; margin-right: 8px; } .fl-ref .r-quieto { width: 20px; height: 2px; border-radius: 0; background: #5E7169; }
 @media (max-width: 560px) { .flujo { padding: 18px 14px; } }
 
 /* Ubicación de cuadrillas */

@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.47.0', fecha: '2026-12-22', nombre: 'Flujo de la información completo', cambios: [
+    { para: 'admin', txt: 'Flujo de la información: se suman Ubicación de cuadrillas, Tablero de licencias y Clima, que llegan directo al portal sin pasar por Firebase. Inventario y pañol aclaran que hoy se trabaja sobre una copia.' }
+  ] },
   { version: '1.46.3', fecha: '2026-12-22', nombre: 'Francos y tablero en proyectos aparte', cambios: [
     { para: 'admin', txt: 'Licencias y francos y el Tablero de licencias usan direcciones nuevas: sus scripts ya no viven dentro de las planillas. El link viejo del tablero sigue funcionando.' }
   ] },

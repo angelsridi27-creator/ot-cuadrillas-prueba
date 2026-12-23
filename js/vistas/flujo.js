@@ -2,8 +2,9 @@
 // pantallas del portal. Las líneas se mueven según la última vez que cambió cada dato en la base; cuando
 // llega un cambio con la pantalla abierta, esa línea se ilumina. Permiso "flujo": nadie lo tiene por
 // defecto, salvo el administrador.
+// Abajo (desde 1.47.0), lo que llega directo al portal sin pasar por Firebase: DIRECTOS.
 import * as db from '../db.js';
-import { ES_PRUEBA } from '../config.js';
+import { ES_PRUEBA, URL_TABLERO_LICENCIAS } from '../config.js';
 import { S, esc, puede, permisoDeSeccion, planillasVisibles } from '../nucleo.js';
 import { estadoFlujo, saludScript, saludReclamos } from '../logica.js';
 import { haceCuanto } from './actualizado.js';
@@ -14,8 +15,11 @@ import { panelMain } from './gestion.js';
  * vuelta: cuándo se cargó algo en el portal (o en la app de poda) que después va a la planilla.
  * @typedef {{ruta: string, campo: string, items?: string[]}} FuenteFlujo
  * @typedef {{planilla: string, hoja: string, script: number, pantalla: string, seccion: string, ida: FuenteFlujo, vuelta?: FuenteFlujo,
- *   lee: string, queda: string, vuelve: string}} Camino
+ *   lee: string, queda: string, vuelve: string, nota?: string}} Camino
  */
+
+// Cuando inventario y pañol pasen a las planillas originales, sacar esta nota y volver a poner las hojas.
+const COPIA = 'Por ahora el portal trabaja sobre una copia del 10/12, no sobre la planilla original.';
 
 /** @type {Camino[]} */
 const CAMINOS = [
@@ -34,11 +38,11 @@ const CAMINOS = [
   { planilla: 'APP_Poda', lee: 'Los vanos de poda y limpieza de traza, con su prioridad.', queda: 'poda_tramos · lineas', vuelve: 'Lo que certifican los inspectores en la app de poda.',
     hoja: 'Poda · Control de Tramos', script: 2, pantalla: 'Avance de poda', seccion: 'avance',
     ida: { ruta: 'poda_tramos', campo: 'actualizadoPlanilla' }, vuelta: { ruta: 'poda_tramos', campo: 'actualizado' } },
-  { planilla: 'Inventario Htas', lee: 'Las herramientas y pértigas, con su estado y ubicación.', queda: 'inv · inv_hist', vuelve: 'Los remitos con herramientas, como movimientos.',
-    hoja: 'Equipos · Movimientos', script: 3, pantalla: 'Inventario', seccion: 'inv',
+  { planilla: 'Inventario Htas', lee: 'Las herramientas y pértigas, con su estado y ubicación.', queda: 'inv · inv_hist', vuelve: 'Los remitos con herramientas, como movimientos.', nota: COPIA,
+    hoja: 'hoy, sobre la copia del 10/12', script: 3, pantalla: 'Inventario', seccion: 'inv',
     ida: { ruta: 'inv/resumen', campo: 'actualizado' }, vuelta: { ruta: 'remitos', campo: 'creado', items: ['hta'] } },
-  { planilla: 'Gestión de Stock - Pañol', lee: 'El stock y el mínimo de cada artículo.', queda: 'inv/panol', vuelve: 'Los remitos con insumos, como salidas o devoluciones.',
-    hoja: 'insumos y herrajes', script: 3, pantalla: 'Pañol', seccion: 'panol',
+  { planilla: 'Gestión de Stock - Pañol', lee: 'El stock y el mínimo de cada artículo.', queda: 'inv/panol', vuelve: 'Los remitos con insumos, como salidas o devoluciones.', nota: COPIA,
+    hoja: 'hoy, sobre la copia del 10/12', script: 3, pantalla: 'Pañol', seccion: 'panol',
     ida: { ruta: 'inv/panol', campo: 'actualizado' }, vuelta: { ruta: 'remitos', campo: 'creado', items: ['panol'] } },
   { planilla: 'Licencia - Francos - 63o', lee: 'Las licencias, francos, permisos 63 "o" y feriados de cada mes.', queda: 'francos', vuelve: 'Lo que se carga en el calendario del portal.',
     hoja: 'licencias y francos', script: 4, pantalla: 'Licencias y francos', seccion: 'francos',
@@ -47,12 +51,43 @@ const CAMINOS = [
 // [nombre, frecuencia, corridas por día que se esperan (0: está en otro proyecto y no informa sus corridas)]
 /** @type {[string, string, number][]} */
 const SCRIPTS = [['SincronizarReclamos', 'cada 1 h', 0], ['portalSincronizar', 'cada 3 h', 8], ['podaAppSincronizar', 'cada 30 min', 48],
-  ['invSincronizar', 'cada 15 min', 96], ['FrancosSync', 'al tocar Actualizar', 0]];
+  ['invSincronizar', 'cada 15 min', 96], ['FrancosSync', 'a pedido y de madrugada', 0]];
+
+/**
+ * Lo que no pasa por Firebase: el portal lo pide en el momento, así que no hay una fecha guardada para mostrar.
+ * destinos: posiciones en DESTINOS. conScript: lo trae el script del tablero; si no, lo pide el navegador.
+ * @type {{planilla: string, hoja: string, destinos: number[], conScript: boolean, lee: string, lleva: string, cuando: string, queda: string, vuelve: string}[]}
+ */
+const DIRECTOS = [
+  { planilla: 'Novedades de EPEC', hoja: 'página de EPEC', destinos: [0, 1], conScript: true,
+    lee: 'Las licencias de la estación RAT: número, línea, horarios y a nombre de quién.', lleva: '',
+    cuando: 'Todos los días a las 7 (las del día anterior) y al tocar "Actualizar ubicación de cuadrillas".',
+    queda: 'En la planilla Licencias para Analisis V2.', vuelve: 'Nada: de esta página solo se lee.' },
+  { planilla: 'Licencias para Analisis V2', hoja: 'Licencias · Cuadrillas', destinos: [0, 1], conScript: true,
+    lee: 'Las licencias cargadas y la lista de cuadrillas.', lleva: '',
+    cuando: 'Cada vez que se abre el tablero o la ubicación de cuadrillas.',
+    queda: 'No se guarda: se muestra en el momento.', vuelve: 'Las licencias nuevas, con su cuadrilla y su tarea.' },
+  { planilla: 'EPEC Alertas', hoja: 'Histórico · solo lectura', destinos: [1], conScript: true,
+    lee: 'Los recierres y el link de Google Maps de cada vano.', lleva: '',
+    cuando: 'Cada vez que se abre el tablero. Los links nuevos se leen cada 1 hora.',
+    queda: 'Las coordenadas, en Licencias para Analisis V2.', vuelve: 'Nada: de esta planilla solo se lee.' },
+  { planilla: 'Open-Meteo y GOES-19', hoja: 'pronóstico y rayos', destinos: [2], conScript: false,
+    lee: 'El pronóstico de las próximas 48 horas y los rayos que detecta el satélite.', lleva: 'Ningún script: lo pide el navegador de cada usuario.',
+    cuando: 'El pronóstico, cada 3 horas. Los rayos, cada 20 segundos con el mapa abierto.',
+    queda: 'En el navegador de cada usuario.', vuelve: 'Nada.' }
+];
+const DESTINOS = [
+  { nombre: 'Ubicación de cuadrillas', sub: 'también en el Inicio', permiso: 'ubicacion', url: '#/sup/ubicacion' },
+  { nombre: 'Tablero de licencias', sub: 'licencias y recierres', permiso: 'licencias', url: URL_TABLERO_LICENCIAS },
+  { nombre: 'Clima sobre las líneas', sub: 'pronóstico y rayos', permiso: 'clima', url: '#/sup/clima' }
+];
 
 // Medidas del dibujo (unidades del SVG)
-const AN = 1120, AL = 604, ALTO = 54, PASO = 72, Y0 = 62;
+const AN = 1120, AL = 904, ALTO = 54, PASO = 72, Y0 = 62;
 const PX = 10, PW = 222, SX = 306, SW = 184, CX = 640, R = 78, QX = 888, QW = 222;
 const yDe = i => Y0 + PASO * i;
+const Y_DIR = 676, PASO_DIR = 64;                         // bloque de abajo: lo que va directo al portal
+const yDir = i => Y_DIR + PASO_DIR * i, Y_TAB = yDir(1), Y_DEST = [yDir(.5), yDir(1.5), yDir(3)];
 const Y_SCRIPT = SCRIPTS.map((_, k) => {
   const ys = CAMINOS.map((c, i) => c.script === k ? yDe(i) : -1).filter(y => y >= 0);
   return ys.reduce((a, b) => a + b, 0) / ys.length;
@@ -88,9 +123,27 @@ function dibujo() {
       <text x="${SX + 14}" y="${y - 4}" class="fl-codigo">${n}</text><text x="${SX + 14}" y="${y + 15}" class="fl-sub">${cada}</text>
       <circle class="fl-salud" cx="${SX + SW - 16}" cy="${y - 9}" r="5"/></g>`);
   });
+  // Directo al portal
+  const N = CAMINOS.length;
+  DIRECTOS.forEach((c, j) => {
+    const i = N + j, y = yDir(j);
+    lineas.push(linea(c.conScript ? curva(PX + PW, y, SX, Y_TAB) : curva(PX + PW, y, QX, Y_DEST[c.destinos[0]]), 'fl-directa', `data-directo="${i}"`));
+    cajas.push(`<g class="fl-caja fl-planilla" data-planilla="${i}" role="button" tabindex="0" aria-pressed="false" aria-label="Ver el recorrido de ${esc(c.planilla)}"><title></title><rect x="${PX}" y="${y - ALTO / 2}" width="${PW}" height="${ALTO}" rx="10"/>
+      <text x="${PX + 14}" y="${y - 4}" class="fl-nombre">${esc(c.planilla)}</text><text x="${PX + 14}" y="${y + 15}" class="fl-sub">${esc(c.hoja)}</text></g>`);
+  });
+  cajas.push(`<g class="fl-caja fl-script" data-tablero><title>Tablero Licencias - Scripts</title><rect x="${SX}" y="${Y_TAB - ALTO / 2}" width="${SW}" height="${ALTO}" rx="10"/>
+    <text x="${SX + 14}" y="${Y_TAB - 4}" class="fl-codigo">Tablero Licencias</text><text x="${SX + 14}" y="${Y_TAB + 15}" class="fl-sub">a las 7 y a pedido</text></g>`);
+  DESTINOS.forEach((d, k) => {
+    const y = Y_DEST[k];
+    if (DIRECTOS.some(c => c.conScript && c.destinos.includes(k))) lineas.push(linea(curva(SX + SW, Y_TAB, QX, y), 'fl-directa', `data-destino-linea="${k}"`));
+    const caja = `<g class="fl-caja" data-destino="${k}"><rect x="${QX}" y="${y - ALTO / 2}" width="${QW}" height="${ALTO}" rx="10"/>
+      <text x="${QX + 14}" y="${y - 4}" class="fl-nombre">${esc(d.nombre)}</text><text x="${QX + 14}" y="${y + 15}" class="fl-sub">${esc(d.sub)}</text></g>`;
+    cajas.push(puede(d.permiso) ? `<a href="${esc(d.url)}" ${d.url.startsWith('#') ? '' : 'target="_blank" rel="noopener"'} aria-label="Abrir ${esc(d.nombre)}">${caja}</a>` : caja);
+  });
   const cab = (x, t, ancla = 'start') => `<text x="${x}" y="16" class="fl-cab" text-anchor="${ancla}">${t}</text>`;
   return `<svg class="fl-svg" viewBox="0 0 ${AN} ${AL}" role="group" aria-label="Recorrido de los datos: planillas, scripts, Firebase y pantallas del portal">
     ${cab(PX, 'PLANILLAS')}${cab(SX, 'SCRIPTS')}${cab(CX, 'BASE', 'middle')}${cab(QX, 'PORTAL')}
+    <path class="fl-corte" d="M${PX} ${Y_DIR - 64}H${QX + QW}"/>${`<text x="${PX}" y="${Y_DIR - 40}" class="fl-cab">DIRECTO AL PORTAL, SIN PASAR POR FIREBASE</text>`}
     ${lineas.join('')}
     <circle class="fl-nucleo" cx="${CX}" cy="${CY}" r="${R}"/>
     <text x="${CX}" y="${CY - 6}" class="fl-firebase" text-anchor="middle">Firebase</text>
@@ -116,7 +169,7 @@ function supFlujo() {
       <div><dt>Tareas automáticas</dt><dd data-fl-tareas>—</dd></div>
       <div><dt>Última revisión del sistema</dt><dd data-fl-rev>—</dd></div>
     </dl>
-    <p class="fl-ref"><span class="r-ida"></span>Dato hacia el portal <span class="r-vuelta"></span>Cargado en el portal, vuelve a la planilla <span class="r-falla"></span>Script con fallas <span class="r-quieto"></span>Apagada: sin cambios en las últimas 24 horas</p>
+    <p class="fl-ref"><span class="r-ida"></span>Dato hacia el portal <span class="r-vuelta"></span>Cargado en el portal, vuelve a la planilla <span class="r-falla"></span>Script con fallas <span class="r-quieto"></span>Apagada: sin cambios en las últimas 24 horas <b class="r-directa">Directo: se consulta en el momento</b></p>
   </section>`);
   const caja = /** @type {HTMLElement|null} */ (document.querySelector('[data-flujo]'));
   if (!caja) return;
@@ -194,22 +247,47 @@ function supFlujo() {
   const pintarDetalle = () => {
     const caj = el('[data-fl-detalle]'), svg = el('.fl-svg');
     svg.classList.toggle('con-elegido', elegido >= 0);
-    const c = CAMINOS[elegido];
+    const c = CAMINOS[elegido], dir = DIRECTOS[elegido - CAMINOS.length];
     CAMINOS.forEach((_, i) => {
       caja.querySelectorAll(`[data-camino="${i}"], [data-pantalla="${i}"], [data-planilla="${i}"]`).forEach(g => g.classList.toggle('elegido', i === elegido));
       caja.querySelector(`[data-planilla="${i}"]`).setAttribute('aria-pressed', String(i === elegido));
     });
     SCRIPTS.forEach((_, k) => caja.querySelectorAll(`[data-script="${k}"], [data-caja-script="${k}"]`).forEach(g => g.classList.toggle('elegido', !!c && c.script === k)));
-    caj.hidden = !c;
+    DIRECTOS.forEach((_, j) => {
+      const i = CAMINOS.length + j;
+      caja.querySelectorAll(`[data-directo="${i}"], [data-planilla="${i}"]`).forEach(g => g.classList.toggle('elegido', i === elegido));
+      caja.querySelector(`[data-planilla="${i}"]`).setAttribute('aria-pressed', String(i === elegido));
+    });
+    caja.querySelector('[data-tablero]').classList.toggle('elegido', !!dir && dir.conScript);
+    DESTINOS.forEach((_, k) => {
+      const va = !!dir && dir.destinos.includes(k);
+      caja.querySelector(`[data-destino="${k}"]`).classList.toggle('elegido', va);
+      caja.querySelectorAll(`[data-destino-linea="${k}"]`).forEach(g => g.classList.toggle('elegido', va && dir.conScript));
+    });
+    caj.hidden = !c && !dir;
+    const dato = (t, v, pie = '') => `<div><dt>${t}</dt><dd>${v}${pie ? `<small>${pie}</small>` : ''}</dd></div>`;
+    if (dir) {
+      const link = linkPlanilla(dir);
+      const html = `<div class="fl-det-cab"><h2>${esc(dir.planilla)}</h2>
+          ${link ? `<a class="fl-btn" href="${esc(link)}" target="_blank" rel="noopener">Abrir la planilla ↗</a>` : ''}
+          ${dir.destinos.map(k => DESTINOS[k]).filter(d => puede(d.permiso)).map(d => `<a class="fl-btn" href="${esc(d.url)}" ${d.url.startsWith('#') ? '' : 'target="_blank" rel="noopener"'}>Ver ${esc(d.nombre)}</a>`).join('')}
+          <button type="button" class="fl-btn" data-fl="cerrar">Cerrar</button></div>
+        <dl>${dato('Qué se lee', esc(dir.lee))}
+          ${dato('Quién lo trae', dir.conScript ? '<code>Tablero Licencias - Scripts</code>' : esc(dir.lleva))}
+          ${dato('Cuándo', esc(dir.cuando))}
+          ${dato('Dónde queda', esc(dir.queda))}
+          ${dato('Qué vuelve', esc(dir.vuelve))}</dl>`;
+      if (caj.dataset.html !== html) { caj.dataset.html = html; caj.innerHTML = html; }
+      return;
+    }
     if (!c) { caj.innerHTML = ''; caj.dataset.html = ''; return; }
     const [nombre, cada] = SCRIPTS[c.script], h = salud(c.script), link = linkPlanilla(c);
     const cuando = f => { const ms = msDe(f), e = estado[clave(f)] || {}; return ejemplo ? 'hace 6 min (ejemplo)' : ms ? `${haceCuanto(ms)} · ${fechaLarga.format(ms)}` : e.error ? 'tu usuario no puede ver esta fecha' : 'sin fecha todavía'; };
-    const dato = (t, v, pie = '') => `<div><dt>${t}</dt><dd>${v}${pie ? `<small>${pie}</small>` : ''}</dd></div>`;
     const html = `<div class="fl-det-cab"><h2>${esc(c.planilla)}</h2>
         ${link ? `<a class="fl-btn" href="${esc(link)}" target="_blank" rel="noopener">Abrir la planilla ↗</a>` : ''}
         ${puede(permisoDeSeccion(c.seccion)) ? `<a class="fl-btn" href="#/sup/${c.seccion}">Ver ${esc(c.pantalla)}</a>` : ''}
         <button type="button" class="fl-btn" data-fl="cerrar">Cerrar</button></div>
-      <dl>${dato('Qué se lee', esc(c.lee))}
+      <dl>${dato('Qué se lee', esc(c.lee), esc(c.nota || ''))}
         ${dato('Script que la lleva', `<code>${nombre}</code> ${cada}`, esc(h.texto))}
         ${dato('Dónde queda en Firebase', `<code>${esc(c.queda)}</code>`)}
         ${dato('Último dato que llegó', esc(cuando(c.ida)))}

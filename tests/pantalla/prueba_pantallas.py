@@ -36,6 +36,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 SIM = RAIZ / 'tests' / 'pantalla' / 'simulador'
 DUENO = {'uid': 'u-angelsridi27@gmail.com', 'email': 'angelsridi27@gmail.com'}
 # Hosts reales que el portal nunca debe tocar durante una prueba
+CAPTURA = os.environ.get('CAPTURA_FLUJO')
 PROHIBIDOS = ('gstatic.com', 'googleapis.com', 'firebaseio.com', 'script.google.com', 'firebaseapp.com')
 CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
                'daily': {'time': ['2026-12-14', '2026-12-15'], 'weather_code': [2, 95],
@@ -498,6 +499,17 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertFalse(p.is_visible('[data-fl-detalle]'))
         p.keyboard.press('Enter')
         self.assertTrue(p.is_visible('[data-fl-detalle]'))
+        # Lo que va directo al portal, sin Firebase
+        p.click('[data-planilla="9"]')
+        det = p.inner_text('[data-fl-detalle]')
+        self.assertIn('Tablero Licencias - Scripts', det)
+        self.assertIn('Ver Ubicación de cuadrillas', det)
+        self.assertEqual(p.locator('.fl-linea.elegido').count(), 3)
+        p.click('[data-planilla="11"]')
+        self.assertEqual(p.locator('.fl-linea.elegido').count(), 1)
+        self.assertEqual(p.locator('[data-destino="2"].elegido').count(), 1)
+        if CAPTURA:
+            p.locator('.flujo').screenshot(path=CAPTURA)
         p.click('[data-fl=pausa]')
         self.assertEqual(p.locator('.flujo.pausado').count(), 1)
         self.assertEqual(p.locator('[data-fl=ejemplo]').count(), 0, 'el ejemplo es solo del portal de prueba')

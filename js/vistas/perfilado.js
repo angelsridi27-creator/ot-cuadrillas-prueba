@@ -3,7 +3,7 @@
 // y portal/perfilado_<línea> (piquetes con sus lecturas). Solo lectura. Las lecturas son adimensionales.
 // Permiso "perfilado" (se habilita uno por uno; el administrador lo ve siempre).
 import * as db from '../db.js';
-import { ladosPerfilado, resumenPerfilado, fechaHoraAR, compararPiquetes, PERFILADO_COLORES } from '../logica.js';
+import { ladosPerfilado, resumenPerfilado, fechaHoraAR, compararPiquetes } from '../logica.js';
 import { S, esc } from '../nucleo.js';
 import { panelMain, kpiFijo } from './gestion.js';
 
@@ -88,101 +88,131 @@ function vistaLineas(st, lineas) {
 /** @param {ReturnType<typeof estado>} st */
 function vistaLinea(st) {
   const doc = st.lineas[st.idLinea];
-  const volver = '<a class="btn btn-secundario btn-chico" href="#/sup/perfilado">← Todas las líneas</a>';
+  const volver = '<a class="btn btn-secundario btn-chico perf-volver" href="#/sup/perfilado">← Todas las líneas</a>';
   if (doc === undefined) return `${volver}<p class="nota">Cargando la línea…</p>`;
   if (doc === null) return `${volver}<div class="vacio"><strong>No hay resultados para esta línea</strong><span>Puede que se hayan anulado sus perfilados.</span></div>`;
   const regs = (doc.registros || []).slice().sort((a, b) => compararPiquetes(a.piquete, b.piquete));
+  const sel = regs.find(r => r.id === st.abierto) || regs[0];
+  // Misma escala en toda la línea, para poder comparar un piquete con otro
+  const max = escala(Math.max(0, ...regs.map(r => resumenPerfilado(r).maximo || 0)));
   return `
+    <div class="fila-esp"><h2 class="sub-portal">${esc(doc.linea)}</h2>${volver}</div>
+    <div class="perf-piquetes" role="group" aria-label="Elegir piquete"><b>Piquete</b>${regs.map(r =>
+      `<button type="button" data-perf-piq="${esc(r.id)}" aria-pressed="${r === sel}">${esc(r.piquete)}</button>`).join('')}</div>
+    ${sel ? detalle(sel, max) : ''}
     <section class="tarjeta">
-      <div class="fila-esp"><div><h2 class="sub-portal">${esc(doc.linea)}</h2>
-        <span class="chico gris">${regs.length} piquete${regs.length === 1 ? '' : 's'} perfilado${regs.length === 1 ? '' : 's'} · tocá uno para ver sus lecturas</span></div>${volver}</div>
+      <h2 class="sub-portal">Todos los piquetes</h2>
       <div class="tabla-caja"><table class="tabla">
         <thead><tr><th>Piquete</th><th>Fecha</th><th>Cadena</th><th class="num">Aisl.</th><th class="num">Lecturas</th><th class="num">Mín.</th><th class="num">Máx.</th><th>Perfilador</th><th>Observaciones</th></tr></thead>
-        <tbody>${regs.map(r => filaPiquete(r, st.abierto === r.id)).join('')}</tbody>
+        <tbody>${regs.map(filaPiquete).join('')}</tbody>
       </table></div>
     </section>`;
 }
 
-/** @param {RegPerfilado} r @param {boolean} abierto */
-function filaPiquete(r, abierto) {
-  const res = resumenPerfilado(r);
-  const num = v => (v === null ? '—' : String(v));
-  return `<tr class="fila-click${abierto ? ' fila-sel' : ''}" data-perf-piq="${esc(r.id)}" tabindex="0" aria-expanded="${abierto}">
-      <td><strong>${esc(r.piquete)}</strong></td><td class="mono">${esc(fechaHoraAR(r.fecha))}</td>
-      <td>${esc(cap(r.tipo))}</td><td class="num">${r.cant || '—'}</td>
-      <td class="num">${res.lecturas || '<span class="gris">sin lecturas</span>'}</td><td class="num">${num(res.minimo)}</td><td class="num">${num(res.maximo)}</td>
-      <td>${esc(r.perfilador)}</td><td>${esc(r.obs) || '<span class="gris">—</span>'}</td></tr>
-    ${abierto ? `<tr class="perf-detalle"><td colspan="9">${detalle(r)}</td></tr>` : ''}`;
-}
+const coma = (/** @type {number|null} */ v) => (v === null ? '—' : String(v).replace('.', ','));
 
 /** @param {RegPerfilado} r */
-function detalle(r) {
-  const lados = ladosPerfilado(r);
-  const datos = [
-    ['División', r.division], ['Jefe', r.responsable], ['Cargó', r.usuario],
-    ['Ubicación', r.lat !== null && r.lng !== null && isFinite(Number(r.lat)) ? `<a href="https://www.google.com/maps?q=${Number(r.lat)},${Number(r.lng)}" target="_blank" rel="noopener">Ver en el mapa ↗</a>` : '']
-  ].filter(d => d[1]);
-  return `<div class="perf-det">
-      <div class="perf-datos">${datos.map(([k, v]) => `<span><b>${k}:</b> ${k === 'Ubicación' ? v : esc(v)}</span>`).join('')}</div>
-      ${r.obs ? `<p class="perf-obs"><b>Observaciones:</b> ${esc(r.obs)}</p>` : ''}
-      ${lados.length ? `<div class="perf-lados">${lados.map(l => ladoHtml(r, l)).join('')}</div>`
-        : '<p class="nota">Este piquete no tiene lecturas cargadas.</p>'}
-    </div>`;
+function filaPiquete(r) {
+  const res = resumenPerfilado(r);
+  return `<tr><td><strong>${esc(r.piquete)}</strong></td><td class="mono">${esc(fechaHoraAR(r.fecha))}</td>
+      <td>${esc(cap(r.tipo))}</td><td class="num">${r.cant || '—'}</td>
+      <td class="num">${res.lecturas || '<span class="gris">sin lecturas</span>'}</td><td class="num">${coma(res.minimo)}</td><td class="num">${coma(res.maximo)}</td>
+      <td>${esc(r.perfilador)}</td><td>${esc(r.obs) || '<span class="gris">—</span>'}</td></tr>`;
 }
 
-/** @param {RegPerfilado} r @param {ReturnType<typeof ladosPerfilado>[number]} l */
-function ladoHtml(r, l) {
+/** El piquete elegido: sus datos, las cadenas dibujadas y las curvas de cada lado. */
+/** @param {RegPerfilado} r @param {number} max */
+function detalle(r, max) {
+  const lados = ladosPerfilado(r);
+  const datos = [r.cant ? `${r.cant} aisladores por cadena` : '', r.perfilador && 'Perfilador ' + r.perfilador, r.division, r.responsable && 'Jefe: ' + r.responsable, r.usuario && r.usuario !== 'migracion' && 'Cargó: ' + r.usuario].filter(Boolean);
+  const gps = typeof r.lat === 'number' && typeof r.lng === 'number';
+  const ceros = Object.values(r.lect || {}).some(c => c.includes(0));
+  const faltan = lados.some(l => l.cols.some(c => r.lect[c.key].some(v => typeof v !== 'number')));
+  return `<section class="perf-det">
+      <div class="perf-datos"><h2 class="sub-portal">Piquete ${esc(r.piquete)} · ${esc(cap(r.tipo))}</h2>
+        ${datos.map(d => `<span>${esc(d)}</span>`).join('')}<span class="mono">${esc(fechaHoraAR(r.fecha))}</span>
+        ${gps ? `<a href="https://www.google.com/maps?q=${Number(r.lat)},${Number(r.lng)}" target="_blank" rel="noopener">Ver en el mapa ↗</a>` : ''}</div>
+      ${r.obs ? `<p class="perf-obs"><b>Observaciones:</b> ${esc(r.obs)}</p>` : ''}
+      ${lados.length ? `<div class="perf-lados">${lados.map(l => ladoHtml(r, l, max)).join('')}</div>
+      <div class="perf-leyenda"><span>0 <i class="perf-escala"></i> ${coma(max)}</span>
+        ${ceros ? '<span><i class="perf-muestra cero"></i>Lectura en 0</span>' : ''}${faltan ? '<span><i class="perf-muestra falta"></i>Sin lectura</span>' : ''}
+        <span>Arriba, la cruceta. Abajo, el conductor (aislador 1).</span></div>`
+        : '<p class="nota">Este piquete no tiene lecturas cargadas.</p>'}
+    </section>`;
+}
+
+/** @param {RegPerfilado} r @param {ReturnType<typeof ladosPerfilado>[number]} l @param {number} max */
+function ladoHtml(r, l, max) {
   const cant = r.cant || Math.max(...l.cols.map(c => (r.lect[c.key] || []).length));
+  const conInt = l.cols.some(c => c.cara === 'INT');
+  const unico = r.modo === 'SS';
+  const nombre = c => 'Fase ' + c.fase.slice(1) + (conInt ? (c.cara === 'EXT' ? ' ext' : ' int') : '');
+  return `<article class="tarjeta perf-lado${unico ? ' perf-unico' : ''}">
+      <h3>${unico ? 'Cadena' : 'Lado ' + l.lado + (l.nombre ? ' · ' + esc(l.nombre) : '')}</h3>
+      <div class="perf-cadenas">${l.cols.map(c => cadena(r.lect[c.key] || [], cant, max, nombre(c))).join('')}</div>
+      <div class="perf-curvas"><div class="perf-refs">${l.cols.map(c => `<span><svg width="28" height="14" viewBox="0 0 28 14" aria-hidden="true"><line x1="0" x2="28" y1="7" y2="7" class="perf-s-${c.fase}" ${c.cara === 'INT' ? 'stroke-dasharray="5 3"' : ''}></line>${marca(c.fase, 14, 7)}</svg>${nombre(c)}</span>`).join('')}</div>
+      ${grafico(r, l, cant, max)}</div>
+    </article>`;
+}
+
+/** Una cadena dibujada, de la cruceta (arriba) al conductor (abajo). */
+/** @param {(number|null)[]} lect @param {number} cant @param {number} max @param {string} nombre */
+function cadena(lect, cant, max, nombre) {
   const filas = [];
   for (let n = cant; n >= 1; n--) {
-    filas.push(`<tr><td class="num"><b>${n}</b></td>${l.cols.map(c => {
-      const v = (r.lect[c.key] || [])[n - 1];
-      return `<td class="num mono">${typeof v === 'number' ? v : '<span class="gris">·</span>'}</td>`;
-    }).join('')}</tr>`);
+    const v = lect[n - 1], hay = typeof v === 'number';
+    filas.push(`<div class="perf-ais${!hay ? ' falta' : v === 0 ? ' cero' : ''}" style="--t:${hay ? Math.round((v / max) * 100) : 0}%" title="Aislador ${n}">
+        <svg width="78" height="45" viewBox="0 0 108 62" aria-hidden="true"><rect x="45" y="0" width="18" height="15" rx="3" class="perf-metal"></rect><rect x="51" y="44" width="6" height="18" class="perf-metal"></rect>
+        <path class="perf-vidrio" d="M42 15 C30 17 14 23 5 30 Q3 33 7 34 Q12 36 17 36 Q19 41 24 41 Q29 41 30 36 Q35 35.5 39 36 Q41 44 54 44.5 Q67 44 69 36 Q73 35.5 78 36 Q79 41 84 41 Q89 41 91 36 Q96 36 101 34 Q105 33 103 30 C94 23 78 17 66 15 Z"></path></svg>
+        <span class="mono"><span class="sr-perf">Aislador ${n}: </span>${hay ? coma(v) : '—'}</span></div>`);
   }
-  return `<div class="perf-lado">
-      <h3>Lado ${l.lado}${l.nombre ? ' · ' + esc(l.nombre) : ''}</h3>
-      <div class="tabla-caja"><table class="tabla perf-tabla">
-        <thead><tr><th class="num">Aisl.</th>${l.cols.map(c => `<th class="num"><span class="perf-punto" style="--c:${PERFILADO_COLORES[c.fase]}"></span>${esc(c.nombre)}</th>`).join('')}</tr></thead>
-        <tbody>${filas.join('')}</tbody></table></div>
-      ${grafico(r, l, cant)}
-      <p class="chico gris">Aislador 1 = el más cercano al conductor.</p>
-    </div>`;
+  return `<div class="perf-cadena"><b>${nombre}</b><i class="perf-cruceta"></i>${filas.join('')}<i class="perf-conductor"></i></div>`;
 }
 
-/** Curvas del lado: una línea por fase y cara (ext llena, int punteada). */
-/** @param {RegPerfilado} r @param {ReturnType<typeof ladosPerfilado>[number]} l @param {number} cant */
-function grafico(r, l, cant) {
-  const W = 360, H = 190, izq = 34, der = 10, arr = 12, abj = 30;
-  const vals = l.cols.flatMap(c => (r.lect[c.key] || []).filter(v => typeof v === 'number'));
-  const max = escala(Math.max(...vals, 0));
-  const X = n => izq + (cant <= 1 ? (W - izq - der) / 2 : (n - 1) * (W - izq - der) / (cant - 1));
+/** Marca de cada fase: círculo, cuadrado o triángulo (no depende solo del color). */
+/** @param {string} fase @param {number} x @param {number} y */
+function marca(fase, x, y) {
+  const c = `class="perf-m-${fase}"`;
+  return fase === 'F1' ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" ${c}></circle>`
+    : fase === 'F2' ? `<rect x="${(x - 3.6).toFixed(1)}" y="${(y - 3.6).toFixed(1)}" width="7.2" height="7.2" ${c}></rect>`
+      : `<path d="M${x.toFixed(1)} ${(y - 5).toFixed(1)} l4.8 8.6 h-9.6 Z" ${c}></path>`;
+}
+
+/** Curvas del lado: una por fase y cara (la interna, punteada). */
+/** @param {RegPerfilado} r @param {ReturnType<typeof ladosPerfilado>[number]} l @param {number} cant @param {number} max */
+function grafico(r, l, cant, max) {
+  const W = 420, H = 210, izq = 32, der = 8, arr = 12, abj = 38, aire = 14;
+  const X = n => izq + aire + (cant <= 1 ? (W - izq - der) / 2 - aire : ((n - 1) * (W - izq - der - aire * 2)) / (cant - 1));
   const Y = v => H - abj - (v / max) * (H - abj - arr);
   const grilla = [0, 1, 2, 3, 4].map(i => {
     const v = (max * i) / 4, y = Y(v).toFixed(1);
-    return `<line x1="${izq}" x2="${W - der}" y1="${y}" y2="${y}" class="perf-grilla"></line><text x="${izq - 6}" y="${y}" text-anchor="end" dominant-baseline="middle">${Math.round(v * 100) / 100}</text>`;
+    return `<line x1="${izq}" x2="${W - der}" y1="${y}" y2="${y}" class="perf-grilla"></line><text x="${izq - 7}" y="${y}" text-anchor="end" dominant-baseline="middle">${coma(Math.round(v * 100) / 100)}</text>`;
   }).join('');
-  const ejeX = Array.from({ length: cant }, (_, i) => `<text x="${X(i + 1).toFixed(1)}" y="${H - abj + 14}" text-anchor="middle">${i + 1}</text>`).join('');
+  const ejeX = Array.from({ length: cant }, (_, i) => `<text x="${X(i + 1).toFixed(1)}" y="${H - abj + 16}" text-anchor="middle">${i + 1}</text>`).join('');
   const series = l.cols.map(c => {
-    const pts = (r.lect[c.key] || []).map((v, i) => (typeof v === 'number' ? [X(i + 1), Y(v)] : null)).filter(Boolean);
-    const col = PERFILADO_COLORES[c.fase];
-    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
-    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" ${c.cara === 'INT' ? 'stroke-dasharray="6 4"' : ''}></path>` +
-      pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="${col}"></circle>`).join('');
+    const corre = (Number(c.fase.slice(1)) - 2) * 4;   // apenas corridas, para que dos fases iguales no se tapen
+    let d = '', antes = false, puntos = '';
+    (r.lect[c.key] || []).forEach((v, i) => {
+      if (typeof v !== 'number') { antes = false; return; }   // sin lectura: la curva se corta
+      d += `${antes ? 'L' : 'M'}${(X(i + 1) + corre).toFixed(1)} ${Y(v).toFixed(1)} `; antes = true;
+      puntos += marca(c.fase, X(i + 1) + corre, Y(v));
+    });
+    return `<path d="${d.trim()}" fill="none" stroke-linejoin="round" class="perf-s-${c.fase}" ${c.cara === 'INT' ? 'stroke-dasharray="6 4"' : ''}></path>${puntos}`;
   }).join('');
   return `<svg class="perf-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Curvas del lado ${l.lado}: lectura de cada aislador por fase">
-      ${grilla}${ejeX}<text x="${(izq + W - der) / 2}" y="${H - 2}" text-anchor="middle">Aislador N° (desde el conductor)</text>${series}</svg>`;
+      ${grilla}${ejeX}<text x="${(izq + W - der) / 2}" y="${H - 5}" text-anchor="middle">Aislador (el 1 es el más cercano al conductor)</text>${series}</svg>`;
 }
 
+/** Tope del eje: cuatro divisiones de un paso redondo (1, 1,5, 2, 2,5 o 5). */
 /** @param {number} max */
 function escala(max) {
-  if (!(max > 0)) return 5;
-  const paso = Math.pow(10, Math.floor(Math.log10(max)));
-  const m = Math.ceil((max * 1.15) / paso) * paso;
-  return m <= max ? m + paso : m;
+  if (!(max > 0)) return 4;
+  const base = Math.pow(10, Math.floor(Math.log10(max / 4)));
+  const paso = [1, 1.5, 2, 2.5, 5, 10].map(x => x * base).find(x => x * 4 >= max - 1e-9) || 10 * base;
+  return Math.round(paso * 4 * 1e6) / 1e6;
 }
 
-const cap = (/** @type {string} */ s) => String(s || '').toLowerCase().replace(/^./, c => c.toUpperCase());
+const cap = (/** @type {string} */ s) => String(s || '').toLowerCase().replace(/\b(suspensi|retenci)on\b/g, '$1ón').replace(/^./, c => c.toUpperCase());
 
 function conectar() {
   const st = estado();
@@ -201,10 +231,11 @@ function conectar() {
     fila.onclick = e => { if (!/** @type {HTMLElement} */ (e.target).closest('a')) ir(); };
     fila.onkeydown = e => { if (e.key === 'Enter') ir(); };
   });
-  main.querySelectorAll('[data-perf-piq]').forEach(tr => {
-    const fila = /** @type {HTMLElement} */ (tr);
-    const alternar = () => { const id = fila.dataset.perfPiq || ''; st.abierto = st.abierto === id ? '' : id; pintar(); };
-    fila.onclick = alternar;
-    fila.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } };
+  main.querySelectorAll('[data-perf-piq]').forEach(x => {
+    const boton = /** @type {HTMLElement} */ (x);
+    boton.onclick = () => {
+      st.abierto = boton.dataset.perfPiq || ''; pintar();
+      const b = /** @type {HTMLElement|null} */ (document.querySelector('.perf-piquetes [aria-pressed=true]')); if (b) b.focus();
+    };
   });
 }

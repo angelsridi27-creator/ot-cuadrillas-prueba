@@ -1080,7 +1080,6 @@ export function cuadrillasHoy(d) {
 /** Fases y caras en el orden de la planilla oficial. Las lecturas del perfilador son adimensionales. */
 export const PERFILADO_FASES = ['F1', 'F2', 'F3'];
 export const PERFILADO_CARAS = ['EXT', 'INT'];
-export const PERFILADO_COLORES = { F1: '#1F77B4', F2: '#D9480F', F3: '#2B8A3E' };
 
 /**
  * Columnas con lecturas de un perfilado, agrupadas por lado (A y B), en orden F1 ext, F1 int, F2 ext…

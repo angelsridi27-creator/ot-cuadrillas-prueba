@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.53.0', fecha: '2026-12-23', nombre: 'Perfilado con las cadenas dibujadas', cambios: [
+    { para: 'admin', txt: 'Perfilado de aisladores: se elige el piquete arriba y se ven sus cadenas dibujadas, con la lectura al lado de cada aislador y el color según el valor, y debajo las curvas de las tres fases. Marca las lecturas en 0 y los aisladores sin lectura.' }
+  ] },
   { version: '1.52.0', fecha: '2026-12-23', nombre: 'Resultados del perfilado de aisladores', cambios: [
     { para: 'admin', txt: 'Sección nueva "Perfilado de aisladores": el último perfilado de cada piquete que llega de la app de perfilado, por línea. Tocando un piquete se ven sus lecturas por lado y fase y las curvas.' },
     { para: 'admin', txt: 'Permisos → Otros: "Resultados del perfilado de aisladores". Por defecto nadie la ve salvo el administrador; se habilita por persona.' }

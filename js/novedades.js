@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.50.0', fecha: '2026-12-23', nombre: 'App de perfilado en los permisos', cambios: [
+    { para: 'admin', txt: 'Permisos → Otros: "App de perfilado". Por defecto nadie la ve salvo el administrador (ni el acceso del menú ni la columna Perfilado de Usuarios); se habilita por persona desde Permisos.' }
+  ] },
   { version: '1.49.0', fecha: '2026-12-23', nombre: 'App de perfilado con los usuarios del portal', cambios: [
     { para: 'sup', txt: 'Usuarios: columna nueva "Perfilado". La app de perfilado de aisladores ahora se usa con el mismo usuario y contraseña del portal; acá se habilita o se saca el acceso a cada uno, y las contraseñas se cambian como siempre con "Contraseña".' },
     { para: 'sup', txt: 'Quien tiene la app de perfilado habilitada ve el acceso "App de perfilado" en el menú.' }

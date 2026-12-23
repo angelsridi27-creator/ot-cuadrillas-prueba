@@ -153,7 +153,7 @@ function vistaSupervisor(seccion, id = '') {
           <div class="menu-items">${g.items.map(enlace).join('')}</div>
         </details>`)).join('')}
       ${puede('appPoda') ? `<a href="${URL_APP_PODA}" target="_blank" rel="noopener">${ic('poda')}<span>App de poda ↗</span></a>` : ''}
-      ${esDueno() || (S.perfil && S.perfil.perfilado === true) ? `<a href="${URL_APP_PERFILADO}" target="_blank" rel="noopener">${ic('perfilado')}<span>App de perfilado ↗</span></a>` : ''}
+      ${puede('appPerfilado') ? `<a href="${URL_APP_PERFILADO}" target="_blank" rel="noopener">${ic('perfilado')}<span>App de perfilado ↗</span></a>` : ''}
       ${puede('licencias') ? `<a href="${URL_TABLERO_LICENCIAS}" target="_blank" rel="noopener">${ic('licencias')}<span>Tablero de licencias ↗</span></a>` : ''}
       <div class="nav-usuario">
         <span class="nav-avatar" aria-hidden="true">${esc(iniciales)}</span>

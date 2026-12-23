@@ -158,6 +158,12 @@ describe('Permisos', () => {
     // Cargar licencias y francos: por ahora solo el administrador, aunque se lo hayan habilitado a alguien
     assert.equal(L.puedeVer({ permisos: { habilitados: ['francosCargar'] } }, 'francosCargar', false), false);
   });
+  test('app de perfilado: oculta salvo para el administrador o quien la tenga habilitada', () => {
+    assert.equal(L.puedeVer({}, 'appPerfilado', false), false);
+    assert.equal(L.puedeVer({ perfilado: true }, 'appPerfilado', false), false);
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['appPerfilado'] } }, 'appPerfilado', false), true);
+    assert.equal(L.puedeVer({}, 'appPerfilado', true), true);
+  });
   test('el administrador ve todo', () => {
     assert.equal(L.puedeVer({ permisos: { ocultos: ['inventario'] } }, 'inventario', true), true);
     assert.equal(L.puedeVer({}, 'remitos', true), true);

@@ -170,6 +170,7 @@ async function supUsuarios() {
   try { S.usuarios = await db.listarUsuarios(); } catch (e) { panelMain(`<p class="error">${esc(e.message)}</p>`); return; }
   S.empresasPoda = await db.empresasPoda();
   const cuadrillas = [...new Set(S.usuarios.map(u => u.cuadrilla).filter(Boolean))];
+  const verPerf = puede('appPerfilado');
   panelMain(`
     <div class="panel-cab"><div><h1>Usuarios</h1><p class="gris">Quién puede entrar al portal y a la app de cuadrillas, con qué rol y en qué cuadrilla.</p></div></div>
     <div class="kpis-portal">
@@ -177,19 +178,19 @@ async function supUsuarios() {
       ${kpiFijo('Operarios', S.usuarios.filter(u => !['supervisor', 'inspector', 'empresa'].includes(u.rol) && u.activo !== false).length, '#1F5FA8', cuadrillas.length + ' cuadrilla' + (cuadrillas.length === 1 ? '' : 's'))}
       ${kpiFijo('Inspectores de poda', S.usuarios.filter(u => u.rol === 'inspector' && u.activo !== false).length, '#8A5300')}
       ${kpiFijo('Empresas privadas', S.usuarios.filter(u => u.rol === 'empresa' && u.activo !== false).length, '#6A1B9A', 'solo consulta en la app de poda')}
-      ${kpiFijo('App de perfilado', S.usuarios.filter(u => u.perfilado === true && u.rol !== 'empresa' && u.activo !== false).length, '#1D4ED8', 'habilitados')}
+      ${!verPerf ? '' : kpiFijo('App de perfilado', S.usuarios.filter(u => u.perfilado === true && u.rol !== 'empresa' && u.activo !== false).length, '#1D4ED8', 'habilitados')}
       ${kpiFijo('Desactivados', S.usuarios.filter(u => u.activo === false).length, '#53625C')}
     </div>
     <div class="dos-col">
       <section class="tarjeta ancha">
         ${S.usuarios.length ? `<div class="tabla-caja"><table class="tabla">
-          <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Cuadrilla</th><th title="Puede entrar a la app de perfilado de aisladores con este usuario y contraseña">Perfilado</th><th>Acciones</th></tr></thead>
+          <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Cuadrilla</th>${verPerf ? '<th title="Puede entrar a la app de perfilado de aisladores con este usuario y contraseña">Perfilado</th>' : ''}<th>Acciones</th></tr></thead>
           <tbody>${S.usuarios.map(u => {
             const admin = esCuentaAdmin(u), yo = u.id === S.user.uid;
             return `<tr class="${u.activo === false ? 'fila-inactiva' : ''}">
             <td class="negrita">${esc(u.nombre)}${u.activo === false ? ' <span class="chico gris">(desactivado)</span>' : ''}${u.rol === 'supervisor' && !admin && permisosLimitados(u) ? ' <span class="etiqueta-limitado">Acceso limitado</span>' : ''}</td><td class="mono">${esc(u.usuario)}</td>
             <td>${u.rol === 'supervisor' ? 'Supervisor' : u.rol === 'inspector' ? 'Inspector de poda' : u.rol === 'empresa' ? 'Empresa privada' : 'Operario'}</td><td>${esc(u.rol === 'empresa' ? u.empresa : u.cuadrilla)}</td>
-            <td>${celdaPerfilado(u, admin)}</td>
+            ${verPerf ? `<td>${celdaPerfilado(u, admin)}</td>` : ''}
             <td><div class="acciones-usr">${admin ? '<span class="chico gris">Administrador</span>' : `
               <button class="btn btn-chico" data-accion="activo" data-uid="${esc(u.id)}" data-valor="${u.activo === false ? '1' : '0'}">${u.activo === false ? 'Reactivar' : 'Desactivar'}</button>
               <button class="btn btn-chico" data-accion="usr-clave" data-uid="${esc(u.id)}">Contraseña</button>
@@ -213,7 +214,7 @@ async function supUsuarios() {
         <button class="btn btn-primario btn-grande" type="submit">Crear usuario</button>
         <p class="nota">Una empresa privada entra a la app de poda y ve solo sus vanos (estado, fecha y avance), sin poder cambiar nada. Se crea un usuario por empresa.</p>
         <p class="nota">El operario ingresa con el usuario y la contraseña. Anotáselos: la contraseña no se puede volver a ver (si se la olvida, le ponés una nueva con "Contraseña").</p>
-        <p class="nota">La <a href="${URL_APP_PERFILADO}" target="_blank" rel="noopener">app de perfilado</a> usa el mismo usuario y contraseña. Para que alguien la use, tocá "No" en la columna Perfilado (pasa a "Habilitado"); se aplica en minutos.</p>
+        ${!verPerf ? '' : `<p class="nota">La <a href="${URL_APP_PERFILADO}" target="_blank" rel="noopener">app de perfilado</a> usa el mismo usuario y contraseña. Para que alguien la use, tocá "No" en la columna Perfilado (pasa a "Habilitado"); se aplica en minutos.</p>`}
       </form>
     </div>`);
 }

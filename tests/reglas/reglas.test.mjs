@@ -6,7 +6,7 @@
 import { describe, test, before, after } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 
 const DUENO = 'angelsridi27@gmail.com';
 let env;
@@ -59,6 +59,11 @@ before(async () => {
       'config/general': { colores: ['#000'] },
       'inv/panol': { stock: [] },
       'portal/termografia': { activos: [] },
+      'portal/perfilado': { lineas: [] },
+      'portal/perfilado_LAT_1': { linea: 'LAT 1', registros: [] },
+      'usuarios/supPerfilado': { nombre: 'Sup Perf', rol: 'supervisor', activo: true, permisos: { habilitados: ['perfilado'] } },
+      'usuarios/supPerfBaja': { nombre: 'Sup Baja', rol: 'supervisor', activo: false, permisos: { habilitados: ['perfilado'] } },
+      'usuarios/opPerfilado': { nombre: 'Op Perf', rol: 'operario', cuadrilla: 'X', activo: true, perfilado: true, permisos: { habilitados: ['perfilado'] } },
       'tecnico/estado': { disparadores: [] },
       'errores/e1': { uid: 'op1', mensaje: 'x' },
       'conexiones/op1': { version: '1.0.0' },
@@ -393,5 +398,23 @@ describe('Maquetas 3D (v20)', () => {
     await assertSucceeds(setDoc(doc(dueno, 'maquetas_archivos/m1__v001__0'), pedazo));
     await assertFails(setDoc(doc(dueno, 'maquetas_archivos/m1__v002__0'), { ...pedazo, data: 'x'.repeat(700001) }));
     await assertSucceeds(deleteDoc(doc(dueno, 'maquetas_archivos/m1__v001__0')));
+  });
+});
+
+describe('Resultados del perfilado (v21)', () => {
+  const rutas = ['portal/perfilado', 'portal/perfilado_LAT_1'];
+  test('los lee el administrador o el supervisor que los tenga habilitados; nadie más', async () => {
+    for (const r of rutas) {
+      await assertSucceeds(getDoc(doc(dueno, r)));
+      await assertSucceeds(getDoc(doc(como('supPerfilado'), r)));
+      for (const u of [supTodo, como('supPerfBaja'), como('opPerfilado'), op1, insp, como('emp1'), sinPerfil, anonimo]) await assertFails(getDoc(doc(u, r)), r);
+    }
+  });
+  test('el resto de portal/ sigue igual y nadie escribe desde el portal', async () => {
+    await assertSucceeds(getDoc(doc(supTodo, 'portal/termografia')));
+    await assertSucceeds(getDoc(doc(como('supPerfilado'), 'portal/termografia')));
+    await assertFails(getDoc(doc(op1, 'portal/termografia')));
+    await assertSucceeds(getDocs(collection(dueno, 'portal')));
+    for (const u of [dueno, como('supPerfilado')]) await assertFails(setDoc(doc(u, 'portal/perfilado'), { lineas: [1] }));
   });
 });

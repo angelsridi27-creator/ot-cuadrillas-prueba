@@ -5,6 +5,8 @@ rules_version = '2';
 // Se pegan en Firebase: Firestore Database > Reglas > Publicar.
 //
 // Versión 9 (Portal 1.15.0): herramientas, pañol y remitos históricos (inv, inv_hist, remitos_hist).
+// Versión 21 (Portal 1.57.0): los resultados del perfilado de aisladores (portal/perfilado y portal/perfilado_<línea>)
+//   los lee solo quien tenga habilitado "Resultados del perfilado" (uno por uno). El resto de portal/ queda igual.
 // Versión 20 (Portal 1.57.0): maquetas 3D de las estaciones y sus fotos de inspección (maquetas, maquetas_archivos).
 //   Las ve quien tenga habilitado "Maquetas 3D" (uno por uno; por ahora solo el administrador). Las carga y las borra el administrador.
 // Versión 19 (Poda 1.9.0 / Portal 1.48.0): rol "empresa" (empresa privada de poda, solo consulta). Lee solo
@@ -251,8 +253,11 @@ service cloud.firestore {
 
     // Portal (v7): termografía, vehículos y piquetes. Los escribe solo el Apps Script
     // (PortalDatos.gs, con la cuenta dueña del proyecto); los supervisores solo leen.
+    // Los resultados del perfilado (v21) los escribe Portal.gs, de la planilla App_Perfilado_v3, y se habilitan uno por uno.
     match /portal/{doc} {
-      allow read: if esSupervisor();
+      allow read: if esDueno()
+        || (doc.matches('perfilado.*') && habilitado('perfilado'))
+        || (!doc.matches('perfilado.*') && esSupervisor());
       allow write: if false;
     }
     match /termo_hist/{id} {

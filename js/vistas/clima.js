@@ -1,6 +1,7 @@
 // Clima sobre las líneas (desde 1.43.0): mapa animado de la provincia con el pronóstico de Open-Meteo y las
 // líneas arriba. El pronóstico se pide desde el navegador y se guarda 3 horas en el equipo, para no pasarse
 // del límite gratuito; nada queda en Firebase. Muestra datos, sin recomendaciones de trabajo.
+// Los rayos (js/rayos.js) son lo único medido: se ven con la barra en la hora actual.
 // Permiso "clima": nadie lo tiene por defecto, salvo el administrador.
 import * as db from '../db.js';
 import { S, esc, puede } from '../nucleo.js';
@@ -8,6 +9,8 @@ import { cuadrillasHoy } from '../logica.js';
 import { cargarRecursos } from '../mapa.js';
 import { indiceLineas } from '../lineas-mapa.js';
 import { CAPAS, HORAS, LEJOS, RAFAGA_FUERTE, climaDeLinea, colorDe, leerClima, loQueViene, muestrasDe, nombreCorto, pasoActual, urlClima, valorCampo, valorEn } from '../clima.js';
+import { CERCA_KM, VENTANA_MS, resumenPorLinea, seguirRayos } from '../rayos.js';
+import { haceCuanto } from './actualizado.js';
 import { panelMain } from './gestion.js';
 
 const CLAVE = 'climaProvincia', CADA_MS = 3 * 3600000;
@@ -18,6 +21,7 @@ const TZ = 'America/Argentina/Cordoba';
 const fDia = new Intl.DateTimeFormat('es-AR', { timeZone: TZ, weekday: 'short', day: 'numeric' });
 const fHora = new Intl.DateTimeFormat('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
 const dia = s => fDia.format(new Date(s * 1000)).replace(/[.,]/g, '').replace(/^./, c => c.toUpperCase());
+const horaSeg = ms => new Intl.DateTimeFormat('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(ms));
 const hora = s => fHora.format(new Date(s * 1000)).replace(/^24/, '00');
 /** @param {import('../clima.js').Capa} capa */
 const conUnidad = (capa, v) => capa === 'tor' ? (v ? 'Sí' : 'No') : String(v).replace('.', ',') + CAPAS[capa].unidad;
@@ -25,10 +29,18 @@ const conUnidad = (capa, v) => capa === 'tor' ? (v ? 'Sí' : 'No') : String(v).r
 /** @type {{d: import('../clima.js').Clima|null, en: number, aviso: string}} */
 const pron = { d: null, en: 0, aviso: '' };
 
+const CLAVE_RAYOS = 'climaRayos';
+/** Lo último que eligió; si nunca eligió, prendidos en la computadora y apagados en el celular (gastan unos 65 MB por hora) */
+function rayosPrendidos() {
+  try { const g = localStorage.getItem(CLAVE_RAYOS); if (g) return g === '1'; } catch (_) { /* lo de siempre */ }
+  const red = /** @type {any} */ (navigator).connection;
+  return innerWidth > 900 && !(red && (red.saveData || red.type === 'cellular'));
+}
+
 function leerGuardado() {
   try {
     const g = JSON.parse(localStorage.getItem(CLAVE) || 'null');
-    if (g && g.v === 2 && g.d && g.d.t.length) { pron.d = g.d; pron.en = g.en; }
+    if (g && g.v === 3 && g.d && g.d.t.length) { pron.d = g.d; pron.en = g.en; }
   } catch (_) { /* sin guardar: se pide */ }
 }
 
@@ -40,7 +52,7 @@ async function pedirPronostico() {
     const r = await fetch(urlClima(), { cache: 'no-store' });
     if (!r.ok) throw new Error('respuesta ' + r.status);
     pron.d = leerClima(await r.json()); pron.en = Date.now();
-    try { localStorage.setItem(CLAVE, JSON.stringify({ v: 2, en: pron.en, d: pron.d })); } catch (_) { /* sin lugar: igual se muestra */ }
+    try { localStorage.setItem(CLAVE, JSON.stringify({ v: 3, en: pron.en, d: pron.d })); } catch (_) { /* sin lugar: igual se muestra */ }
   } catch (err) {
     // Con un pronóstico viejo que todavía alcanza para adelante, se sigue mostrando y se avisa
     if (!pron.d || pron.d.t[pron.d.t.length - 1] * 1000 < Date.now() + 6 * 3600000) { pron.d = null; throw err; }
@@ -68,8 +80,8 @@ function iniciar(caja, geo) {
   const d = pron.d, L = window.L;
   const h0 = pasoActual(d), hMax = Math.min(d.t.length - 1, h0 + HORAS);
   const quieto = matchMedia('(prefers-reduced-motion: reduce)');
-  /** @type {{h: number, capa: import('../clima.js').Capa, sel: number, viento: boolean, cuad: boolean, corre: any}} */
-  const st = { h: h0, capa: 'raf', sel: -1, viento: true, cuad: true, corre: 0 };
+  /** @type {{h: number, capa: import('../clima.js').Capa, sel: number, viento: boolean, cuad: boolean, corre: any, rayos: boolean}} */
+  const st = { h: h0, capa: 'raf', sel: -1, viento: true, cuad: true, corre: 0, rayos: rayosPrendidos() };
   const lineas = geo.lines.map((l, i) => ({ i, n: nombreCorto(l.n), kv: l.v, m: muestrasDe(l.g) }));
   /** @type {any[]} */
   let ahora = [];
@@ -83,12 +95,13 @@ function iniciar(caja, geo) {
     <div class="cl-mapa" data-cl-mapa></div>
     <div class="cl-izq">
       <div data-cl-linea-elegida></div>
-      <div class="cl-ver"><label><input type="checkbox" data-cl-viento checked>Viento animado</label>
+      <div class="cl-ver"><label><input type="checkbox" data-cl-rayos ${st.rayos ? 'checked' : ''}>Rayos</label><label><input type="checkbox" data-cl-viento checked>Viento</label>
         ${puede('ubicacion') ? '<label><input type="checkbox" data-cl-cuad checked>Cuadrillas</label>' : ''}</div>
-      <p class="cl-fuente">Pronóstico por modelo, no una medición. ${fuente}.${pron.aviso ? ` <b>${esc(pron.aviso)}</b>` : ''}</p>
-      <div class="cl-botones"><a href="${URL_RADAR}" target="_blank" rel="noopener">Ver el radar en Windy ↗</a>${caja.requestFullscreen ? '<button type="button" data-cl-pantalla>Pantalla completa</button>' : ''}</div>
+      <p class="cl-estado" data-cl-rayos-estado></p>
+      <p class="cl-fuente">Pronóstico por modelo, no una medición. ${fuente}. Rayos: satélite GOES-19 (NOAA), dentro de la nube y a tierra, con unos km de error.${pron.aviso ? ` <b>${esc(pron.aviso)}</b>` : ''}</p>
+      <div class="cl-botones"><a href="${URL_RADAR}" target="_blank" rel="noopener">Radar en Windy ↗</a>${caja.requestFullscreen ? '<button type="button" data-cl-pantalla>Pantalla completa</button>' : ''}</div>
     </div>
-    <div class="cl-der" data-cl-lista></div>
+    <div class="cl-der"><div data-cl-lista></div><div data-cl-rayos-lista></div><p class="cl-nota">Líneas gruesas: ráfagas de ${RAFAGA_FUERTE} km/h o más, o tormenta prevista.</p></div>
     <div class="cl-escala" data-cl-escala></div>
     <div class="cl-tiempo">
       <button type="button" class="cl-play" data-cl-play aria-label="Reproducir"></button>
@@ -102,6 +115,7 @@ function iniciar(caja, geo) {
   // ---- Mapa ----
   const mapa = L.map($('[data-cl-mapa]'), { zoomControl: false, attributionControl: false, minZoom: 5.5, maxZoom: 12, zoomSnap: 0.25, maxBoundsViscosity: 1 });
   const panel = (n, z) => { const p = mapa.createPane(n); p.style.zIndex = String(z); p.style.pointerEvents = 'none'; return p; };
+  const paneRayos = panel('cl-rayos', 410);
   panel('cl-campo', 250); panel('cl-fuera', 300);
   const paneViento = panel('cl-viento', 350);
   mapa.createPane('cl-lineas').style.zIndex = '420';
@@ -117,7 +131,7 @@ function iniciar(caja, geo) {
   const todo = [[lat0, lon0], [lat1, lon1]];
   mapa.setMaxBounds(todo);
   const merc = y => Math.log(Math.tan(Math.PI / 4 + y * Math.PI / 360)), inv = m => (Math.atan(Math.exp(m)) - Math.PI / 4) * 360 / Math.PI;
-  const lienzo = document.createElement('canvas'); lienzo.width = 250; lienzo.height = 238;
+  const lienzo = document.createElement('canvas'); lienzo.width = 500; lienzo.height = 476;
   const campo = L.imageOverlay('data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', todo, { pane: 'cl-campo', className: 'cl-campo' }).addTo(mapa);
   const my0 = merc(lat0), my1 = merc(lat1);
   function pintarCampo() {
@@ -138,7 +152,7 @@ function iniciar(caja, geo) {
     .map(pol => 'M' + pol[0].map(p => `${((p[0] - lon0) / (lon1 - lon0) * VX).toFixed(1)} ${((my1 - merc(p[1])) / (my1 - my0) * VY).toFixed(1)}`).join('L') + 'Z').join('');
   const velo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   velo.setAttribute('viewBox', `0 0 ${VX} ${VY}`);
-  velo.innerHTML = `<mask id="cl-recorte"><rect width="${VX}" height="${VY}" fill="#fff"/><path d="${trazo}" fill="#000" stroke="#000" stroke-width="1.5"/></mask><rect width="${VX}" height="${VY}" fill="#0A1836" fill-opacity=".4" mask="url(#cl-recorte)"/>`;
+  velo.innerHTML = `<mask id="cl-recorte"><rect width="${VX}" height="${VY}" fill="#fff"/><path d="${trazo}" fill="#000" stroke="#000" stroke-width="1.5"/></mask><rect width="${VX}" height="${VY}" fill="#0A1836" fill-opacity=".2" mask="url(#cl-recorte)"/>`;
   L.svgOverlay(velo, todo, { pane: 'cl-fuera' }).addTo(mapa);
   const pv = geo.base.provline;
   L.polyline(pv.type === 'MultiLineString' ? pv.coordinates.map(p => p.map(ll)) : pv.type ? pv.coordinates.map(ll) : [], { pane: 'cl-fuera', color: '#FFFFFF', weight: 1, opacity: 0.35, interactive: false }).addTo(mapa);
@@ -150,6 +164,8 @@ function iniciar(caja, geo) {
 
   const ciudades = CIUDADES.map(([n, lon, lat]) => ({ n, lon, lat, mk: L.marker([Number(lat), Number(lon)], { interactive: false, icon: L.divIcon({ className: 'cl-ciudad', html: '', iconSize: [0, 0] }) }).addTo(mapa) }));
   const capaCuad = L.layerGroup().addTo(mapa);
+  /** @type {{n: string, i: number, mk: any}[]} */
+  const cuadrillas = [];
   if (puede('ubicacion')) db.pedirUbicacion('leer').then(u => {
     if (!caja.isConnected) return;
     const buscar = indiceLineas(geo.lines.map(l => l.n));
@@ -158,8 +174,10 @@ function iniciar(caja, geo) {
       const i = lic ? buscar(lic.linea)[0] : undefined;
       if (i === undefined) continue;
       const p = lineas[i].m[Math.floor(lineas[i].m.length / 2)];
-      L.marker(ll(p), { icon: L.divIcon({ className: 'cl-cuad', html: `<span>${esc(c.n)}</span>`, iconSize: [0, 0] }), title: `${c.n}: ${lineas[i].n}`, zIndexOffset: 500 }).on('click', () => elegir(i)).addTo(capaCuad);
+      const mk = L.marker(ll(p), { icon: L.divIcon({ className: 'cl-cuad', html: `<span>${esc(c.n)}</span>`, iconSize: [0, 0] }), title: `${c.n}: ${lineas[i].n}`, zIndexOffset: 500 }).on('click', () => elegir(i)).addTo(capaCuad);
+      cuadrillas.push({ n: c.n, i, mk });
     }
+    pintarRayosPanel();
   }).catch(err => console.warn('clima: cuadrillas', err));
 
   // ---- Viento en movimiento ----
@@ -182,7 +200,7 @@ function iniciar(caja, geo) {
     const x = cv.getContext('2d');
     const avanzar = () => {
       x.globalCompositeOperation = 'destination-in'; x.fillStyle = 'rgba(0,0,0,.94)'; x.fillRect(0, 0, cv.width, cv.height);
-      x.globalCompositeOperation = 'source-over'; x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 1.2; x.beginPath();
+      x.globalCompositeOperation = 'source-over'; x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1.2; x.beginPath();
       for (const p of P) {
         const k = Math.floor(p.y / CEL) * cols + Math.floor(p.x / CEL), u = p.x >= 0 && p.x < cv.width && p.y >= 0 && p.y < cv.height ? vec[k * 2] : NaN;
         if (++p.e > 95 || !(u === u)) { nace(p); if (p.e > 95) p.e = 0; continue; }
@@ -198,6 +216,92 @@ function iniciar(caja, geo) {
   mapa.on('movestart zoomstart', () => { cancelAnimationFrame(cuadro); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); });
   mapa.on('moveend resize', prepararViento);
   quieto.addEventListener('change', prepararViento);
+
+  // ---- Rayos ----
+  /** @type {{rayos: import('../rayos.js').Rayo[], nuevos: any[], ultimo: number, error: string, cargando: boolean}} */
+  let tormenta = { rayos: [], nuevos: [], ultimo: 0, error: '', cargando: false };
+  let cortar = null, cuadroRayo = 0;
+  /** Destellos en curso: las descargas de cada archivo se reparten en los 20 segundos siguientes */
+  const destellos = [];
+  const cr = document.createElement('canvas'); paneRayos.appendChild(cr);
+  const alVivo = () => st.rayos && st.h === h0;
+  /** Cuántas líneas entran en la lista de la derecha (con rayos se reparte el lugar) */
+  const cuantas = () => alVivo() && innerWidth > 900 ? (caja.clientHeight > 760 ? 5 : 3) : 6;
+  function pintarRayos() {
+    cancelAnimationFrame(cuadroRayo);
+    const t = mapa.getSize(), r = Math.min(2, devicePixelRatio || 1), x = cr.getContext('2d');
+    if (cr.width !== t.x * r || cr.height !== t.y * r) { cr.width = t.x * r; cr.height = t.y * r; cr.style.width = t.x + 'px'; cr.style.height = t.y + 'px'; }
+    L.DomUtil.setPosition(cr, mapa.containerPointToLayerPoint([0, 0]));
+    x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, t.x, t.y);
+    if (!alVivo() || !t.x) return;
+    const ahoraMs = Date.now();
+    /** @type {[number, number, number][]} [x, y, edad de 0 a 1] */
+    const pts = [];
+    for (const y of tormenta.rayos) {
+      if ((y.en || 0) > ahoraMs) continue;   // todavía no destelló
+      const p = mapa.latLngToContainerPoint([y.lat, y.lon]);
+      if (p.x > -10 && p.y > -10 && p.x < t.x + 10 && p.y < t.y + 10) pts.push([p.x, p.y, Math.min(1, (ahoraMs - y.t) / VENTANA_MS)]);
+    }
+    // primero las viejas (chicas y tenues), arriba las recientes con borde
+    pts.sort((a, b) => b[2] - a[2]);
+    for (const [px, py, e] of pts) {
+      const rad = e < 0.15 ? 2.5 : e < 0.4 ? 1.8 : 1.2;
+      if (e < 0.4) { x.globalAlpha = 0.8; x.fillStyle = '#0A1836'; x.beginPath(); x.arc(px, py, rad + 1.1, 0, 7); x.fill(); }
+      x.globalAlpha = e < 0.15 ? 1 : e < 0.4 ? 0.9 : 0.75 - 0.55 * e;
+      x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill();
+    }
+    // los que llegan: un destello que se abre
+    let sigue = false;
+    for (let i = destellos.length - 1; i >= 0; i--) {
+      const q = destellos[i], f = (ahoraMs - q.en) / 700;
+      if (f >= 1) { destellos.splice(i, 1); continue; }
+      sigue = true;
+      if (f < 0) continue;
+      const p = mapa.latLngToContainerPoint([q.r.lat, q.r.lon]);
+      x.globalAlpha = 1 - f; x.strokeStyle = '#FFFFFF'; x.lineWidth = 2.5; x.beginPath(); x.arc(p.x, p.y, 4 + 16 * f, 0, 7); x.stroke();
+    }
+    x.globalAlpha = 1;
+    if (sigue && cr.isConnected) cuadroRayo = requestAnimationFrame(pintarRayos);
+  }
+  const contar = n => n === 1 ? '1 descarga' : n.toLocaleString('es-AR') + ' descargas';
+  const min15 = Math.round(VENTANA_MS / 60000);
+  /** Lo escrito sobre los rayos: estado, lista por línea, línea elegida y cuadrillas */
+  function pintarRayosPanel() {
+    const vivo = alVivo(), por = vivo ? resumenPorLinea(tormenta.rayos) : new Map(), estado = $('[data-cl-rayos-estado]'), lista = $('[data-cl-rayos-lista]'), linea = $('[data-cl-rayos-linea]');
+    if (!estado || !lista) return;
+    const T = tormenta, atrasado = T.ultimo && Date.now() - T.ultimo > 240000;
+    const enProv = T.rayos.filter(r => r.lon > -65.8 && r.lon < -61.75 && r.lat > -35.02 && r.lat < -29.48).length;
+    estado.textContent = !st.rayos ? '' : st.h !== h0 ? 'Los rayos se ven con la barra en la hora actual.'
+      : !T.ultimo ? (T.error || 'Buscando rayos en el satélite…')
+        : `${contar(enProv)} en ${min15} min en la zona de la provincia. ${atrasado || T.error ? 'Sin datos nuevos desde las' : 'Satélite:'} ${horaSeg(T.ultimo)}.`;
+    const vistos = new Set(), orden = [...por].map(([i, x]) => ({ ...x, l: lineas[i] })).sort((a, b) => b.n - a.n).filter(x => { const k = x.l.kv + x.l.n; return !vistos.has(k) && vistos.add(k); });
+    lista.innerHTML = !vivo || !T.ultimo ? '' : `<h3 class="cl-h-rayos">Rayos a menos de ${CERCA_KM} km, ${min15} min</h3>${orden.length
+      ? `<div class="cl-lista">${orden.slice(0, cuantas()).map(x => `<button type="button" data-cl-linea="${x.l.i}" ${x.l.i === st.sel ? 'aria-current="true"' : ''}><span>${esc(x.l.n)}</span><b>${x.n.toLocaleString('es-AR')}</b></button>`).join('')}</div>`
+      : '<p>Ninguna línea con rayos cerca.</p>'}`;
+    if (linea) {
+      const x = por.get(st.sel);
+      linea.textContent = !vivo || !T.ultimo ? '' : x ? `Rayos: ${contar(x.n)} a menos de ${CERCA_KM} km en ${min15} min. La última, a ${Math.max(1, Math.round(x.km))} km, ${haceCuanto(x.t)}.` : `Rayos: ninguno a menos de ${CERCA_KM} km en ${min15} min.`;
+    }
+    for (const c of cuadrillas) {
+      const x = por.get(c.i);
+      c.mk.setIcon(L.divIcon({ className: 'cl-cuad', html: `<span>${esc(c.n)}${x ? ` <i title="${contar(x.n)} a menos de ${CERCA_KM} km en ${min15} min"><svg width="9" height="12" viewBox="0 0 11 14" fill="currentColor" aria-hidden="true"><path d="M7 0 0 8h4l-1 6 8-9H6z"/></svg>${x.n.toLocaleString('es-AR')}</i>` : ''}</span>`, iconSize: [0, 0] }));
+    }
+  }
+  function prenderRayos(si) {
+    st.rayos = si;
+    if (cortar) { cortar(); cortar = null; }
+    destellos.length = 0; tormenta = { rayos: [], nuevos: [], ultimo: 0, error: '', cargando: false };
+    if (si) cortar = seguirRayos(geo.lines.map(l => l.g), n => {
+      if (!caja.isConnected) return;
+      tormenta = n;
+      if (!quieto.matches && alVivo()) for (const r of n.nuevos.slice(-400)) { r.en = Date.now() + Math.random() * 19000; destellos.push({ r, en: r.en }); }
+      pintarRayos(); pintarRayosPanel();
+    });
+    pintarPanel(); pintarRayos();
+  }
+  mapa.on('movestart zoomstart', () => { cancelAnimationFrame(cuadroRayo); cr.getContext('2d').clearRect(0, 0, cr.width, cr.height); });
+  mapa.on('moveend resize', pintarRayos);
+  S.subs.push(() => { if (cortar) cortar(); cancelAnimationFrame(cuadroRayo); });
 
   // ---- Lo que cambia con la hora, la capa y la línea elegida ----
   function pintarLineas() {
@@ -226,17 +330,18 @@ function iniciar(caja, geo) {
     const q = elegida ? loQueViene(d, l.m, h0) : null;
     $('[data-cl-linea-elegida]').innerHTML = `<div class="cl-cab"><h2>${elegida ? esc(l.n) : 'Toda la red'}</h2>${elegida ? '<button type="button" class="cl-cerrar" data-cl-cerrar aria-label="Volver a toda la red">×</button>' : ''}</div>
       <p class="cl-num">${num}<small>${un}</small></p>
-      ${elegida ? `<p>${esc(l.kv)} kV. Ráfagas ${conUnidad('raf', c.raf)}, ${c.tor ? 'con tormenta' : 'sin tormenta'}, lluvia ${conUnidad('llu', c.llu)}, ${conUnidad('tmp', c.tmp)}.</p>
+      ${elegida ? `<p>${esc(l.kv)} kV. Ráfagas ${conUnidad('raf', c.raf)}, ${c.tor ? 'con tormenta prevista' : 'sin tormenta prevista'}, lluvia ${conUnidad('llu', c.llu)}, ${conUnidad('tmp', c.tmp)}.</p>
         <p class="cl-viene"><b>Próximas ${hMax - h0} horas</b><span>Ráfaga máxima: ${q.max.v} km/h, ${rato([q.max.h, q.max.h])}</span>
-        <span>${q.tormentas.length ? 'Tormenta: ' + q.tormentas.slice(0, 3).map(rato).join('; ') + (q.tormentas.length > 3 ? ' y más' : '') : 'Sin tormenta prevista'}</span></p>`
+        <span>${q.tormentas.length ? 'Tormenta: ' + q.tormentas.slice(0, 3).map(rato).join('; ') + (q.tormentas.length > 3 ? ' y más' : '') : 'Sin tormenta prevista'}</span></p>
+        <p class="cl-de-rayos" data-cl-rayos-linea></p>`
         : `<p>${st.capa === 'tor' ? 'con tormenta prevista a esta hora.' : { raf: 'La ráfaga más fuerte sobre una línea.', llu: 'La lluvia más fuerte sobre una línea.', tmp: 'La temperatura más alta sobre una línea.' }[st.capa]} Tocá una línea para ver sus datos.</p>`}`;
-    $('[data-cl-lista]').innerHTML = `<h3>${capa.lista}</h3>${orden.length ? `<div class="cl-lista">${orden.slice(0, 6).map(x => `<button type="button" data-cl-linea="${x.l.i}" ${x.l.i === st.sel ? 'aria-current="true"' : ''}><span>${esc(x.l.n)}</span><b>${st.capa === 'tor' ? x.c.raf + ' km/h' : conUnidad(st.capa, x.c[st.capa])}</b></button>`).join('')}</div>`
-      : `<p>${st.capa === 'tor' ? 'Ninguna línea con tormenta prevista.' : 'Sin lluvia prevista sobre las líneas.'}</p>`}
-      <p class="cl-nota">Líneas gruesas: ráfagas de ${RAFAGA_FUERTE} km/h o más, o tormenta prevista.</p>`;
+    $('[data-cl-lista]').innerHTML = `<h3>${capa.lista}</h3>${orden.length ? `<div class="cl-lista">${orden.slice(0, cuantas()).map(x => `<button type="button" data-cl-linea="${x.l.i}" ${x.l.i === st.sel ? 'aria-current="true"' : ''}><span>${esc(x.l.n)}</span><b>${st.capa === 'tor' ? x.c.raf + ' km/h' : conUnidad(st.capa, x.c[st.capa])}</b></button>`).join('')}</div>`
+      : `<p>${st.capa === 'tor' ? 'Ninguna línea con tormenta prevista.' : 'Sin lluvia prevista sobre las líneas.'}</p>`}`;
+    pintarRayosPanel();
   }
   function pintarHora() {
     ahora = lineas.map(l => climaDeLinea(d, l.m, st.h));
-    pintarCampo(); pintarLineas(); pintarPanel(); prepararViento();
+    pintarCampo(); pintarLineas(); pintarPanel(); prepararViento(); pintarRayos();
     ciudades.forEach(c => c.mk.setIcon(L.divIcon({ className: 'cl-ciudad' + (c.n === 'San Francisco' ? ' izq abajo' : c.n === 'Marcos Juárez' ? ' izq' : ''), html: `<span>${c.n} ${Math.round(valorEn(d.tmp[st.h], c.lon, c.lat))}°</span>`, iconSize: [0, 0] })));
     $('[data-cl-hora]').textContent = `${dia(d.t[st.h])} · ${hora(d.t[st.h])}`;
     $('[data-cl-rango]').value = String(st.h);
@@ -264,6 +369,11 @@ function iniciar(caja, geo) {
     else if (b.dataset.clPantalla !== undefined) { if (document.fullscreenElement) document.exitFullscreen(); else caja.requestFullscreen().catch(() => null); }
   });
   $('[data-cl-rango]').addEventListener('input', e => { reproducir(false); st.h = Number(e.target.value); pintarHora(); });
+  $('[data-cl-rayos]').addEventListener('change', e => {
+    try { localStorage.setItem(CLAVE_RAYOS, e.target.checked ? '1' : '0'); } catch (_) { /* no se recuerda */ }
+    if (e.target.checked && st.h !== h0) { st.h = h0; pintarHora(); }
+    prenderRayos(e.target.checked);
+  });
   $('[data-cl-viento]').addEventListener('change', e => { st.viento = e.target.checked; prepararViento(); });
   if ($('[data-cl-cuad]')) $('[data-cl-cuad]').addEventListener('change', e => { if (e.target.checked) capaCuad.addTo(mapa); else capaCuad.remove(); });
   mapa.on('zoomend', pintarLineas);
@@ -273,6 +383,7 @@ function iniciar(caja, geo) {
   S.subs.push(() => { reproducir(false); cancelAnimationFrame(cuadro); quieto.removeEventListener('change', prepararViento); try { mapa.remove(); } catch (_) { /* ya no está */ } });
 
   reproducir(false); pintarCapa(); pintarHora();
+  if (st.rayos) prenderRayos(true);
 }
 
 export { supClima };

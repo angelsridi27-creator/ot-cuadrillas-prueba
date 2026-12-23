@@ -4,6 +4,10 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.45.0', fecha: '2026-12-22', nombre: 'Rayos en vivo y mapa de calor', cambios: [
+    { para: 'admin', txt: 'Clima sobre las líneas: los rayos que detecta el satélite GOES-19 aparecen en el mapa casi en el momento, con cuántos hubo cerca de cada línea y de cada cuadrilla en los últimos 15 minutos. Se prenden y se apagan con "Rayos"; en el celular arrancan apagados porque gastan datos.' },
+    { para: 'admin', txt: 'Clima sobre las líneas: colores de mapa de calor, del azul al rojo, y pronóstico con más detalle.' }
+  ] },
   { version: '1.44.0', fecha: '2026-12-22', nombre: 'Mapa del clima renovado', cambios: [
     { para: 'admin', txt: 'Clima sobre las líneas: diseño nuevo, con el mapa a todo el ancho y las líneas más gruesas y con borde. También se puede ver en pantalla completa.' }
   ] },

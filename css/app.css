@@ -1089,10 +1089,10 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .clima-lineas .cl-mapa { position: absolute; inset: 0; background: #12264F; z-index: 0; }
 /* sombra suave a los costados para que el texto se lea con cualquier color atrás */
 .clima-lineas::before, .clima-lineas::after { content: ""; position: absolute; top: 0; bottom: 0; width: 400px; z-index: 1; pointer-events: none; }
-.clima-lineas::before { left: 0; background: linear-gradient(90deg, rgba(8,20,46,.6) 45%, rgba(8,20,46,0)); }
-.clima-lineas::after { right: 0; background: linear-gradient(270deg, rgba(8,20,46,.6) 45%, rgba(8,20,46,0)); }
+.clima-lineas::before { left: 0; background: linear-gradient(90deg, rgba(8,18,42,.7) 50%, rgba(8,20,46,0)); }
+.clima-lineas::after { right: 0; background: linear-gradient(270deg, rgba(8,18,42,.7) 50%, rgba(8,20,46,0)); }
 .cl-izq, .cl-der { position: absolute; z-index: 2; top: 24px; font-size: 14px; line-height: 20px; }
-.cl-izq { left: 28px; width: 280px; display: flex; flex-direction: column; gap: 14px; }
+.cl-izq { left: 28px; width: 300px; display: flex; flex-direction: column; gap: 14px; }
 .cl-der { right: 28px; width: 280px; }
 .cl-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .clima-lineas .cl-cab h2 { font-size: 17px; line-height: 23px; }
@@ -1100,13 +1100,18 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .cl-num { font-size: 64px; line-height: 70px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .cl-num small { font-size: 21px; letter-spacing: 0; }
 .cl-viene { display: flex; flex-direction: column; padding-top: 10px; }
-.cl-ver { display: flex; gap: 18px; }
+.cl-ver { display: flex; gap: 14px; }
+.clima-lineas .cl-estado { margin-top: -10px; }
+.cl-estado:empty, .cl-de-rayos:empty { display: none; }
+.clima-lineas .cl-de-rayos { padding-top: 8px; }
+.clima-lineas .cl-h-rayos { margin-top: 14px; }
+.cl-cuad i { margin-left: 4px; font-style: normal; color: #8A2A12; }
 .clima-lineas .cl-ver label { min-height: 44px; margin: 0; color: #FFFFFF; font-size: 14px; font-weight: 500; display: flex; flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
 .clima-lineas .cl-ver input { width: 20px; min-width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: #6DC0B2; }
 .cl-fuente, .cl-nota { font-size: 13px; line-height: 18px; color: #D5DFEE !important; }
 .cl-fuente a { color: #FFFFFF; }
 .cl-botones { display: flex; flex-wrap: wrap; gap: 8px; }
-.cl-botones > * { min-height: 44px; box-sizing: border-box; padding: 0 16px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: rgba(8,20,46,.45); color: #FFFFFF; font-size: 14px !important; font-weight: 600 !important; text-decoration: none; }
+.cl-botones > * { min-height: 44px; box-sizing: border-box; padding: 0 13px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: rgba(8,20,46,.45); color: #FFFFFF; font-size: 13px !important; font-weight: 600 !important; text-decoration: none; white-space: nowrap; }
 .cl-botones > *:hover { background: #FFFFFF; color: #10264D; }
 .clima-lineas .cl-der h3 { font-size: 14px; line-height: 20px; font-weight: 600; margin-bottom: 4px; }
 .cl-lista button { width: calc(100% + 24px); min-height: 44px; margin: 0 -12px; padding: 4px 12px; border: 0; border-radius: 10px; background: none; color: #FFFFFF; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; font-size: 14px; line-height: 18px; }

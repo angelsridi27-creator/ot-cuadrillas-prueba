@@ -68,6 +68,28 @@ def _clima_provincia(url):
     return salida
 
 
+LECTOR_FALSO = """const a = new Map(); export const ready = Promise.resolve({ FS: { writeFile: (n, b) => a.set(n, JSON.parse(new TextDecoder().decode(b))), unlink: n => a.delete(n) } });
+export class File { constructor(n) { this.d = a.get(n); } get(k) { return this.d[k] ? { value: this.d[k] } : null; } close() {} }"""
+
+
+def _satelite(url):
+    """Lista de archivos (con ?list-type) o el contenido de uno: descargas alrededor de una línea del sur de Córdoba."""
+    q = parse_qs(urlparse(url).query)
+    if 'list-type' in q:
+        pre, desde, claves = q['prefix'][0], q['start-after'][0], []
+        for s in range(int(time.time()) // 20 * 20 - 900, int(time.time()) - 40, 20):
+            t = time.gmtime(s)
+            c = time.strftime('GLM-L2-LCFA/%Y/%j/%H/OR_GLM-L2-LCFA_G19_s%Y%j%H%M%S0_e0_c0.nc', t)
+            if c.startswith(pre) and c > desde:
+                claves.append(f'<Contents><Key>{c}</Key></Contents>')
+        return '<ListBucketResult>' + ''.join(claves) + '</ListBucketResult>'
+    n = int(re.search(r'_s\d{7}(\d{6})', url)[1])
+    az = [math.sin(n * 7.13 + k * 12.9) * 43758.5 % 1 for k in range(180)]
+    la = [-33.9 + 2.4 * (az[k] * .5 + az[k + 60] * .5) for k in range(60)]
+    lo = [-64.9 + 2.2 * (az[k + 60] * .5 + az[k + 120] * .5) for k in range(60)]
+    return json.dumps({'flash_lat': la, 'flash_lon': lo, 'flash_quality_flag': [0] * 59 + [1]})
+
+
 def _licencias_falsas():
     """Lo que devuelve el Apps Script del tablero con ?datos=1: filas con índices de sus trazas y "ln"
     con el nombre de cada traza. Se dan las trazas en orden inverso, para probar que el portal las pasa
@@ -139,6 +161,10 @@ class PruebasDePantalla(unittest.TestCase):
             return route.fulfill(body=_js('leaflet.js'), content_type='text/javascript')
         if 'leaflet' in url and url.endswith('.css'):
             return route.fulfill(body='', content_type='text/css')
+        if url.startswith('https://noaa-goes19.s3.amazonaws.com/'):   # satélite de mentira: un archivo cada 20 segundos
+            return route.fulfill(body=_satelite(url), content_type='application/xml', headers={'Access-Control-Allow-Origin': '*'})
+        if 'h5wasm' in url:   # lector de mentira: los "archivos" son JSON
+            return route.fulfill(body=LECTOR_FALSO, headers={'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/javascript'})
         if url.startswith('https://cdn.jsdelivr.net/npm/'):
             # pdf-lib (para los PDF de los remitos) y los módulos que trae consigo
             local = os.environ.get('PDF_LIB_LOCAL')
@@ -519,6 +545,21 @@ class PruebasDePantalla(unittest.TestCase):
         p.click('[data-cl-capa=tmp]')
         self.assertEqual(p.get_attribute('[data-cl-capa=tmp]', 'aria-pressed'), 'true')
         self.assertIn('°', p.inner_text('[data-cl-linea] b'))
+        # Rayos: prendidos en la computadora; tocar una línea de la lista dice cuántos tuvo cerca
+        p.locator('[data-cl-rango]').press('Home')
+        p.wait_for_selector('[data-cl-rayos-lista] [data-cl-linea]')
+        self.assertIn('descargas en 15 min', p.inner_text('[data-cl-rayos-estado]'))
+        p.click('[data-cl-rayos-lista] [data-cl-linea]')
+        self.assertIn('a menos de 10 km', p.inner_text('[data-cl-rayos-linea]'))
+        p.locator('[data-cl-rango]').press('ArrowRight')   # en otra hora no se muestran
+        self.assertIn('hora actual', p.inner_text('[data-cl-rayos-estado]'))
+        self.assertEqual(p.locator('[data-cl-rayos-lista] [data-cl-linea]').count(), 0)
+        p.uncheck('[data-cl-rayos]')
+        self.assertEqual(p.inner_text('[data-cl-rayos-estado]'), '')
+        cel = self.abrir(ancho=390, alto=844)
+        self.ir(cel, '#/sup/clima')
+        cel.wait_for_selector('[data-cl-linea]')
+        self.assertFalse(cel.is_checked('[data-cl-rayos]'), 'En el celular arrancan apagados')
         p.click('[data-cl-play]')
         self.assertEqual(p.get_attribute('[data-cl-play]', 'aria-label'), 'Pausar')
         # Al volver usa el pronóstico guardado, aunque no haya conexión; sin nada guardado, avisa

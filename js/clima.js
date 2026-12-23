@@ -1,13 +1,13 @@
 // Clima de toda la provincia cruzado con las líneas (desde 1.43.0): cálculos, sin pantalla.
-// El pronóstico es de Open-Meteo (modelo, no mediciones), en una grilla de puntos cada 0,5° (unos 50 km).
+// El pronóstico es de Open-Meteo (modelo, no mediciones), en una grilla de puntos cada 0,4° (unos 40 km).
 // Entre punto y punto se interpola; a cada línea se le toma el peor valor a lo largo de su traza.
 // Alrededor de la provincia hay otra grilla, mucho más abierta, solo para que el fondo del mapa no quede vacío.
 
 /** @typedef {{lon0: number, lat0: number, paso: number, nx: number, ny: number, desde: number}} Grilla  desde: posición de su primer punto */
 /** La provincia y un margen: de acá salen los datos de las líneas. @type {Grilla} */
-export const GRILLA = { lon0: -66.2, lat0: -35.2, paso: 0.5, nx: 11, ny: 13, desde: 0 };
+export const GRILLA = { lon0: -66.2, lat0: -35.2, paso: 0.4, nx: 13, ny: 16, desde: 0 };
 /** Los alrededores. @type {Grilla} */
-export const LEJOS = { lon0: -77, lat0: -42, paso: 2.5, nx: 11, ny: 9, desde: GRILLA.nx * GRILLA.ny };
+export const LEJOS = { lon0: -76.5, lat0: -42.5, paso: 3.5, nx: 8, ny: 7, desde: GRILLA.nx * GRILLA.ny };
 export const HORAS = 48;
 /** Desde estas ráfagas (km/h), o con tormenta prevista, la línea se dibuja más gruesa */
 export const RAFAGA_FUERTE = 55;
@@ -18,16 +18,19 @@ export const RAFAGA_FUERTE = 55;
  *   t: hora de cada paso (segundos). Lo demás: [paso][punto de la grilla]
  */
 
+/** Colores del mapa de calor, de menos a más */
+const CALOR = [[91, 98, 184], [62, 120, 178], [58, 154, 156], [70, 165, 86], [141, 182, 60], [224, 181, 46], [224, 122, 44], [198, 59, 63], [142, 47, 122]];
+
 /** @type {Record<Capa, {nombre: string, lista: string, unidad: string, marcas: number[], colores: number[][]}>} */
 export const CAPAS = {
   raf: { nombre: 'Viento', lista: 'Más ráfagas a esta hora', unidad: ' km/h', marcas: [0, 15, 30, 45, 60, 80],
-    colores: [[18, 38, 79], [26, 76, 120], [35, 128, 154], [109, 192, 178], [242, 221, 160], [245, 143, 99]] },
+    colores: CALOR },
   tor: { nombre: 'Tormenta', lista: 'Con tormenta prevista a esta hora', unidad: '', marcas: [0, 1],
-    colores: [[24, 64, 106], [245, 143, 99]] },
+    colores: [[62, 120, 178], [198, 59, 63]] },
   llu: { nombre: 'Lluvia', lista: 'Más lluvia a esta hora', unidad: ' mm', marcas: [0, 1, 3, 6, 10, 15],
-    colores: [[18, 38, 79], [26, 76, 120], [35, 128, 154], [109, 192, 178], [242, 221, 160], [245, 143, 99]] },
+    colores: CALOR },
   tmp: { nombre: 'Temperatura', lista: 'Más calor a esta hora', unidad: '°', marcas: [0, 8, 16, 24, 32, 40],
-    colores: [[27, 47, 107], [35, 103, 143], [63, 163, 155], [185, 207, 150], [245, 192, 106], [235, 123, 91]] }
+    colores: CALOR }
 };
 
 /** Dirección del pedido: todos los puntos de las dos grillas en una sola consulta */
@@ -77,22 +80,34 @@ export function valorEn(paso, lon, lat, grilla = GRILLA) {
   return (paso[k] * (1 - a) + paso[k + 1] * a) * (1 - b) + (paso[k + nx] * (1 - a) + paso[k + nx + 1] * a) * b;
 }
 
+/** Como valorEn pero con una curva suave entre puntos (para pintar sin quiebres; no para los datos) */
+function valorSuave(paso, lon, lat) {
+  const { lon0, lat0, paso: p, nx, ny } = GRILLA;
+  const x = Math.min(nx - 1, Math.max(0, (lon - lon0) / p)), y = Math.min(ny - 1, Math.max(0, (lat - lat0) / p));
+  const i = Math.min(nx - 2, Math.floor(x)), j = Math.min(ny - 2, Math.floor(y)), a = x - i, b = y - j;
+  const cub = (q, r, s, t, f) => r + 0.5 * f * (s - q + f * (2 * q - 5 * r + 4 * s - t + f * (3 * (r - s) + t - q)));
+  const en = (u, w) => paso[Math.min(ny - 1, Math.max(0, w)) * nx + Math.min(nx - 1, Math.max(0, u))];
+  const fila = w => cub(en(i - 1, w), en(i, w), en(i + 1, w), en(i + 2, w), a);
+  return cub(fila(j - 1), fila(j), fila(j + 1), fila(j + 2), b);
+}
+
 /** Valor para pintar el mapa: el detallado en la provincia, que pasa de a poco al de los alrededores */
 export function valorCampo(paso, lon, lat) {
   const { lon0, lat0, paso: p, nx, ny } = GRILLA;
   const f = Math.max(0, Math.min(1, Math.min(lon - lon0, lon0 + p * (nx - 1) - lon, lat - lat0, lat0 + p * (ny - 1) - lat) / 0.6));
-  if (f === 1) return valorEn(paso, lon, lat);
+  if (f === 1) return valorSuave(paso, lon, lat);
   const lejos = valorEn(paso, lon, lat, LEJOS);
-  return f === 0 ? lejos : lejos + (valorEn(paso, lon, lat) - lejos) * f;
+  return f === 0 ? lejos : lejos + (valorSuave(paso, lon, lat) - lejos) * f;
 }
 
-/** Color de un valor, mezclando los de las marcas vecinas. @param {Capa} capa @returns {number[]} */
+/** Color de un valor: su lugar entre las marcas, llevado a la escala de colores. @param {Capa} capa @returns {number[]} */
 export function colorDe(capa, v) {
   const { marcas: m, colores: c } = CAPAS[capa];
   let i = 0;
   while (i < m.length - 2 && v > m[i + 1]) i++;
-  const f = Math.min(1, Math.max(0, (v - m[i]) / (m[i + 1] - m[i])));
-  return c[i].map((x, k) => Math.round(x + (c[i + 1][k] - x) * f));
+  const p = (i + Math.min(1, Math.max(0, (v - m[i]) / (m[i + 1] - m[i])))) / (m.length - 1) * (c.length - 1);
+  const k = Math.min(c.length - 2, Math.floor(p)), f = p - k;
+  return c[k].map((x, j) => Math.round(x + (c[k + 1][j] - x) * f));
 }
 
 /** Puntos a lo largo de una traza, uno cada 0,1° como mucho, con los extremos. @param {number[][][]} g */

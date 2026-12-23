@@ -57,7 +57,7 @@ describe('clima', () => {
   test('hora actual, colores y nombres', () => {
     const d = { t: [0, 3600, 7200] };
     assert.equal(C.pasoActual(d, 3700 * 1000), 1); assert.equal(C.pasoActual(d, 9e9), 2);
-    assert.deepEqual(C.colorDe('raf', -5), C.CAPAS.raf.colores[0]); assert.deepEqual(C.colorDe('raf', 500), C.CAPAS.raf.colores[5]);
+    assert.deepEqual(C.colorDe('raf', -5), C.CAPAS.raf.colores[0]); assert.deepEqual(C.colorDe('raf', 500), C.CAPAS.raf.colores.at(-1));
     assert.equal(C.nombreCorto('LAT 132 kV E.T. JARDIN - E.T. PILAR TRAMO 1 (SUBT.)'), 'Jardin – Pilar');
     assert.equal(C.nombreCorto('LAT 132 kV E.T. LAS FERIAS - E.T. MARANZANA II'), 'Las Ferias – Maranzana II');
   });

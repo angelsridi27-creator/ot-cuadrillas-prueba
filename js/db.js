@@ -143,6 +143,7 @@ export function escucharConfig(cb) {
       // tachado en las OT de la poda certificada por inspectores (si no está cargado: activo)
       tachadoPodaPrivada: d.tachadoPodaPrivada !== false,
       tachadoPodaPrivadaCambio: d.tachadoPodaPrivadaCambio || null,
+      rayos: d.rayos || null,   // distancia y tiempo del mapa del clima
       // links a planillas que el supervisor guarda en el menú (Planillas)
       planillas: Array.isArray(d.planillas) ? d.planillas.filter(p => p && p.url) : []
     });
@@ -193,6 +194,18 @@ export function guardarTachadoPrivado(activo, perfil) {
   return setDoc(doc(db, 'config', 'general'), {
     tachadoPodaPrivada: !!activo,
     tachadoPodaPrivadaCambio: { fecha: new Date().toISOString(), por: perfil.uid || '', porNombre: perfil.nombre || perfil.usuario || '' }
+  }, { merge: true });
+}
+
+/**
+ * Rayos del mapa del clima: a cuántos km de una línea se cuentan y de cuántos minutos para atrás.
+ * @param {{km: number, min: number}} a
+ * @param {Perfil} perfil
+ */
+export function guardarAjustesRayos(a, perfil) {
+  anotar('Opciones cambiadas', `Rayos del mapa del clima: ${a.km} km, ${a.min} minutos`);
+  return setDoc(doc(db, 'config', 'general'), {
+    rayos: { km: a.km, min: a.min, fecha: new Date().toISOString(), porNombre: (perfil && (perfil.nombre || perfil.usuario)) || 'Administrador' }
   }, { merge: true });
 }
 

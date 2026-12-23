@@ -5,9 +5,17 @@
 
 const NUBE = 'https://noaa-goes19.s3.amazonaws.com/';
 const LECTOR = 'https://cdn.jsdelivr.net/npm/h5wasm@0.7.8/dist/esm/hdf5_hl.js';   // lee el formato de los archivos (netCDF-4)
-export const VENTANA_MS = 15 * 60000;   // cuánto queda dibujada cada descarga
+/** Lo que se puede cambiar en Configuración → Opciones: [por defecto, mínimo, máximo] */
+export const AJUSTES = { km: [10, 1, 50], min: [15, 5, 60] };
+/**
+ * Distancia (km) y tiempo (minutos) guardados; lo que falte o esté fuera de rango queda dentro de los límites.
+ * @param {any} c @returns {{km: number, min: number}}
+ */
+export function ajustesRayos(c) {
+  const n = k => { const [d, a, b] = AJUSTES[k], v = Math.round(Number(c && c[k])); return v ? Math.min(b, Math.max(a, v)) : d; };
+  return { km: n('km'), min: n('min') };
+}
 export const CADA_MS = 20000;
-export const CERCA_KM = 10;
 /** Zona que se guarda: la provincia y sus alrededores */
 const ZONA = { lon: [-70, -58], lat: [-38, -27] };
 
@@ -83,13 +91,14 @@ export function distanciaKm(lat, lon, g) {
   return Math.sqrt(min);
 }
 
-/** Prepara las trazas para buscar rápido qué líneas tiene cerca un punto. @param {number[][][][]} trazas */
-export function buscadorDeLineas(trazas) {
-  const cajas = trazas.map(g => { const p = g.flat(), x = p.map(a => a[0]), y = p.map(a => a[1]); return [Math.min(...x) - 0.12, Math.max(...x) + 0.12, Math.min(...y) - 0.1, Math.max(...y) + 0.1]; });
+/** Prepara las trazas para buscar rápido qué líneas tiene cerca un punto. @param {number[][][][]} trazas @param {number} radio km */
+export function buscadorDeLineas(trazas, radio) {
+  const my = radio / 110, mx = radio / 88;   // el radio en grados, con un poco de aire
+  const cajas = trazas.map(g => { const p = g.flat(), x = p.map(a => a[0]), y = p.map(a => a[1]); return [Math.min(...x) - mx, Math.max(...x) + mx, Math.min(...y) - my, Math.max(...y) + my]; });
   return (lat, lon) => {
     /** @type {[number, number][]} */
     const out = [];
-    cajas.forEach((c, i) => { if (lon >= c[0] && lon <= c[1] && lat >= c[2] && lat <= c[3]) { const km = distanciaKm(lat, lon, trazas[i]); if (km <= CERCA_KM) out.push([i, km]); } });
+    cajas.forEach((c, i) => { if (lon >= c[0] && lon <= c[1] && lat >= c[2] && lat <= c[3]) { const km = distanciaKm(lat, lon, trazas[i]); if (km <= radio) out.push([i, km]); } });
     return out;
   };
 }
@@ -109,10 +118,11 @@ export function resumenPorLinea(rayos) {
 /**
  * Sigue al satélite mientras haga falta. Avisa con cada archivo leído; frena con la pestaña oculta.
  * @param {number[][][][]} trazas
+ * @param {{km: number, min: number}} ajustes
  * @param {(estado: {rayos: Rayo[], nuevos: Rayo[], ultimo: number, error: string, cargando: boolean}) => void} alCambiar
  */
-export function seguirRayos(trazas, alCambiar) {
-  const cerca = buscadorDeLineas(trazas), leidos = new Set();
+export function seguirRayos(trazas, ajustes, alCambiar) {
+  const cerca = buscadorDeLineas(trazas, ajustes.km), leidos = new Set();
   /** @type {Rayo[]} */
   let rayos = [];
   let ultimo = 0, reloj, vivo = true, ocupado = false;
@@ -122,7 +132,7 @@ export function seguirRayos(trazas, alCambiar) {
     if (!vivo || ocupado || document.hidden) return;
     ocupado = true;
     try {
-      const ahora = Date.now(), desde = ahora - VENTANA_MS;
+      const ahora = Date.now(), desde = ahora - ajustes.min * 60000;
       rayos = rayos.filter(r => r.t >= desde);
       for (const k of leidos) if (horaDeClave(k) < desde - 120000) leidos.delete(k);
       const primera = !ultimo, claves = (await listar(desde, ahora)).filter(k => !leidos.has(k));

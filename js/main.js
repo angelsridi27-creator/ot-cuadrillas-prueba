@@ -111,7 +111,9 @@ db.alCambiarSesion(async user => {
     const cambioColores = JSON.stringify(cfg.colores) !== JSON.stringify(S.config.colores);
     const cambioTachado = cfg.tachadoPodaPrivada !== S.config.tachadoPodaPrivada;
     const cambioPlanillas = JSON.stringify(cfg.planillas) !== JSON.stringify(S.config.planillas);
+    const cambioRayos = JSON.stringify(cfg.rayos) !== JSON.stringify(S.config.rayos);
     S.config = cfg;
+    if (cambioRayos) dispatchEvent(new Event('ajustes-rayos'));   // lo escucha el mapa del clima
     activarPrivados(cfg.tachadoPodaPrivada);
     const r = ruta();
     // Si la pantalla de emisión se dibujó antes de que llegara la configuración, completa
@@ -127,7 +129,7 @@ db.alCambiarSesion(async user => {
       }
     }
     if ((cambioColores || cambioTachado) && S.ot && r.a === 'ot' && r.b === S.ot.id && r.c !== 'cierre') conservarScroll(pintarOt);
-    if ((cambioTachado || cambioPlanillas) && r.a === 'sup') enrutar();
+    if ((cambioTachado || cambioPlanillas || (cambioRayos && r.b === 'opciones')) && r.a === 'sup') enrutar();
   });
   enrutar();
   // Después de una actualización, aviso de lo nuevo (una sola vez)

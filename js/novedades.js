@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.46.0', fecha: '2026-12-22', nombre: 'Rayos: distancia y tiempo a elección', cambios: [
+    { para: 'admin', txt: 'Configuración → Opciones: se puede cambiar a cuántos kilómetros de una línea y de cuántos minutos para atrás se cuentan los rayos del mapa del clima. Vienen en 10 km y 15 minutos.' }
+  ] },
   { version: '1.45.0', fecha: '2026-12-22', nombre: 'Rayos en vivo y mapa de calor', cambios: [
     { para: 'admin', txt: 'Clima sobre las líneas: los rayos que detecta el satélite GOES-19 aparecen en el mapa casi en el momento, con cuántos hubo cerca de cada línea y de cada cuadrilla en los últimos 15 minutos. Se prenden y se apagan con "Rayos"; en el celular arrancan apagados porque gastan datos.' },
     { para: 'admin', txt: 'Clima sobre las líneas: colores de mapa de calor, del azul al rojo, y pronóstico con más detalle.' }

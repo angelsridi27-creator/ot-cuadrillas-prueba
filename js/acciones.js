@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import { hoyISO, fechaAR, secuenciaDeNro, codigoDeLinea, textoRelevamiento, fechaRelevISO, PERMISOS_PANEL, PERMISOS_OPT_IN } from './logica.js';
 import { NRO_OT_PDF } from './config.js';
+import { ajustesRayos } from './rayos.js';
 import { S, app, temaActual, aplicarTema, esSup, esDueno, limpiarSubs, toast, conservarScroll, pend } from './nucleo.js';
 import { vistaLogin } from './vistas/acceso.js';
 import { pintarOt, zonaEnvioCierre } from './vistas/cuadrilla.js';
@@ -576,6 +577,12 @@ app.addEventListener('submit', async e => {
     return;
   }
 
+  if (f.dataset.form === 'ajustes-rayos') {
+    const val = n => /** @type {HTMLInputElement} */ (f.querySelector(`[name=${n}]`)).value;
+    const a = ajustesRayos({ km: val('km'), min: val('min') });
+    try { await db.guardarAjustesRayos(a, S.perfil); toast(`Guardado: rayos a menos de ${a.km} km en los últimos ${a.min} minutos`, 'ok'); } catch (err) { toast(err.message, 'error'); }
+    return;
+  }
   if (f.dataset.form === 'colores') {
     const colores = [0, 1, 2, 3, 4].map(i => d['c' + i]);
     try { await db.guardarColores(colores); toast('Colores guardados', 'ok'); } catch (err) { toast(err.message, 'error'); }

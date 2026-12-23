@@ -49,6 +49,7 @@ interface Config {
   codigosLinea: Record<string, string>;
   codigosOT: Record<string, string>;
   tachadoPodaPrivada: boolean;
+  rayos?: { km: number; min: number; fecha?: string; porNombre?: string } | null;
   tachadoPodaPrivadaCambio?: { fecha: string; por: string; porNombre: string } | null;
   planillas?: Planilla[];
 }

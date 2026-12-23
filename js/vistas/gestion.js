@@ -3,6 +3,7 @@ import * as db from '../db.js';
 import { fechaAR, fondoPrioridad, avanceOT, categoriaOT, textoInicialOT, compararPiquetes, CATEGORIAS_OT, COLORES_DEFECTO, textoPiquete, excluidoDeOT, codigoDeLinea, textoRelevamiento, resumenPrivados, PODA_PELIGROSA, podaPeligrosaDe, PERMISOS_PANEL, PERMISOS_OPT_IN, PERMISOS_SOLO_ADMIN } from '../logica.js';
 import { URL_APP_PODA, CORREO_ADMIN } from '../config.js';
 import { S, esc, esDueno, puede } from '../nucleo.js';
+import { AJUSTES, ajustesRayos } from '../rayos.js';
 import { chipsJornadas, barraAvance } from './cuadrilla.js';
 
 // Poda peligrosa de todas las zonas, leída de la app de poda (solo lectura)
@@ -293,11 +294,26 @@ function supPlanillas() {
     </div>`);
 }
 
+/** Distancia y tiempo con que el mapa del clima cuenta los rayos cerca de cada línea */
+function tarjetaRayos() {
+  const a = ajustesRayos(S.config.rayos), c = S.config.rayos;
+  const campo = (k, t, u) => `<label>${t}<span class="fila"><input type="number" name="${k}" value="${a[k]}" min="${AJUSTES[k][1]}" max="${AJUSTES[k][2]}" step="1" inputmode="numeric" required><span>${u}</span></span></label>`;
+  return `<form class="tarjeta angosta" data-form="ajustes-rayos">
+      <strong>Rayos en el mapa del clima</strong>
+      <p class="gris">Cuándo un rayo cuenta como cercano a una línea o a una cuadrilla. Vale para todos los que ven el mapa.</p>
+      ${campo('km', `Distancia a la línea (de ${AJUSTES.km[1]} a ${AJUSTES.km[2]})`, 'km')}
+      ${campo('min', `Cuánto tiempo para atrás (de ${AJUSTES.min[1]} a ${AJUSTES.min[2]})`, 'minutos')}
+      <p class="nota">El satélite ubica cada rayo con unos 4 km de error: con menos de 5 km pueden quedar afuera rayos que sí cayeron cerca. Más minutos tardan más en cargar y gastan más datos (unos 16 MB cada 15 minutos).</p>
+      ${c && c.fecha ? `<p class="chico gris">Último cambio: ${fechaAR(c.fecha.slice(0, 10))}${c.porNombre ? ' · ' + esc(c.porNombre) : ''}</p>` : ''}
+      <button class="btn btn-primario" type="submit">Guardar</button>
+    </form>`;
+}
+
 function supOpciones() {
   const on = S.config.tachadoPodaPrivada;
   const c = S.config.tachadoPodaPrivadaCambio;
   panelMain(`
-    <div class="panel-cab"><div><h1>Opciones</h1><p class="gris">Ajustes generales de cómo funcionan las OT.</p></div></div>
+    <div class="panel-cab"><div><h1>Opciones</h1><p class="gris">Ajustes generales de las OT y del mapa del clima.</p></div></div>
     <div class="tarjeta angosta">
       <div class="fila-esp"><strong>Tachar en las OT la poda que certifican los inspectores</strong>
         <span class="estado ${on ? 'estado-cert' : ''}">${on ? 'Activado' : 'Desactivado'}</span></div>
@@ -308,7 +324,7 @@ function supOpciones() {
       ${on
         ? `<button class="btn btn-peligro" data-accion="tachado-off">Desactivar y destachar todo</button>`
         : `<button class="btn btn-secundario" disabled title="La forma de volver a activarlo se define más adelante">Volver a activar · todavía no disponible</button>`}
-    </div>`);
+    </div>${puede('clima') ? tarjetaRayos() : ''}`);
 }
 
 function supColores() {

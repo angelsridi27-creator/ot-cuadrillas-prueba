@@ -554,6 +554,15 @@ class PruebasDePantalla(unittest.TestCase):
         p.locator('[data-cl-rango]').press('ArrowRight')   # en otra hora no se muestran
         self.assertIn('hora actual', p.inner_text('[data-cl-rayos-estado]'))
         self.assertEqual(p.locator('[data-cl-rayos-lista] [data-cl-linea]').count(), 0)
+        # La distancia y el tiempo se cambian en Opciones y el mapa los usa
+        self.ir(p, '#/sup/opciones')
+        p.fill('[data-form=ajustes-rayos] [name=km]', '5')
+        p.fill('[data-form=ajustes-rayos] [name=min]', '10')
+        p.click('[data-form=ajustes-rayos] [type=submit]')
+        p.wait_for_selector('.toast-ok')
+        self.ir(p, '#/sup/clima')
+        p.wait_for_selector('[data-cl-rayos-lista] [data-cl-linea]')
+        self.assertIn('menos de 5 km, 10 min', p.inner_text('[data-cl-rayos-lista]'))
         p.uncheck('[data-cl-rayos]')
         self.assertEqual(p.inner_text('[data-cl-rayos-estado]'), '')
         cel = self.abrir(ancho=390, alto=844)

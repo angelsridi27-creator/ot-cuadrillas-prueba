@@ -9,7 +9,7 @@ import { cuadrillasHoy } from '../logica.js';
 import { cargarRecursos } from '../mapa.js';
 import { indiceLineas } from '../lineas-mapa.js';
 import { CAPAS, HORAS, LEJOS, RAFAGA_FUERTE, climaDeLinea, colorDe, leerClima, loQueViene, muestrasDe, nombreCorto, pasoActual, urlClima, valorCampo, valorEn } from '../clima.js';
-import { CERCA_KM, VENTANA_MS, resumenPorLinea, seguirRayos } from '../rayos.js';
+import { ajustesRayos, resumenPorLinea, seguirRayos } from '../rayos.js';
 import { haceCuanto } from './actualizado.js';
 import { panelMain } from './gestion.js';
 
@@ -98,6 +98,7 @@ function iniciar(caja, geo) {
       <div class="cl-ver"><label><input type="checkbox" data-cl-rayos ${st.rayos ? 'checked' : ''}>Rayos</label><label><input type="checkbox" data-cl-viento checked>Viento</label>
         ${puede('ubicacion') ? '<label><input type="checkbox" data-cl-cuad checked>Cuadrillas</label>' : ''}</div>
       <p class="cl-estado" data-cl-rayos-estado></p>
+      ${puede('opciones') ? '<a class="cl-ajustar" href="#/sup/opciones">Cambiar distancia y tiempo de los rayos</a>' : ''}
       <p class="cl-fuente">Pronóstico por modelo, no una medición. ${fuente}. Rayos: satélite GOES-19 (NOAA), dentro de la nube y a tierra, con unos km de error.${pron.aviso ? ` <b>${esc(pron.aviso)}</b>` : ''}</p>
       <div class="cl-botones"><a href="${URL_RADAR}" target="_blank" rel="noopener">Radar en Windy ↗</a>${caja.requestFullscreen ? '<button type="button" data-cl-pantalla>Pantalla completa</button>' : ''}</div>
     </div>
@@ -224,6 +225,8 @@ function iniciar(caja, geo) {
   /** Destellos en curso: las descargas de cada archivo se reparten en los 20 segundos siguientes */
   const destellos = [];
   const cr = document.createElement('canvas'); paneRayos.appendChild(cr);
+  /** Distancia y tiempo que se eligieron en Configuración → Opciones */
+  let aj = ajustesRayos(S.config.rayos);
   const alVivo = () => st.rayos && st.h === h0;
   /** Cuántas líneas entran en la lista de la derecha (con rayos se reparte el lugar) */
   const cuantas = () => alVivo() && innerWidth > 900 ? (caja.clientHeight > 760 ? 5 : 3) : 6;
@@ -240,7 +243,7 @@ function iniciar(caja, geo) {
     for (const y of tormenta.rayos) {
       if ((y.en || 0) > ahoraMs) continue;   // todavía no destelló
       const p = mapa.latLngToContainerPoint([y.lat, y.lon]);
-      if (p.x > -10 && p.y > -10 && p.x < t.x + 10 && p.y < t.y + 10) pts.push([p.x, p.y, Math.min(1, (ahoraMs - y.t) / VENTANA_MS)]);
+      if (p.x > -10 && p.y > -10 && p.x < t.x + 10 && p.y < t.y + 10) pts.push([p.x, p.y, Math.min(1, (ahoraMs - y.t) / (aj.min * 60000))]);
     }
     // primero las viejas (chicas y tenues), arriba las recientes con borde
     pts.sort((a, b) => b[2] - a[2]);
@@ -264,7 +267,6 @@ function iniciar(caja, geo) {
     if (sigue && cr.isConnected) cuadroRayo = requestAnimationFrame(pintarRayos);
   }
   const contar = n => n === 1 ? '1 descarga' : n.toLocaleString('es-AR') + ' descargas';
-  const min15 = Math.round(VENTANA_MS / 60000);
   /** Lo escrito sobre los rayos: estado, lista por línea, línea elegida y cuadrillas */
   function pintarRayosPanel() {
     const vivo = alVivo(), por = vivo ? resumenPorLinea(tormenta.rayos) : new Map(), estado = $('[data-cl-rayos-estado]'), lista = $('[data-cl-rayos-lista]'), linea = $('[data-cl-rayos-linea]');
@@ -273,25 +275,25 @@ function iniciar(caja, geo) {
     const enProv = T.rayos.filter(r => r.lon > -65.8 && r.lon < -61.75 && r.lat > -35.02 && r.lat < -29.48).length;
     estado.textContent = !st.rayos ? '' : st.h !== h0 ? 'Los rayos se ven con la barra en la hora actual.'
       : !T.ultimo ? (T.error || 'Buscando rayos en el satélite…')
-        : `${contar(enProv)} en ${min15} min en la zona de la provincia. ${atrasado || T.error ? 'Sin datos nuevos desde las' : 'Satélite:'} ${horaSeg(T.ultimo)}.`;
+        : `${contar(enProv)} en ${aj.min} min en la zona de la provincia. ${atrasado || T.error ? 'Sin datos nuevos desde las' : 'Satélite:'} ${horaSeg(T.ultimo)}.`;
     const vistos = new Set(), orden = [...por].map(([i, x]) => ({ ...x, l: lineas[i] })).sort((a, b) => b.n - a.n).filter(x => { const k = x.l.kv + x.l.n; return !vistos.has(k) && vistos.add(k); });
-    lista.innerHTML = !vivo || !T.ultimo ? '' : `<h3 class="cl-h-rayos">Rayos a menos de ${CERCA_KM} km, ${min15} min</h3>${orden.length
+    lista.innerHTML = !vivo || !T.ultimo ? '' : `<h3 class="cl-h-rayos">Rayos a menos de ${aj.km} km, ${aj.min} min</h3>${orden.length
       ? `<div class="cl-lista">${orden.slice(0, cuantas()).map(x => `<button type="button" data-cl-linea="${x.l.i}" ${x.l.i === st.sel ? 'aria-current="true"' : ''}><span>${esc(x.l.n)}</span><b>${x.n.toLocaleString('es-AR')}</b></button>`).join('')}</div>`
       : '<p>Ninguna línea con rayos cerca.</p>'}`;
     if (linea) {
       const x = por.get(st.sel);
-      linea.textContent = !vivo || !T.ultimo ? '' : x ? `Rayos: ${contar(x.n)} a menos de ${CERCA_KM} km en ${min15} min. La última, a ${Math.max(1, Math.round(x.km))} km, ${haceCuanto(x.t)}.` : `Rayos: ninguno a menos de ${CERCA_KM} km en ${min15} min.`;
+      linea.textContent = !vivo || !T.ultimo ? '' : x ? `Rayos: ${contar(x.n)} a menos de ${aj.km} km en ${aj.min} min. La última, a ${Math.max(1, Math.round(x.km))} km, ${haceCuanto(x.t)}.` : `Rayos: ninguno a menos de ${aj.km} km en ${aj.min} min.`;
     }
     for (const c of cuadrillas) {
       const x = por.get(c.i);
-      c.mk.setIcon(L.divIcon({ className: 'cl-cuad', html: `<span>${esc(c.n)}${x ? ` <i title="${contar(x.n)} a menos de ${CERCA_KM} km en ${min15} min"><svg width="9" height="12" viewBox="0 0 11 14" fill="currentColor" aria-hidden="true"><path d="M7 0 0 8h4l-1 6 8-9H6z"/></svg>${x.n.toLocaleString('es-AR')}</i>` : ''}</span>`, iconSize: [0, 0] }));
+      c.mk.setIcon(L.divIcon({ className: 'cl-cuad', html: `<span>${esc(c.n)}${x ? ` <i title="${contar(x.n)} a menos de ${aj.km} km en ${aj.min} min"><svg width="9" height="12" viewBox="0 0 11 14" fill="currentColor" aria-hidden="true"><path d="M7 0 0 8h4l-1 6 8-9H6z"/></svg>${x.n.toLocaleString('es-AR')}</i>` : ''}</span>`, iconSize: [0, 0] }));
     }
   }
   function prenderRayos(si) {
     st.rayos = si;
     if (cortar) { cortar(); cortar = null; }
     destellos.length = 0; tormenta = { rayos: [], nuevos: [], ultimo: 0, error: '', cargando: false };
-    if (si) cortar = seguirRayos(geo.lines.map(l => l.g), n => {
+    if (si) cortar = seguirRayos(geo.lines.map(l => l.g), aj, n => {
       if (!caja.isConnected) return;
       tormenta = n;
       if (!quieto.matches && alVivo()) for (const r of n.nuevos.slice(-400)) { r.en = Date.now() + Math.random() * 19000; destellos.push({ r, en: r.en }); }
@@ -301,7 +303,10 @@ function iniciar(caja, geo) {
   }
   mapa.on('movestart zoomstart', () => { cancelAnimationFrame(cuadroRayo); cr.getContext('2d').clearRect(0, 0, cr.width, cr.height); });
   mapa.on('moveend resize', pintarRayos);
-  S.subs.push(() => { if (cortar) cortar(); cancelAnimationFrame(cuadroRayo); });
+  // Si cambian los ajustes con el mapa abierto (o llegan después que el mapa), se vuelve a contar
+  const alAjustar = () => { const n = ajustesRayos(S.config.rayos); if (n.km === aj.km && n.min === aj.min) return; aj = n; if (st.rayos) prenderRayos(true); };
+  addEventListener('ajustes-rayos', alAjustar);
+  S.subs.push(() => { removeEventListener('ajustes-rayos', alAjustar); if (cortar) cortar(); cancelAnimationFrame(cuadroRayo); });
 
   // ---- Lo que cambia con la hora, la capa y la línea elegida ----
   function pintarLineas() {

@@ -1102,6 +1102,7 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .cl-viene { display: flex; flex-direction: column; padding-top: 10px; }
 .cl-ver { display: flex; gap: 14px; }
 .clima-lineas .cl-estado { margin-top: -10px; }
+.cl-ajustar { margin-top: -8px; color: #FFFFFF; font-size: 13px; }
 .cl-estado:empty, .cl-de-rayos:empty { display: none; }
 .clima-lineas .cl-de-rayos { padding-top: 8px; }
 .clima-lineas .cl-h-rayos { margin-top: 14px; }

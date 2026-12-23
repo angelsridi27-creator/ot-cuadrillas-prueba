@@ -1011,6 +1011,92 @@ export async function importarTct(archivo, avance) {
   return n;
 }
 
+// ---------------- Maquetas 3D ----------------
+// maquetas/{id}: ficha (nombre, fecha, tapa, "datos" con las vistas y la lista de fotos). maquetas_archivos/{id}__{clave}__{n}:
+// el modelo y las imágenes en base64, en pedazos (un documento de Firestore no puede pasar de 1 MB).
+
+const PEDAZO_MAQUETA = 700000;
+const docMaq = (id, clave, n = 0) => doc(db, 'maquetas_archivos', `${id}__${clave}__${n}`);
+
+/**
+ * @param {(lista: any[]) => void} cb
+ * @param {(e: Error) => void} [onError]
+ */
+export function escucharMaquetas(cb, onError) {
+  return onSnapshot(collection(db, 'maquetas'), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), onError || (() => {}));
+}
+
+/** @type {Map<string, Promise<string>>} */
+const maquetasCache = new Map();
+/**
+ * Contenido de una maqueta: el texto si es JSON, o una dirección para mostrar si es una imagen ('' si no está cargado).
+ * @param {string} id
+ * @param {string} clave  modelo, suelo, mini, v000 (foto común) o t000 (térmica)
+ * @returns {Promise<string>}
+ */
+export function archivoMaqueta(id, clave) {
+  const k = id + '|' + clave;
+  if (!maquetasCache.has(k)) {
+    maquetasCache.set(k, (async () => {
+      const d = await getDoc(docMaq(id, clave));
+      if (!d.exists()) { maquetasCache.delete(k); return ''; }
+      const x = d.data();
+      const resto = await Promise.all(Array.from({ length: (x.partes || 1) - 1 }, (_, i) => getDoc(docMaq(id, clave, i + 1))));
+      if (resto.some(r => !r.exists())) { maquetasCache.delete(k); return ''; }
+      const data = x.data + resto.map(r => r.data().data).join('');
+      return x.tipo === 'json' ? data : 'data:image/jpeg;base64,' + data;
+    })().catch(e => { maquetasCache.delete(k); throw e; }));
+  }
+  return /** @type {Promise<string>} */ (maquetasCache.get(k));
+}
+
+const aBase64 = (/** @type {Blob} */ b) => new Promise((ok, mal) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(',')[1] || '');
+  r.onerror = () => mal(r.error);
+  r.readAsDataURL(b);
+});
+
+/**
+ * Sube una parte de una maqueta (un archivo .maqueta ya leído). Si se corta, se puede volver a cargar: pisa lo mismo.
+ * @param {PaqueteMaqueta} p
+ * @param {() => void} [avance]  se llama por cada contenido guardado
+ */
+export async function cargarParteMaqueta(p, avance) {
+  const m = p.meta, fotos = m.fotos || [];
+  // La ficha va primero: si faltan las reglas o el permiso, falla acá y no después de subir todo
+  await setDoc(doc(db, 'maquetas', p.id), {
+    nombre: String(m.nombre || p.id).slice(0, 80), fecha: String(m.fecha || '').slice(0, 10), nota: String(m.nota || '').slice(0, 300),
+    tapa: m.tapa || '', nFotos: fotos.length, nRevisar: fotos.filter(f => f.o).length, de: p.de,
+    datos: JSON.stringify({ base: m.base, vistas: m.vistas, carteles: m.carteles, fotos }),
+    actualizado: serverTimestamp(), por: quienSoy().nombre
+  }, { merge: true });
+  const cola = [...p.archivos];
+  const obrero = async () => {
+    for (let a = cola.shift(); a; a = cola.shift()) {
+      const texto = a.t === 'json' ? await a.blob.text() : /** @type {string} */ (await aBase64(a.blob));
+      const n = Math.max(1, Math.ceil(texto.length / PEDAZO_MAQUETA));
+      for (let i = n - 1; i >= 0; i--) {
+        await setDoc(docMaq(p.id, a.k, i), { maqueta: p.id, tipo: a.t, partes: n, data: texto.slice(i * PEDAZO_MAQUETA, (i + 1) * PEDAZO_MAQUETA) });
+      }
+      maquetasCache.delete(p.id + '|' + a.k);
+      if (avance) avance();
+    }
+  };
+  await Promise.all([obrero(), obrero(), obrero()]);
+  await updateDoc(doc(db, 'maquetas', p.id), { ['partes.p' + p.parte]: true });
+  anotar('Maqueta 3D cargada', `${m.nombre} · archivo ${p.parte} de ${p.de}`, p.id);
+}
+
+/** Borra una maqueta con su modelo y sus fotos (solo el administrador). */
+export async function borrarMaqueta(m) {
+  const s = await getDocs(query(collection(db, 'maquetas_archivos'), where('maqueta', '==', m.id)));
+  for (const d of s.docs) await deleteDoc(d.ref);
+  await deleteDoc(doc(db, 'maquetas', m.id));
+  for (const k of [...maquetasCache.keys()]) if (k.startsWith(m.id + '|')) maquetasCache.delete(k);
+  anotar('Maqueta 3D borrada', m.nombre, m.id);
+}
+
 // ---------------- Datos de demostración (solo entorno de prueba) ----------------
 // data/demo.json tiene datos ficticios: { colección: { id: datos } } (inv e inv_hist incluidos).
 // Nunca corre contra la base real: además de este control, la base real no tiene reglas que lo permitan.

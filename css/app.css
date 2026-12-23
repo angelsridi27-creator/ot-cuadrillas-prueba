@@ -1261,3 +1261,17 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .perf-s-F1, .perf-s-F2, .perf-s-F3 { stroke-width: 2.2; }
 .perf-s-F1 { stroke: var(--pf1); } .perf-s-F2 { stroke: var(--pf2); } .perf-s-F3 { stroke: var(--pf3); }
 .perf-m-F1 { fill: var(--pf1); } .perf-m-F2 { fill: var(--pf2); } .perf-m-F3 { fill: var(--pf3); }
+
+/* Maquetas 3D */
+.maq-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.maq-tarjeta { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.maq-tapa { display: block; aspect-ratio: 16 / 10; background: var(--sup-2); }
+.maq-tapa img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.maq-datos { padding: 14px 16px 16px; display: grid; gap: 8px; }
+.maq-datos h2 { font-size: 18px; }
+.maq-datos h2 a { color: inherit; text-decoration: none; }
+.maq-datos p { margin: 0; }
+.maq-rev { color: var(--rojo); }
+[data-tema=oscuro] .maq-rev { color: #FF9C94; }
+.maq-marco { display: block; width: 100%; height: calc(100vh - 190px); height: calc(100dvh - 190px); min-height: 460px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--sup-2); }
+.maq-marco.maq-llena { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; border: 0; border-radius: 0; z-index: 1000; }

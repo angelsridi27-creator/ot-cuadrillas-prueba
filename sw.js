@@ -1,10 +1,10 @@
 // Service worker: guarda la app en el teléfono para que abra sin señal.
 // Los datos (OT, marcas) los maneja Firestore con su propia caché sin conexión.
-const VERSION = 'cuadrillas-v1.56.0';
+const VERSION = 'cuadrillas-v1.57.0';
 const APP = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/main.js', './js/nucleo.js', './js/acciones.js', './js/errores.js', './js/vistas/errores.js', './js/vistas/tecnico.js', './js/vistas/novedades.js', './js/vistas/inicio.js', './js/vistas/buscar.js', './js/vistas/registro.js', './img/inicio.svg', './js/vistas/acceso.js', './js/vistas/cuadrilla.js', './js/vistas/panel.js', './js/vistas/portal.js', './js/vistas/recordatorios.js', './js/vistas/calendario.js', './js/vistas/herramientas.js', './js/vistas/remitos.js', './js/vistas/demo.js', './js/vistas/gestion.js',
-  './js/db.js', './js/logica.js', './js/pdf.js', './js/pdf-remito.js', './js/pdf-cargo.js', './js/vistas/destinatarios.js', './js/vistas/mensaje.js', './js/vistas/actualizado.js', './js/vistas/ayuda.js', './js/vistas/calidad.js', './js/version.js', './js/pdf-tabla.js', './js/config.js', './js/novedades.js', './js/excel.js', './js/mapa.js', './js/lineas-mapa.js', './js/vistas/francos.js', './js/vistas/tct.js', './js/vistas/flujo.js', './js/vistas/ubicacion.js', './js/clima.js', './js/rayos.js', './js/vistas/clima.js', './js/vistas/perfilado.js', './js/pdf-francos.js', './js/pdf-perfilado.js',
+  './js/db.js', './js/logica.js', './js/pdf.js', './js/pdf-remito.js', './js/pdf-cargo.js', './js/vistas/destinatarios.js', './js/vistas/mensaje.js', './js/vistas/actualizado.js', './js/vistas/ayuda.js', './js/vistas/calidad.js', './js/version.js', './js/pdf-tabla.js', './js/config.js', './js/novedades.js', './js/excel.js', './js/mapa.js', './js/lineas-mapa.js', './js/vistas/francos.js', './js/vistas/tct.js', './js/vistas/flujo.js', './js/vistas/ubicacion.js', './js/clima.js', './js/rayos.js', './js/vistas/clima.js', './js/vistas/perfilado.js', './js/vistas/maquetas.js', './maqueta3d/index.html', './maqueta3d/visor.js', './js/pdf-francos.js', './js/pdf-perfilado.js',
   './icons/icono.svg', './icons/icono-180.png', './icons/icono-192.png', './icons/icono-512.png', './icons/logo-epec.png'
 ];
 const CDN = [
@@ -38,7 +38,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
 
   // Páginas: primero la red, si no hay señal la copia guardada
-  if (req.mode === 'navigate') {
+  // (los marcos de adentro del portal, como la maqueta 3D, van con los archivos de la app)
+  if (req.mode === 'navigate' && req.destination !== 'iframe') {
     e.respondWith(fetch(req).then(r => {
       const copia = r.clone();
       caches.open(VERSION).then(c => c.put('./index.html', copia));

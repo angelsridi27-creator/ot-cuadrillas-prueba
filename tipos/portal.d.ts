@@ -318,3 +318,11 @@ interface FrancosIndice {
   meses: { id: string; t: string }[];
   sync?: { en?: FechaFirebase; ok?: boolean; msg?: string };
 }
+
+/** Un archivo .maqueta ya leído: una maqueta 3D puede venir en varios (parte / de). */
+interface PaqueteMaqueta {
+  id: string; parte: number; de: number;
+  meta: { nombre: string; fecha?: string; nota?: string; tapa?: string; base?: number[]; vistas?: Record<string, number[][]>; carteles?: string[]; fotos?: any[] };
+  /** k: clave (modelo, suelo, mini, v000, t000) */
+  archivos: { k: string; t: 'json' | 'jpg'; blob: Blob }[];
+}

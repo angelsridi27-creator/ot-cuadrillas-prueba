@@ -66,4 +66,4 @@ export const FIRMA = 'Desarrollado por ' + NOMBRE_DUENO;
 // si una versión solo trae cosas del administrador, se deja la anterior y a los demás no les aparece nada.
 // Tiene que ir ARRIBA de VERSION_APP: js/version.js toma el primer número que encuentra en este archivo.
 export const AVISAR_VERSION_APP = '1.50.0';
-export const VERSION_APP = '1.56.0';
+export const VERSION_APP = '1.57.0';

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Maqueta 3D · Portal de Mantenimiento</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f3ef,#1d2120);--ink:light-dark(#1c211f,#f0f1ec);--sub:light-dark(#545c58,#b3bab4);--pan:light-dark(#fffffff2,#2a302ef2);--lin:light-dark(#d3d6d0,#454d4a);--ac:#f5c400;--ver:#0b5d44}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+h1{font-size:clamp(20px,3vw,26px);font-weight:800;line-height:1.05;margin:0}
+p{margin:0}button{font:600 15px/1 Inter,system-ui,sans-serif;color:var(--ink);background:none;border:0;min-height:44px;padding:0 13px;border-radius:8px;cursor:pointer;white-space:nowrap}
+button:hover{background:light-dark(#0000000d,#ffffff14)}button[aria-pressed=true]{background:var(--ver);color:#fff}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#v{position:fixed;inset:0 var(--pw,0px) 0 0}#v canvas{display:block;touch-action:none;outline-offset:-3px}
+#rot{position:fixed;left:0;top:0;width:0;height:0}header,footer,#ficha,#car{z-index:2}#pan{z-index:3}header{position:fixed;left:20px;top:18px;max-width:min(400px,calc(100% - 40px));pointer-events:none;background:var(--pan);border:1px solid var(--lin);border-radius:12px;padding:14px 18px 12px}
+header p{color:var(--sub);margin-top:6px;font-size:15px}
+#rot div{position:absolute;left:0;top:0;pointer-events:none;font-size:13px;font-weight:600;line-height:1;background:var(--pan);padding:6px 8px 5px;border-radius:6px;white-space:nowrap;will-change:transform}
+#rot .med{background:var(--ac);color:#1c1a10;font-size:15px}
+#ficha{position:fixed;right:calc(20px + var(--pw,0px));top:18px;width:min(310px,calc(100% - 40px));background:var(--pan);border-radius:12px;padding:16px 18px;border:1px solid var(--lin)}
+#ficha b{display:block;font-size:19px;font-weight:800;line-height:1.15;padding-right:36px}#ficha p{font-size:15px;margin-top:6px}#ficha .ver{background:var(--ver);color:#fff;margin-top:10px}#ficha .x{position:absolute;right:4px;top:4px;width:44px;padding:0;font-size:20px}
+footer{position:fixed;left:0;right:var(--pw,0px);bottom:0;padding:0 16px 14px;display:grid;gap:8px;justify-items:center}
+.barra{display:flex;gap:2px;max-width:100%;overflow-x:auto;background:var(--pan);border:1px solid var(--lin);border-radius:12px;padding:4px;scrollbar-width:none}
+.barra button{flex:none}.barra i{flex:none;width:1px;background:var(--lin);margin:6px 5px}
+footer p{font-size:13px;color:var(--sub);text-align:center;background:light-dark(#f3f3efcc,#1d2120cc);border-radius:6px;padding:2px 8px}
+#car{position:fixed;inset:0;display:grid;place-content:center;text-align:center;color:var(--sub);pointer-events:none}
+@media(max-width:640px){#ficha{top:auto;bottom:214px;right:16px;width:calc(100% - 32px)}header{left:16px;top:14px}}
+#pines{position:fixed;left:0;top:0;width:0;height:0;z-index:0}#pines button{position:absolute;left:0;top:0;min-height:0;width:44px;height:44px;padding:0;margin:-22px 0 0 -22px;border-radius:50%;background:none!important;will-change:transform}
+#pines span{display:grid;place-content:center;width:26px;height:26px;margin:auto;border-radius:50%;background:var(--ac);color:#1c1a10;font-size:13px;border:2px solid #fff;box-shadow:0 1px 4px #0006;padding-top:2px}
+#pines .obs span{background:#c22a1d;color:#fff}#pines .act span{outline:4px solid #1c211f}#pines button:hover span{transform:scale(1.15)}
+#pan{position:fixed;inset:0 0 0 auto;width:min(460px,44vw);background:light-dark(#fff,#242a28);border-left:1px solid var(--lin);display:flex;flex-direction:column;gap:10px;padding:14px 16px;overflow-y:auto}
+#pan[hidden]{display:none}#pan .fila{display:flex;gap:8px;align-items:center}
+#pan select{flex:1;font:600 16px/1.2 Inter,system-ui,sans-serif;color:var(--ink);background:light-dark(#f1f2ee,#313836);border:1px solid var(--lin);border-radius:8px;min-height:44px;padding:0 10px}
+#pan b{font-size:19px;font-weight:800;line-height:1.2}#pan small{display:block;font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+#pobs{background:#c22a1d;color:#fff;border-radius:8px;padding:8px 12px;font-size:15px;font-weight:600}
+#pan figure{margin:0;position:relative;background:#111;border-radius:8px;overflow:hidden;aspect-ratio:4/3;max-height:calc((100vh - 330px)/2);min-height:170px;flex:none}
+#pan figure img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}#pan figcaption{position:absolute;left:8px;top:8px;background:#000b;color:#fff;font-size:13px;font-weight:600;line-height:1;padding:6px 8px 5px;border-radius:5px;pointer-events:none}
+#tira{display:flex;gap:5px;overflow-x:auto;flex:none;padding:3px}#tira button{flex:none;width:80px;height:60px;min-height:0;border-radius:6px;background-color:light-dark(#dde4e1,#313836);background-size:960px 720px;padding:0}#tira button[aria-pressed=true]{outline:3px solid var(--ac)}
+#pan .bt{background:light-dark(#f1f2ee,#313836)}#pan .cu{flex:1;text-align:center;font-weight:600;font-size:15px}
+dialog{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#0c0e0d;overflow:auto}dialog::backdrop{background:#000}
+dialog img{display:block;width:100%;height:100%;object-fit:contain;cursor:zoom-in}dialog img.g{width:auto;height:auto;max-width:none;cursor:zoom-out}dialog button{position:fixed;right:12px;top:12px;background:#fff;color:#111;font-size:15px}
+@media(max-width:760px){#pan{width:100%;border:0}#pan figure{max-height:none}}
+#car[hidden]{display:none}#pan figure::after{position:absolute;inset:0;display:grid;place-content:center;color:#cfd6d2;font-size:15px;pointer-events:none}
+#pan figure[data-estado=cargando]::after{content:"Cargando…"}#pan figure[data-estado=falta]::after{content:"Esta foto todavía no está cargada"}#pan figure img:not([src]){visibility:hidden}
+.fila-v{display:flex;gap:8px;max-width:100%}#llena{flex:none;background:var(--pan);border:1px solid var(--lin);border-radius:12px}@media(max-width:640px){.fila-v{flex-direction:column-reverse;align-items:center}#ficha{bottom:268px}}
+</style>
+</head>
+<body>
+<div id="v"></div><div id="rot"></div><div id="pines"></div>
+<header><h1>Maqueta 3D</h1><p>Tocá un equipo para ver qué es, o un punto para ver las fotos que sacó el dron desde ahí. En los rojos hay algo para revisar.</p></header>
+<div id="ficha" hidden><b></b><p></p><button class="ver" hidden></button><button class="x" aria-label="Cerrar">×</button></div>
+<div id="car">Cargando la maqueta…</div>
+<footer>
+<div class="fila-v"><div class="barra" id="vistas"></div><button id="llena" type="button">Pantalla completa</button></div>
+<div class="barra" id="capas"></div>
+<p>Medidas aproximadas, con diferencias de medio metro o más. No usar para distancias de seguridad ni para obra.</p>
+</footer>
+<aside id="pan" hidden aria-label="Fotos de inspección">
+<div class="fila"><select id="zona" aria-label="Qué fotos ver"></select><button class="bt" id="pcer">Cerrar</button></div>
+<div><b id="ptit"></b><small id="pmeta"></small></div><div id="pobs" hidden></div>
+<figure><img id="fv" alt=""><figcaption>Común</figcaption></figure>
+<figure><img id="ft" alt=""><figcaption>Térmica</figcaption></figure>
+<div class="fila"><button class="bt" id="pant" aria-label="Foto anterior">‹</button><span class="cu" id="pcu"></span><button class="bt" id="psig" aria-label="Foto siguiente">›</button><button class="bt" id="pver">Ver desde acá</button></div>
+<div id="tira"></div>
+<small>En la térmica, lo más claro es lo más caliente de esa foto. No indica grados. La ubicación tiene un error de 1 a 3 metros.</small>
+</aside>
+<dialog id="gran"><img alt=""><button>Cerrar</button></dialog>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="visor.js"></script>
+</body>
+</html>

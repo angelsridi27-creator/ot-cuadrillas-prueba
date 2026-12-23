@@ -52,6 +52,9 @@ before(async () => {
       'francos/indice': { meses: [{ id: '2027-03', t: 'Marzo 27' }] },
       'avisos/mensaje': { texto: 'Hola a todos' },
       'tct/t1': { linea: 'L1', ubicacion: 'Apoyo 1', tipo: 'Nido', descripcion: 'Nido', fecha: '2027-03-01', maps: '', fotos: ['f1'], estado: 'pendiente', realizado: null, por: { uid: 'supTctCargar', nombre: 'Sup TcT' } },
+      'maquetas/m1': { nombre: 'E.T. Demo' },
+      'maquetas_archivos/m1__v000__0': { maqueta: 'm1', tipo: 'jpg', partes: 1, data: 'AAAA' },
+      'usuarios/supMaquetas': { nombre: 'Sup Maq', rol: 'supervisor', activo: true, permisos: { habilitados: ['maquetas'] } },
       'tct_fotos/f1': { tct: 't1', data: 'AAAA', por: 'Sup TcT' },
       'config/general': { colores: ['#000'] },
       'inv/panol': { stock: [] },
@@ -368,5 +371,27 @@ describe('Empresas privadas de poda (v19)', () => {
   });
   test('el operario sigue pudiendo marcar sus reclamos', async () => {
     await assertSucceeds(updateDoc(doc(op1, 'reclamos/r1'), { estado: 'Realizado' }));
+  });
+});
+
+describe('Maquetas 3D (v20)', () => {
+  const rutas = ['maquetas/m1', 'maquetas_archivos/m1__v000__0'];
+  test('las ve el administrador o quien las tenga habilitadas; nadie más', async () => {
+    for (const r of rutas) {
+      await assertSucceeds(getDoc(doc(dueno, r)));
+      await assertSucceeds(getDoc(doc(como('supMaquetas'), r)));
+      for (const u of [supTodo, op1, insp, como('emp1'), sinPerfil, anonimo]) await assertFails(getDoc(doc(u, r)), r);
+    }
+  });
+  test('solo el administrador carga y borra', async () => {
+    const pedazo = { maqueta: 'm1', tipo: 'jpg', partes: 1, data: 'BBBB' };
+    const ver = como('supMaquetas');
+    await assertFails(setDoc(doc(ver, 'maquetas/m2'), { nombre: 'x' }));
+    await assertFails(setDoc(doc(ver, 'maquetas_archivos/m1__v001__0'), pedazo));
+    await assertFails(deleteDoc(doc(ver, 'maquetas_archivos/m1__v000__0')));
+    await assertSucceeds(setDoc(doc(dueno, 'maquetas/m2'), { nombre: 'x' }));
+    await assertSucceeds(setDoc(doc(dueno, 'maquetas_archivos/m1__v001__0'), pedazo));
+    await assertFails(setDoc(doc(dueno, 'maquetas_archivos/m1__v002__0'), { ...pedazo, data: 'x'.repeat(700001) }));
+    await assertSucceeds(deleteDoc(doc(dueno, 'maquetas_archivos/m1__v001__0')));
   });
 });

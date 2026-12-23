@@ -45,7 +45,7 @@ CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
                          'wind_gusts_10m_max': [35, 62]}}
 SECCIONES = ['inicio', 'ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo', 'ubicacion', 'clima', 'calendario', 'perfilado']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo', 'ubicacion', 'clima', 'calendario', 'perfilado', 'maquetas']
 
 
 def _clima_provincia(url):
@@ -168,6 +168,8 @@ class PruebasDePantalla(unittest.TestCase):
             return route.fulfill(body=LECTOR_FALSO, headers={'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/javascript'})
         if url.startswith('https://cdn.jsdelivr.net/npm/'):
             # pdf-lib (para los PDF de los remitos) y los módulos que trae consigo
+            if 'three@' in url and os.environ.get('THREE_LOCAL'):   # copia de node_modules/three, para correr sin internet
+                return route.fulfill(path=os.environ['THREE_LOCAL'] + url.split('three@0.128.0')[1], content_type='text/javascript')
             local = os.environ.get('PDF_LIB_LOCAL')
             if local and 'pdf-lib' in url:
                 return route.fulfill(path=local, content_type='text/javascript')
@@ -782,6 +784,59 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertIn('Sin acceso', s.inner_text('#panel-main'))
         self.assertNotIn('Perfilado de aisladores', s.inner_text('.panel-nav'))
 
+    def test_maquetas(self):
+        # El administrador carga una maqueta (en dos archivos), la abre y ve una foto desde un equipo; los demás no la ven
+        import base64
+        jpg = base64.b64decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z')
+        foto = {'i': 0, 'n': 0, 'h': '10:00:00', 'v': 'DEMO_V.JPG', 't': 'DEMO_T.JPG', 'c': 'Viga <b>demo</b>', 'z': ['Pórtico demo'],
+                'p': [-10, 0, 20], 'q': [0, 0, 8], 'F': 1, 'o': 'Nido en la viga.'}
+        meta = {'nombre': 'E.T. DEMO <i>', 'fecha': '2027-01-05', 'nota': 'Datos inventados', 'base': [-30, 30, -20, 20], 'carteles': ['Pórtico demo'],
+                'vistas': {'General': [[-40, 30, 40], [0, 2, 0]]}, 'fotos': [foto]}
+        modelo = json.dumps({'E': [{'n': 'Pórtico demo', 'g': 'port', 'u': 0, 'v': 0, 'h': 8, 'txt': 'Inventado'}],
+                             'P': [{'t': 'box', 'c': [0, 0, 8], 's': [20, 4, 2], 'm': 'viga', 'g': 'port', 'id': 0},
+                                   {'t': 'cyl', 'a': [-9, 0, 0], 'b': [-9, 0, 8], 'r0': .4, 'r1': .3, 'm': 'horm', 'g': 'port', 'id': 0},
+                                   {'t': 'ais', 'a': [0, 0, 7], 'b': [0, 0, 5], 'r': .2, 'm': 'porc', 'g': 'port', 'id': 0},
+                                   {'t': 'hilo', 'a': [-9, 0, 7], 'b': [9, 0, 7], 'f': 1, 'g': 'cond', 'id': 0}]}).encode()
+
+        def paquete(parte, conts):
+            ix = json.dumps({'id': 'et-demo', 'parte': parte, 'de': 2, 'meta': meta,
+                             'archivos': [{'k': k, 't': t, 'n': len(b)} for k, t, b in conts]}).encode()
+            return {'name': f'demo_{parte}.maqueta', 'mimeType': 'application/octet-stream', 'buffer': b'MAQ1\n%010d\n' % len(ix) + ix + b''.join(b for *_, b in conts)}
+        uno = paquete(1, [('modelo', 'json', modelo), ('suelo', 'jpg', jpg), ('mini', 'jpg', jpg)])
+        dos = paquete(2, [('v000', 'jpg', jpg), ('t000', 'jpg', jpg + b'\0' * 1100000)])   # la segunda va en más de un pedazo
+        p = self.abrir()
+        self.ir(p, '#/sup/maquetas', '.vacio')
+        p.set_input_files('[data-maq-cargar]', files=[uno])
+        p.wait_for_selector('text=Falta cargar 1 archivo de 2')
+        p.set_input_files('[data-maq-cargar]', files=[dos, uno])
+        p.wait_for_function("Object.keys((window.__DB.maquetas['et-demo'] || {}).partes || {}).length === 2")
+        p.wait_for_function("!document.querySelector('.maq-tarjeta').innerText.includes('Falta')")
+        self.assertGreater(p.evaluate("Object.keys(window.__DB.maquetas_archivos).filter(k => k.includes('t000')).length"), 1)
+        self.assertIn('E.T. DEMO <i>', p.inner_text('.maq-tarjeta'))
+        p.click('.maq-tarjeta .btn-primario')
+        m = p.frame_locator('.maq-marco')
+        m.locator('#pines button').first.wait_for(state='attached', timeout=20000)
+        self.assertEqual(m.locator('h1').inner_text(), 'E.T. DEMO <i>')
+        m.locator('#pines button').first.evaluate('b => b.click()')
+        m.locator('figure[data-estado=lista] #ft').wait_for()
+        m.locator('figure[data-estado=lista] #fv').wait_for()
+        self.assertEqual(m.locator('#ptit').inner_text(), 'Viga <b>demo</b>')
+        self.assertIn('Nido', m.locator('#pobs').inner_text())
+        m.locator('#pcer').click(); m.locator('#llena').click()
+        self.assertIn('maq-llena', p.get_attribute('.maq-marco', 'class'))
+        m.locator('#llena').click()
+        self.ir(p, '#/sup/maquetas', '[data-maq-borrar]')
+        p.click('[data-maq-borrar]')
+        p.wait_for_function("!Object.keys(window.__DB.maquetas_archivos).length && !Object.keys(window.__DB.maquetas).length")
+        # Sin el permiso no aparece en el menú ni se entra por la dirección; con el permiso se ve, pero no se carga
+        s = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(s, '#/sup/maquetas')
+        self.assertIn('Sin acceso', s.inner_text('#panel-main'))
+        self.assertNotIn('Maquetas', s.inner_text('.panel-nav'))
+        s.evaluate("window.__DB.usuarios.uS2.permisos = { habilitados: ['maquetas'] }; window.__emitir();")
+        self.ir(s, '#/sup/maquetas', '.vacio')
+        self.assertEqual(s.locator('[data-maq-cargar]').count(), 0)
+
     def test_recordatorio_para_otro_y_registro(self):
         # El administrador le manda un recordatorio a un operario (no a sí mismo)
         p = self.abrir()
@@ -931,7 +986,7 @@ class PruebasDePantalla(unittest.TestCase):
         p.locator('.tct-linea[open] [data-tct=realizado]').first.click()
         p.wait_for_function("Object.values(window.__DB.tct).find(t => t.linea === 'LÍNEA DEMO C').estado === 'realizado'")
         p.select_option('[data-tct-filtro=estado]', 'realizado')
-        self.assertIn('LÍNEA DEMO C', p.inner_text('#panel-main'))
+        p.wait_for_selector('.tct-lista >> text=LÍNEA DEMO C')   # la pantalla se entera un instante después que la base
 
     def test_trabajos_tct_permisos(self):
         p = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})

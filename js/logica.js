@@ -348,12 +348,12 @@ export const PERMISOS_PANEL = [
   { grupo: 'Vehículos', items: [['vehiculos', 'Vehículos']] },
   { grupo: 'Herramientas y pañol', items: [['inventario', 'Inventario (herramientas, a cargo de, afuera)'], ['pertigas', 'Pértigas'], ['panol', 'Stock del pañol'], ['remitosHist', 'Remitos históricos'], ['remitos', 'Emitir remitos (registra en las planillas)']] },
   { grupo: 'Personal', items: [['francos', 'Ver licencias, francos y 63o del personal'], ['francosCargar', 'Cargar licencias, francos, 63o y feriados']] },
-  { grupo: 'Otros', items: [['calendario', 'Calendario de recordatorios'], ['clima', 'Clima sobre las líneas (mapa con pronóstico)'], ['appPoda', 'App de poda'], ['appPerfilado', 'App de perfilado (link y columna en Usuarios)'], ['perfilado', 'Resultados del perfilado de aisladores'], ['licencias', 'Tablero de licencias (link)']] }
+  { grupo: 'Otros', items: [['calendario', 'Calendario de recordatorios'], ['maquetas', 'Maquetas 3D de las estaciones'], ['clima', 'Clima sobre las líneas (mapa con pronóstico)'], ['appPoda', 'App de poda'], ['appPerfilado', 'App de perfilado (link y columna en Usuarios)'], ['perfilado', 'Resultados del perfilado de aisladores'], ['licencias', 'Tablero de licencias (link)']] }
 ];
 
 /** ¿Un perfil puede ver una parte del panel? (dueno = la cuenta de administrador, ve todo) */
 // Permisos que hay que habilitar uno por uno (por defecto, nadie los tiene salvo el administrador)
-export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar', 'tctCargar', 'flujo', 'ubicacion', 'clima', 'appPerfilado', 'calendario', 'perfilado'];
+export const PERMISOS_OPT_IN = ['remitos', 'remitosHist', 'registro', 'francos', 'francosCargar', 'tctCargar', 'flujo', 'ubicacion', 'clima', 'appPerfilado', 'calendario', 'perfilado', 'maquetas'];
 // Por ahora solo el administrador (no se pueden habilitar a nadie más; las reglas de la base también lo frenan)
 export const PERMISOS_SOLO_ADMIN = ['francosCargar'];
 
@@ -1134,3 +1134,30 @@ export function tipoCadena(t) {
 
 /** Número con coma decimal; sin dato, una raya. @param {number|null} v */
 export const conComa = v => (v === null ? '—' : String(v).replace('.', ','));
+
+// ---------------- Maquetas 3D ----------------
+
+/**
+ * Lee un archivo .maqueta: "MAQ1", el largo del índice en 10 dígitos, el índice (JSON) y los contenidos uno atrás del otro.
+ * No lo carga entero en memoria: de cada contenido devuelve su pedazo de archivo.
+ * @param {Blob & {name?: string}} archivo
+ * @returns {Promise<PaqueteMaqueta>}
+ */
+export async function leerPaqueteMaqueta(archivo) {
+  const mal = () => new Error(`"${archivo.name || 'El archivo'}" no es una maqueta o está incompleto.`);
+  const cab = await archivo.slice(0, 16).text();
+  if (!/^MAQ1\n\d{10}\n$/.test(cab)) throw mal();
+  const largo = Number(cab.slice(5, 15));
+  let ix;
+  try { ix = JSON.parse(await archivo.slice(16, 16 + largo).text()); } catch (_) { throw mal(); }
+  if (!ix || !/^[a-z0-9-]{1,60}$/.test(ix.id || '') || !ix.meta || !Array.isArray(ix.archivos)) throw mal();
+  let desde = 16 + largo;
+  const archivos = ix.archivos.map(a => {
+    if (!/^[a-z0-9]{1,20}$/.test(a.k || '') || !['json', 'jpg'].includes(a.t) || !(a.n > 0)) throw mal();
+    const blob = archivo.slice(desde, desde + a.n);
+    desde += a.n;
+    return { k: a.k, t: a.t, blob };
+  });
+  if (desde !== archivo.size) throw mal();
+  return { id: ix.id, parte: Number(ix.parte) || 1, de: Number(ix.de) || 1, meta: ix.meta, archivos };
+}

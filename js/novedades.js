@@ -4,6 +4,11 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.57.0', fecha: '2026-12-23', nombre: 'Maquetas 3D de las estaciones', cambios: [
+    { para: 'admin', txt: 'Sección nueva "Maquetas 3D": las estaciones en 3D armadas con las fotos del dron. Tocando un equipo o un punto se ven sus fotos, común y térmica, y se pueden medir distancias.' },
+    { para: 'admin', txt: 'Las maquetas se cargan con el botón "Cargar maqueta" (solo el administrador). Las fotos quedan guardadas en la base, no en la página.' },
+    { para: 'admin', txt: 'Permiso nuevo en Permisos → Otros: "Maquetas 3D de las estaciones". Nadie lo tiene por defecto.' }
+  ] },
   { version: '1.56.0', fecha: '2026-12-23', nombre: 'Informe del perfilado como planilla', cambios: [
     { para: 'admin', txt: 'El informe PDF del perfilado pasa a ser una planilla con recuadros: datos, lecturas de cada plato, un gráfico por fase, observaciones y lugar para las firmas (perfiló, revisó, aprobó). Sigue siendo una hoja por piquete.' }
   ] },

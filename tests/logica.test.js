@@ -583,6 +583,21 @@ describe('Perfilado de aisladores', () => {
     assert.equal(L.tipoCadena('RETENCION DOBLE'), 'Retención doble');
     assert.deepEqual([L.conComa(2.5), L.conComa(0), L.conComa(null)], ['2,5', '0', '—']);
   });
+  test('permiso de maquetas 3D: oculto salvo para el administrador o quien lo tenga habilitado', () => {
+    assert.equal(L.puedeVer({}, 'maquetas', false), false);
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['maquetas'] } }, 'maquetas', false), true);
+    assert.equal(L.puedeVer({}, 'maquetas', true), true);
+  });
+  test('archivo .maqueta: se leen el índice y cada contenido, y se rechaza lo cortado o ajeno', async () => {
+    const armar = (ix, cont) => { const j = JSON.stringify(ix); return new Blob(['MAQ1\n' + String(Buffer.byteLength(j)).padStart(10, '0') + '\n', j, cont]); };
+    const ix = { id: 'et-demo', parte: 1, de: 2, meta: { nombre: 'E.T. Ñandú' }, archivos: [{ k: 'modelo', t: 'json', n: 2 }, { k: 'v000', t: 'jpg', n: 3 }] };
+    const p = await L.leerPaqueteMaqueta(armar(ix, '{}abc'));
+    assert.deepEqual([p.id, p.parte, p.de, p.meta.nombre], ['et-demo', 1, 2, 'E.T. Ñandú']);
+    assert.deepEqual(await Promise.all(p.archivos.map(a => a.blob.text())), ['{}', 'abc']);
+    await assert.rejects(L.leerPaqueteMaqueta(armar(ix, '{}ab')), /incompleto/);
+    await assert.rejects(L.leerPaqueteMaqueta(new Blob(['cualquier cosa'])), /no es una maqueta/);
+    await assert.rejects(L.leerPaqueteMaqueta(armar({ ...ix, id: '../otro' }, '{}abc')), /no es una maqueta/);
+  });
   test('permiso de resultados del perfilado: oculto salvo para el administrador o quien lo tenga habilitado', () => {
     assert.equal(L.puedeVer({}, 'perfilado', false), false);
     assert.equal(L.puedeVer({ permisos: { habilitados: ['perfilado'] } }, 'perfilado', false), true);

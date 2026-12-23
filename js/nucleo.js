@@ -37,7 +37,7 @@ const planillasVisibles = () => (S.config.planillas || []).filter(p => puedeVerP
 const SECCIONES_PANEL = [['ots', 'ots'], ['emitir', 'emitir'], ['privada', 'privada'], ['mapa', 'mapa'], ['peligrosa', 'peligrosa'], ['avance', 'avance'],
   ['termo', 'termo'], ['tct', 'tct'], ['vehiculos', 'vehiculos'], ['francos', 'francos'],
   ['inv', 'inventario'], ['cargo', 'inventario'], ['afuera', 'inventario'], ['pertigas', 'pertigas'], ['panol', 'panol'], ['remito', 'remitos'], ['remitosp', 'remitos'], ['destinatarios', 'remitos'], ['remitos', 'remitosHist'],
-  ['planillas', 'planillasAdmin'], ['usuarios', 'usuarios'], ['colores', 'colores'], ['opciones', 'opciones'], ['registro', 'registro'], ['calidad', 'registro'], ['flujo', 'flujo'], ['ubicacion', 'ubicacion'], ['clima', 'clima'], ['calendario', 'calendario'], ['perfilado', 'perfilado']];
+  ['planillas', 'planillasAdmin'], ['usuarios', 'usuarios'], ['colores', 'colores'], ['opciones', 'opciones'], ['registro', 'registro'], ['calidad', 'registro'], ['flujo', 'flujo'], ['ubicacion', 'ubicacion'], ['clima', 'clima'], ['calendario', 'calendario'], ['perfilado', 'perfilado'], ['maquetas', 'maquetas']];
 const permisoDeSeccion = s => (SECCIONES_PANEL.find(([k]) => k === s) || [s, s])[1];
 const primeraSeccion = () => {
   const s = SECCIONES_PANEL.find(([k, p]) => puede(p) && (k !== 'privada' || S.config.tachadoPodaPrivada));

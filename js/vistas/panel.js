@@ -26,6 +26,7 @@ import { supFlujo } from './flujo.js';
 import { supUbicacion } from './ubicacion.js';
 import { supClima } from './clima.js';
 import { supPerfilado } from './perfilado.js';
+import { supMaquetas } from './maquetas.js';
 import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
 
@@ -48,6 +49,7 @@ const ICONOS_NAV = {
   buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-3.5-3.5',
   poda: 'M12 22V12M12 12C12 7 8 4 4 4c0 5 3 8 8 8zM12 12c0-4 3-7 8-7 0 4-3 7-8 7z',
   perfilado: 'M5 3h14M12 3v3M8 7h8l-1 3H9zM8 12h8l-1 3H9zM8 17h8l-1 3H9z',
+  maquetas: 'M12 2 21 7v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10',
   licencias: 'M8 2v4M16 2v4M3 9h18M5 5h14v16H5z',
   francos: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M3 21v-1a6 6 0 0 1 12 0v1M16 3.1a4 4 0 0 1 0 7.8M21 21v-1a6 6 0 0 0-4-5.6',
   menu: 'M4 6h16M4 12h16M4 18h16',
@@ -86,6 +88,7 @@ function vistaSupervisor(seccion, id = '') {
     ...(puede('ubicacion') ? [{ id: 'ubicacion', solo: ['ubicacion', 'Ubicación de cuadrillas'], items: [] }] : []),
     ...(puede('clima') ? [{ id: 'clima', solo: ['clima', 'Clima sobre las líneas'], items: [] }] : []),
     ...(puede('perfilado') ? [{ id: 'perfilado', solo: ['perfilado', 'Perfilado de aisladores'], items: [] }] : []),
+    ...(puede('maquetas') ? [{ id: 'maquetas', solo: ['maquetas', 'Maquetas 3D'], items: [] }] : []),
     { id: 'reclamos', titulo: 'Reclamos', items: [
       ...(puede('mapa') ? [['mapa', 'Mapa de reclamos']] : []),
       ...(puede('peligrosa') ? [{ sub: 'poda', titulo: 'Poda peligrosa', items: [['peligrosa', 'Vanos peligrosos']] }] : []),
@@ -220,6 +223,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'ubicacion') return supUbicacion();
   if (seccion === 'clima') return supClima();
   if (seccion === 'perfilado') return supPerfilado(id);
+  if (seccion === 'maquetas') return supMaquetas(id);
   if (seccion === 'vehiculos') return supVehiculos(id);
   if (seccion === 'avance') return supAvance();
   if (seccion === 'planillas') return supPlanillas();

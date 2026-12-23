@@ -565,9 +565,12 @@ app.addEventListener('submit', async e => {
     if (!/^[a-z0-9._-]+$/.test(d.usuario.trim().toLowerCase())) return toast('El usuario solo puede tener letras minúsculas, números, punto, guion y guion bajo.', 'error');
     if (String(d.clave).length < 6) return toast('La contraseña debe tener al menos 6 caracteres.', 'error');
     if (d.rol === 'operario' && !d.cuadrilla.trim()) return toast('Un operario necesita una cuadrilla.', 'error');
+    const emp = d.rol === 'empresa' ? (S.empresasPoda || []).find(e => e.id === d.empresaId) : null;
+    if (d.rol === 'empresa' && !emp) return toast('Elegí la empresa privada.', 'error');
     ocupado(true);
     try {
-      await db.crearUsuario({ usuario: d.usuario.trim().toLowerCase(), clave: d.clave, nombre: d.nombre.trim(), rol: /** @type {Rol} */ (d.rol), cuadrilla: d.cuadrilla.trim() });
+      await db.crearUsuario({ usuario: d.usuario.trim().toLowerCase(), clave: d.clave, nombre: d.nombre.trim(), rol: /** @type {Rol} */ (d.rol),
+        cuadrilla: d.rol === 'empresa' ? '' : d.cuadrilla.trim(), empresa: emp ? emp.nombre : '', empresaId: emp ? emp.id : '' });
       toast(`Usuario ${d.usuario} creado`, 'ok');
       supUsuarios();
     } catch (err) {

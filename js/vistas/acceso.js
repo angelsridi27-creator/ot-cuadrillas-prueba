@@ -1,5 +1,5 @@
 // Ingreso, carga y usuario sin perfil.
-import { VERSION_APP, TITULO_APP, FIRMA } from '../config.js';
+import { VERSION_APP, TITULO_APP, FIRMA, URL_APP_PODA } from '../config.js';
 import { esc, render, icono } from '../nucleo.js';
 
 // ---------------- Vistas: acceso ----------------
@@ -32,6 +32,16 @@ function vistaInspector() {
   </div>`);
 }
 
+function vistaEmpresa() {
+  render(`
+  <div class="centro">
+    <h1>Usuario de empresa privada</h1>
+    <p>Este usuario es para consultar el estado de los vanos en la app de poda.</p>
+    <a class="btn btn-primario" href="${esc(URL_APP_PODA)}">Abrir la app de poda</a>
+    <button class="btn" data-accion="salir">${icono.salir} Salir</button>
+  </div>`);
+}
+
 function vistaSinPerfil(inactivo = false) {
   render(`
   <div class="centro">
@@ -41,4 +51,4 @@ function vistaSinPerfil(inactivo = false) {
   </div>`);
 }
 
-export { vistaCargando, vistaLogin, vistaInspector, vistaSinPerfil };
+export { vistaCargando, vistaLogin, vistaInspector, vistaEmpresa, vistaSinPerfil };

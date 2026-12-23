@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.48.0', fecha: '2026-12-23', nombre: 'Empresas privadas en la app de poda', cambios: [
+    { para: 'sup', txt: 'Usuarios: rol nuevo "Empresa privada (solo consulta)". Se crea un usuario por empresa y se elige la empresa de la lista. Con ese usuario la empresa entra a la app de poda y ve solo sus vanos (estado, fecha y avance), sin poder cambiar nada.' }
+  ] },
   { version: '1.47.0', fecha: '2026-12-22', nombre: 'Flujo de la información completo', cambios: [
     { para: 'admin', txt: 'Flujo de la información: se suman Ubicación de cuadrillas, Tablero de licencias y Clima, que llegan directo al portal sin pasar por Firebase. Inventario y pañol aclaran que hoy se trabaja sobre una copia.' }
   ] },

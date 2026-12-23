@@ -35,6 +35,12 @@ before(async () => {
       'usuarios/op2': { nombre: 'Op 2', rol: 'operario', activo: true, cuadrilla: 'C2' },
       'usuarios/inactivo': { nombre: 'Inactivo', rol: 'operario', activo: false, cuadrilla: 'C1' },
       'usuarios/insp': { nombre: 'Insp', rol: 'inspector', activo: true, cuadrilla: 'C1' },
+      'usuarios/emp1': { nombre: 'SP2', rol: 'empresa', activo: true, empresa: 'SP2 GROUP', empresaId: 'E-SP2-GROUP' },
+      'usuarios/empBaja': { nombre: 'EFUS', rol: 'empresa', activo: false, empresa: 'EFUS', empresaId: 'E-EFUS' },
+      'poda_empresas/E-SP2-GROUP': { empresa: 'SP2 GROUP', tramos: '[]', vanos: 0 },
+      'poda_empresas/E-EFUS': { empresa: 'EFUS', tramos: '[]', vanos: 0 },
+      'poda_empresas/indice': { empresas: [] },
+      'lineas/L1': { nombre: 'L1', accesos: [] },
       'ots/ot1': { cuadrilla: 'C1', estado: 'abierta', marcas: {} },
       'ots/ot2': { cuadrilla: 'C2', estado: 'abierta', marcas: {} },
       'ots/otCerrada': { cuadrilla: 'C1', estado: 'cerrada', marcas: {} },
@@ -329,5 +335,38 @@ describe('Trabajos con tensión (v18)', () => {
     await assertSucceeds(deleteDoc(doc(carga, 'tct_fotos/f2')));
     await assertFails(deleteDoc(doc(carga, 'tct/t2')));
     await assertSucceeds(deleteDoc(doc(dueno, 'tct/t2')));
+  });
+});
+
+describe('Empresas privadas de poda (v19)', () => {
+  test('ve solo su documento de poda_empresas', async () => {
+    const emp = como('emp1');
+    await assertSucceeds(getDoc(doc(emp, 'poda_empresas/E-SP2-GROUP')));
+    await assertFails(getDoc(doc(emp, 'poda_empresas/E-EFUS')), 'el de otra empresa');
+    await assertFails(getDoc(doc(emp, 'poda_empresas/indice')), 'la lista de empresas');
+    await assertFails(getDoc(doc(como('empBaja'), 'poda_empresas/E-EFUS')), 'dada de baja');
+  });
+  test('no ve nada interno', async () => {
+    const emp = como('emp1');
+    for (const ruta of ['poda_tramos/t1', 'lineas/L1', 'config/general', 'avisos/mensaje', 'ots/ot1', 'reclamos/r1', 'usuarios/op1'])
+      await assertFails(getDoc(doc(emp, ruta)), ruta);
+    await assertSucceeds(getDoc(doc(emp, 'usuarios/emp1')), 'su propio perfil sí');
+  });
+  test('no cambia nada', async () => {
+    const emp = como('emp1');
+    await assertFails(updateDoc(doc(emp, 'reclamos/r1'), { estado: 'Realizado' }), 'no cuenta como operario');
+    await assertFails(updateDoc(doc(emp, 'poda_tramos/t1'), { 'vanos.a.estado': 'Certificado' }));
+    await assertFails(setDoc(doc(emp, 'poda_empresas/E-SP2-GROUP'), { tramos: '[]' }));
+    await assertFails(setDoc(doc(emp, 'usuarios/emp1/recordatorios/r1'), { texto: 'x', fecha: '2027-01-01' }));
+    await assertFails(setDoc(doc(emp, 'registro/x'), { uid: 'emp1', nombre: 'SP2', accion: 'a', detalle: 'b', fecha: serverTimestamp() }));
+  });
+  test('el supervisor lee la lista de empresas; nadie escribe poda_empresas desde la app', async () => {
+    await assertSucceeds(getDoc(doc(supTodo, 'poda_empresas/indice')));
+    await assertFails(getDoc(doc(insp, 'poda_empresas/indice')));
+    await assertFails(getDoc(doc(op1, 'poda_empresas/E-SP2-GROUP')));
+    await assertFails(setDoc(doc(dueno, 'poda_empresas/indice'), { empresas: [] }));
+  });
+  test('el operario sigue pudiendo marcar sus reclamos', async () => {
+    await assertSucceeds(updateDoc(doc(op1, 'reclamos/r1'), { estado: 'Realizado' }));
   });
 });

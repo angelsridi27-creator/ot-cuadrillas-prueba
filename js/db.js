@@ -459,14 +459,14 @@ export async function listarUsuarios() {
 /**
  * Crea un usuario sin cerrar la sesión del supervisor
  * (se usa una segunda instancia de Firebase solo para el alta).
- * @param {{usuario: string, clave: string, nombre: string, rol: Rol, cuadrilla: string}} datos
+ * @param {{usuario: string, clave: string, nombre: string, rol: Rol, cuadrilla: string, empresa?: string, empresaId?: string}} datos
  * @returns {Promise<string>} uid
  */
-export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla }) {
+export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla, empresa = '', empresaId = '' }) {
   // En el portal real la cuenta la crea el Apps Script (el alta libre de cuentas está cerrada en Firebase).
   if (URL_ADMIN_USUARIOS) {
-    const r = await llamarAdmin({ op: 'crear', usuario: String(usuario).trim().toLowerCase(), clave, nombre, rol, cuadrilla });
-    anotar('Usuario creado', `${nombre} (${usuario}) · ${rol}${cuadrilla ? ' · ' + cuadrilla : ''}`, r.uid);
+    const r = await llamarAdmin({ op: 'crear', usuario: String(usuario).trim().toLowerCase(), clave, nombre, rol, cuadrilla, empresa, empresaId });
+    anotar('Usuario creado', `${nombre} (${usuario}) · ${rol}${cuadrilla ? ' · ' + cuadrilla : ''}${empresa ? ' · ' + empresa : ''}`, r.uid);
     return r.uid;
   }
   // Entorno de prueba (sin Apps Script): se crea desde el navegador con una segunda instancia de Firebase
@@ -475,9 +475,9 @@ export async function crearUsuario({ usuario, clave, nombre, rol, cuadrilla }) {
     const cred = await createUserWithEmailAndPassword(getAuth(secundaria), correoDeUsuario(usuario), clave);
     await setDoc(doc(db, 'usuarios', cred.user.uid), {
       usuario: String(usuario).trim().toLowerCase(),
-      nombre, rol, cuadrilla, activo: true, creado: serverTimestamp()
+      nombre, rol, cuadrilla, ...(rol === 'empresa' ? { empresa, empresaId } : {}), activo: true, creado: serverTimestamp()
     });
-    anotar('Usuario creado', `${nombre} (${usuario}) · ${rol}${cuadrilla ? ' · ' + cuadrilla : ''}`, cred.user.uid);
+    anotar('Usuario creado', `${nombre} (${usuario}) · ${rol}${cuadrilla ? ' · ' + cuadrilla : ''}${empresa ? ' · ' + empresa : ''}`, cred.user.uid);
     return cred.user.uid;
   } finally {
     await deleteApp(secundaria);
@@ -542,6 +542,17 @@ export async function leerHistorial(coleccion, id) {
 /** Tramos de la app de poda (solo se escucha mientras el supervisor tiene abierta la sección). */
 export function escucharPodaTramos(cb, onError) {
   return onSnapshot(collection(db, 'poda_tramos'), s => cb(s.docs.map(conId)), onError);
+}
+
+/**
+ * Empresas privadas de poda que tienen vanos (las arma la sincronización de APP_Poda), para crear sus usuarios.
+ * @returns {Promise<{ id: string, nombre: string, vanos: number }[]>}
+ */
+export async function empresasPoda() {
+  try {
+    const s = await getDoc(doc(db, 'poda_empresas', 'indice'));
+    return (s.exists() && s.data().empresas) || [];
+  } catch (e) { return []; }
 }
 
 // ---------------- Poda privada (supervisor) ----------------

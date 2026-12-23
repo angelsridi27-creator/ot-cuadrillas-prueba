@@ -8,7 +8,7 @@ type FechaFirebase = { toDate(): Date } | string | null | import('firebase/fires
 
 // ---------------- Usuarios y permisos ----------------
 
-type Rol = 'supervisor' | 'operario' | 'inspector';
+type Rol = 'supervisor' | 'operario' | 'inspector' | 'empresa';
 
 interface Permisos {
   /** Secciones del panel que se le ocultan a un supervisor. */
@@ -26,6 +26,9 @@ interface Usuario {
   nombre: string;
   rol: Rol;
   cuadrilla?: string;
+  /** Rol "empresa": nombre de la empresa privada y su documento en poda_empresas (E-…). */
+  empresa?: string;
+  empresaId?: string;
   activo?: boolean;
   permisos?: Permisos;
   demo?: boolean;

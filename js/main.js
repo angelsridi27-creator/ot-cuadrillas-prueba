@@ -4,7 +4,7 @@ import { vigilarVersion } from './version.js';
 import { activarPrivados, codigoDeLinea } from './logica.js';
 import { ES_PRUEBA, VERSION_APP } from './config.js';
 import { S, app, aplicarTema, esSup, esDueno, puede, primeraSeccion, limpiarSubs, conservarScroll, avisoConexion, avisoInstalar } from './nucleo.js';
-import { vistaCargando, vistaLogin, vistaInspector, vistaSinPerfil } from './vistas/acceso.js';
+import { vistaCargando, vistaLogin, vistaInspector, vistaEmpresa, vistaSinPerfil } from './vistas/acceso.js';
 import { vistaMisOts, vistaOt, pintarOt, vistaCierre } from './vistas/cuadrilla.js';
 import { vistaSupervisor } from './vistas/panel.js';
 import { vistaRecordatorios, iniciarRecordatorios } from './vistas/recordatorios.js';
@@ -29,6 +29,7 @@ function enrutar() {
   if (!S.perfil) return vistaSinPerfil();
   if (S.perfil.activo === false) return vistaSinPerfil(true);
   if (S.perfil.rol === 'inspector') return vistaInspector();
+  if (S.perfil.rol === 'empresa') return vistaEmpresa();
   const r = ruta();
   if (r.a === 'ot' && r.b) return r.c === 'cierre' ? vistaCierre(r.b) : vistaOt(r.b);
   if (r.a === 'rec') return vistaRecordatorios();
@@ -98,7 +99,7 @@ db.alCambiarSesion(async user => {
   db.registrarConexion(user.uid, { version: VERSION_APP, navegador: navegador(),
     nombre: String((S.perfil && S.perfil.nombre) || user.email || '').slice(0, 80),
     rol: String((S.perfil && S.perfil.rol) || 'sin perfil').slice(0, 20) }).catch(() => {});
-  iniciarRecordatorios(S.perfil && S.perfil.rol !== 'inspector' ? user.uid : null);
+  iniciarRecordatorios(S.perfil && !['inspector', 'empresa'].includes(S.perfil.rol) ? user.uid : null);
   if (revisarSub) { revisarSub(); revisarSub = null; }
   if (esSup()) {
     revisarSub = db.contarRevisar(n => {
@@ -133,7 +134,7 @@ db.alCambiarSesion(async user => {
   });
   enrutar();
   // Después de una actualización, aviso de lo nuevo (una sola vez)
-  if (S.perfil && S.perfil.activo !== false && S.perfil.rol !== 'inspector') avisarNovedades(esSup() ? '#/sup/novedades' : '#/novedades');
+  if (S.perfil && S.perfil.activo !== false && !['inspector', 'empresa'].includes(S.perfil.rol)) avisarNovedades(esSup() ? '#/sup/novedades' : '#/novedades');
   // Precarga el generador de PDF para que funcione después sin señal
   if (navigator.onLine) setTimeout(() => import('./pdf.js').catch(() => {}), 4000);
 });

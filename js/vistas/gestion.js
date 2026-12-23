@@ -168,13 +168,15 @@ function pintarEmitir() {
 
 async function supUsuarios() {
   try { S.usuarios = await db.listarUsuarios(); } catch (e) { panelMain(`<p class="error">${esc(e.message)}</p>`); return; }
+  S.empresasPoda = await db.empresasPoda();
   const cuadrillas = [...new Set(S.usuarios.map(u => u.cuadrilla).filter(Boolean))];
   panelMain(`
     <div class="panel-cab"><div><h1>Usuarios</h1><p class="gris">Quién puede entrar al portal y a la app de cuadrillas, con qué rol y en qué cuadrilla.</p></div></div>
     <div class="kpis-portal">
       ${kpiFijo('Supervisores', S.usuarios.filter(u => u.rol === 'supervisor' && u.activo !== false).length, '#0B5D44')}
-      ${kpiFijo('Operarios', S.usuarios.filter(u => u.rol !== 'supervisor' && u.rol !== 'inspector' && u.activo !== false).length, '#1F5FA8', cuadrillas.length + ' cuadrilla' + (cuadrillas.length === 1 ? '' : 's'))}
+      ${kpiFijo('Operarios', S.usuarios.filter(u => !['supervisor', 'inspector', 'empresa'].includes(u.rol) && u.activo !== false).length, '#1F5FA8', cuadrillas.length + ' cuadrilla' + (cuadrillas.length === 1 ? '' : 's'))}
       ${kpiFijo('Inspectores de poda', S.usuarios.filter(u => u.rol === 'inspector' && u.activo !== false).length, '#8A5300')}
+      ${kpiFijo('Empresas privadas', S.usuarios.filter(u => u.rol === 'empresa' && u.activo !== false).length, '#6A1B9A', 'solo consulta en la app de poda')}
       ${kpiFijo('Desactivados', S.usuarios.filter(u => u.activo === false).length, '#53625C')}
     </div>
     <div class="dos-col">
@@ -185,7 +187,7 @@ async function supUsuarios() {
             const admin = esCuentaAdmin(u), yo = u.id === S.user.uid;
             return `<tr class="${u.activo === false ? 'fila-inactiva' : ''}">
             <td class="negrita">${esc(u.nombre)}${u.activo === false ? ' <span class="chico gris">(desactivado)</span>' : ''}${u.rol === 'supervisor' && !admin && permisosLimitados(u) ? ' <span class="etiqueta-limitado">Acceso limitado</span>' : ''}</td><td class="mono">${esc(u.usuario)}</td>
-            <td>${u.rol === 'supervisor' ? 'Supervisor' : u.rol === 'inspector' ? 'Inspector de poda' : 'Operario'}</td><td>${esc(u.cuadrilla)}</td>
+            <td>${u.rol === 'supervisor' ? 'Supervisor' : u.rol === 'inspector' ? 'Inspector de poda' : u.rol === 'empresa' ? 'Empresa privada' : 'Operario'}</td><td>${esc(u.rol === 'empresa' ? u.empresa : u.cuadrilla)}</td>
             <td><div class="acciones-usr">${admin ? '<span class="chico gris">Administrador</span>' : `
               <button class="btn btn-chico" data-accion="activo" data-uid="${esc(u.id)}" data-valor="${u.activo === false ? '1' : '0'}">${u.activo === false ? 'Reactivar' : 'Desactivar'}</button>
               <button class="btn btn-chico" data-accion="usr-clave" data-uid="${esc(u.id)}">Contraseña</button>
@@ -201,10 +203,13 @@ async function supUsuarios() {
         <label>Nombre y apellido<input name="nombre" required placeholder="ej.: Gustavo Rojo"></label>
         <label>Usuario (para ingresar)<input name="usuario" required autocapitalize="none" spellcheck="false" placeholder="ej.: rojo.g" pattern="[a-z0-9._\\-]+"></label>
         <label>Contraseña (mínimo 6 caracteres)<input name="clave" required minlength="6"></label>
-        <label>Rol<select name="rol"><option value="operario">Operario</option><option value="supervisor">Supervisor</option><option value="inspector">Inspector de poda</option></select></label>
+        <label>Rol<select name="rol"><option value="operario">Operario</option><option value="supervisor">Supervisor</option><option value="inspector">Inspector de poda</option><option value="empresa">Empresa privada (solo consulta)</option></select></label>
         <label>Cuadrilla<input name="cuadrilla" list="lista-cuadrillas2" placeholder="ej.: RAT TcT/TsT"></label>
+        <label>Empresa privada <span class="chico gris">(solo para el rol Empresa privada)</span><select name="empresaId"><option value="">—</option>${(S.empresasPoda || []).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)} · ${e.vanos} vanos</option>`).join('')}</select></label>
+        ${(S.empresasPoda || []).length ? '' : '<p class="nota">Todavía no hay empresas con vanos: aparecen después de la próxima sincronización de APP_Poda.</p>'}
         <datalist id="lista-cuadrillas2">${cuadrillas.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
         <button class="btn btn-primario btn-grande" type="submit">Crear usuario</button>
+        <p class="nota">Una empresa privada entra a la app de poda y ve solo sus vanos (estado, fecha y avance), sin poder cambiar nada. Se crea un usuario por empresa.</p>
         <p class="nota">El operario ingresa con el usuario y la contraseña. Anotáselos: la contraseña no se puede volver a ver (si se la olvida, le ponés una nueva con "Contraseña").</p>
       </form>
     </div>`);

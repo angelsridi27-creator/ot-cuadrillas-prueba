@@ -5,6 +5,9 @@ rules_version = '2';
 // Se pegan en Firebase: Firestore Database > Reglas > Publicar.
 //
 // Versión 9 (Portal 1.15.0): herramientas, pañol y remitos históricos (inv, inv_hist, remitos_hist).
+// Versión 19 (Poda 1.9.0 / Portal 1.48.0): rol "empresa" (empresa privada de poda, solo consulta). Lee solo
+//   poda_empresas/<su empresaId> (sus vanos, lo arma el Apps Script). No cuenta como operario ni como usuario
+//   interno: no lee la configuración ni los avisos, y no guarda recordatorios ni registro.
 // Versión 18 (Portal 1.38.0): trabajos con tensión (tct) y sus fotos achicadas (tct_fotos). Los ve quien tenga
 //   "Trabajos TcT" (por defecto todos los supervisores); los carga y los marca realizados quien tenga habilitado
 //   "Cargar trabajos TcT" (uno por uno). Borrar un trabajo: solo el administrador.
@@ -59,7 +62,15 @@ service cloud.firestore {
     }
     // Operario de cuadrilla (cualquier perfil activo que no sea inspector de poda)
     function esOperarioActivo() {
-      return tienePerfil() && perfil().activo == true && perfil().rol != 'inspector';
+      return tienePerfil() && perfil().activo == true && !(perfil().get('rol', '') in ['inspector', 'empresa']);
+    }
+    // Empresa privada de poda (v19): solo consulta sus vanos
+    function esEmpresa() {
+      return tienePerfil() && perfil().activo == true && perfil().get('rol', '') == 'empresa';
+    }
+    // Usuario del departamento (cualquier perfil que no sea de una empresa privada)
+    function esInterno() {
+      return tienePerfil() && perfil().get('rol', '') != 'empresa';
     }
     // Inspector de EPEC que certifica la poda de los privados
     function esInspector() {
@@ -105,7 +116,7 @@ service cloud.firestore {
     // Registro de actividad (v14): cada usuario anota lo que hace él (con su uid y la hora del servidor).
     // Nadie lo puede cambiar ni borrar; lo leen el administrador y los supervisores habilitados.
     match /registro/{id} {
-      allow create: if (tienePerfil() || esDueno())
+      allow create: if (esInterno() || esDueno())
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.fecha == request.time
         && request.resource.data.keys().hasOnly(['uid', 'nombre', 'rol', 'accion', 'detalle', 'ref', 'fecha'])
@@ -132,7 +143,7 @@ service cloud.firestore {
 
     // Colores por jornada y numeración de OT
     match /config/{docId} {
-      allow read: if tienePerfil() || esDueno();
+      allow read: if esInterno() || esDueno();
       allow create: if esSupervisor();
       allow delete: if esDueno();
       allow update: if esDueno() || (esSupervisor()
@@ -212,6 +223,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Vista de cada empresa privada (v19): la arma el Apps Script (EmpresasPoda.gs) con solo los vanos de la empresa.
+    // "indice" (lista de empresas) lo leen los supervisores para crear los usuarios.
+    match /poda_empresas/{id} {
+      allow read: if (id != 'indice' && esEmpresa() && perfil().get('empresaId', '') == id) || esSupervisor();
+      allow write: if false;
+    }
+
     // Reclamos de poda que pueden coincidir con un vano certificado (los crea la planilla APP_Poda).
     // El supervisor los confirma o descarta desde el panel de la app de cuadrillas.
     match /poda_revisar/{id} {
@@ -255,13 +273,13 @@ service cloud.firestore {
     match /usuarios/{uid}/recordatorios/{rid} {
       allow read, delete: if conSesion() && request.auth.uid == uid;
       allow create: if recordatorioValido() && (
-        ((tienePerfil() || esDueno()) && request.auth.uid == uid && !('de' in request.resource.data))
+        ((esInterno() || esDueno()) && request.auth.uid == uid && !('de' in request.resource.data))
         || (esSupervisor() && request.auth.uid != uid
           && request.resource.data.de.uid == request.auth.uid
           && request.resource.data.de.keys().hasOnly(['uid', 'nombre'])
           && request.resource.data.de.nombre is string && request.resource.data.de.nombre.size() <= 80
           && exists(/databases/$(database)/documents/usuarios/$(uid))));
-      allow update: if recordatorioValido() && (tienePerfil() || esDueno()) && request.auth.uid == uid
+      allow update: if recordatorioValido() && (esInterno() || esDueno()) && request.auth.uid == uid
         && request.resource.data.get('de', null) == resource.data.get('de', null);
     }
 
@@ -336,7 +354,7 @@ service cloud.firestore {
     }
     // Mensaje del administrador para todos (v15)
     match /avisos/{doc} {
-      allow read: if tienePerfil() || esDueno();
+      allow read: if esInterno() || esDueno();
       allow write: if esDueno();
     }
     match /remitos/{id} {

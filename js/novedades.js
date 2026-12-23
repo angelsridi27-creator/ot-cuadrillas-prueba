@@ -4,7 +4,7 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
-  { version: '1.46.0', fecha: '2026-12-22', nombre: 'Rayos: distancia y tiempo a elección', cambios: [
+  { version: '1.46.1', fecha: '2026-12-22', nombre: 'Rayos: distancia y tiempo a elección', cambios: [
     { para: 'admin', txt: 'Configuración → Opciones: se puede cambiar a cuántos kilómetros de una línea y de cuántos minutos para atrás se cuentan los rayos del mapa del clima. Vienen en 10 km y 15 minutos.' }
   ] },
   { version: '1.45.0', fecha: '2026-12-22', nombre: 'Rayos en vivo y mapa de calor', cambios: [

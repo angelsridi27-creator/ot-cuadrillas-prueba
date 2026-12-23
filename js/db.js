@@ -205,7 +205,7 @@ export function guardarTachadoPrivado(activo, perfil) {
 export function guardarAjustesRayos(a, perfil) {
   anotar('Opciones cambiadas', `Rayos del mapa del clima: ${a.km} km, ${a.min} minutos`);
   return setDoc(doc(db, 'config', 'general'), {
-    rayos: { km: a.km, min: a.min, fecha: new Date().toISOString(), porNombre: (perfil && (perfil.nombre || perfil.usuario)) || 'Administrador' }
+    rayos: { km: a.km, min: a.min, fecha: hoyISO(), porNombre: (perfil && (perfil.nombre || perfil.usuario)) || 'Administrador' }
   }, { merge: true });
 }
 

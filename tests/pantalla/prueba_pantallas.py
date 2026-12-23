@@ -45,7 +45,7 @@ CLIMA_FALSO = {'current': {'temperature_2m': 27.4, 'weather_code': 2},
                          'wind_gusts_10m_max': [35, 62]}}
 SECCIONES = ['inicio', 'ots', 'emitir', 'planillas', 'mapa', 'peligrosa', 'avance', 'termo', 'vehiculos', 'inv', 'cargo',
              'afuera', 'pertigas', 'panol', 'remito', 'remitosp', 'remitos', 'usuarios', 'colores', 'opciones',
-             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo', 'ubicacion', 'clima', 'calendario']
+             'recordatorios', 'errores', 'tecnico', 'novedades', 'g-cuadrillas', 'g-reclamos', 'g-herramientas', 'g-config', 'g-planillas', 'g-privados', 'registro', 'buscar', 'licencias', 'francos', 'flujo', 'ubicacion', 'clima', 'calendario', 'perfilado']
 
 
 def _clima_provincia(url):
@@ -736,6 +736,32 @@ class PruebasDePantalla(unittest.TestCase):
         self.assertNotIn('Calendario', s.inner_text('.panel-nav'))
         self.ir(s, '#/sup/recordatorios', '.rec-form')
         self.assertEqual(s.locator('[name=repite]').count(), 0)
+
+    def test_perfilado(self):
+        # El administrador ve las líneas perfiladas, entra a una y abre un piquete con sus lecturas y curvas
+        p = self.abrir()
+        self.ir(p, '#/sup/perfilado', '[data-perf-linea]')
+        self.assertIn('Perfilado de aisladores', p.inner_text('.panel-nav'))
+        self.assertEqual(p.locator('[data-perf-linea]').count(), 2)
+        p.fill('[data-perf-buscar]', 'reolin')
+        p.wait_for_function("document.querySelectorAll('[data-perf-linea]').length === 1")
+        p.fill('[data-perf-buscar]', '')
+        p.click('[data-perf-linea="LAT_132_KV_E_T_ABASTO_E_T_MALVINAS"]')
+        p.wait_for_selector('[data-perf-piq]')
+        self.assertEqual([x.inner_text().split('\t')[0] for x in p.locator('[data-perf-piq] td:first-child').all()], ['1', '12'])
+        p.click('[data-perf-piq="demo-p2"]')
+        p.wait_for_selector('.perf-detalle .perf-graf')
+        det = p.inner_text('.perf-detalle')
+        self.assertIn('Lado A · Abasto', det); self.assertIn('Lado B · Malvinas', det); self.assertIn('flameo', det)
+        self.assertEqual(p.locator('.perf-detalle .perf-graf').count(), 2)
+        self.assertNotIn('kV', det, 'las lecturas del perfilador no tienen unidad')
+        p.click('[data-perf-piq="demo-p2"]')
+        self.assertEqual(p.locator('.perf-detalle').count(), 0)
+        # Un supervisor sin el permiso no la ve ni entra por la dirección; con el permiso, sí
+        s = self.abrir(usuario={'uid': 'uS2', 'email': 'funes.c@cuadrillas.app'})
+        self.ir(s, '#/sup/perfilado')
+        self.assertIn('Sin acceso', s.inner_text('#panel-main'))
+        self.assertNotIn('Perfilado de aisladores', s.inner_text('.panel-nav'))
 
     def test_recordatorio_para_otro_y_registro(self):
         # El administrador le manda un recordatorio a un operario (no a sí mismo)

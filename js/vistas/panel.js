@@ -25,6 +25,7 @@ import { supTct } from './tct.js';
 import { supFlujo } from './flujo.js';
 import { supUbicacion } from './ubicacion.js';
 import { supClima } from './clima.js';
+import { supPerfilado } from './perfilado.js';
 import { kpiFijo, supPeligrosa, panelMain, supOts, supEmitir, supUsuarios, supPlanillas, supOpciones, supColores } from './gestion.js';
 import { navegar } from '../main.js';
 
@@ -84,6 +85,7 @@ function vistaSupervisor(seccion, id = '') {
       ...(puede('mis') ? [['#/mis', 'Vista cuadrilla']] : [])] },
     ...(puede('ubicacion') ? [{ id: 'ubicacion', solo: ['ubicacion', 'Ubicación de cuadrillas'], items: [] }] : []),
     ...(puede('clima') ? [{ id: 'clima', solo: ['clima', 'Clima sobre las líneas'], items: [] }] : []),
+    ...(puede('perfilado') ? [{ id: 'perfilado', solo: ['perfilado', 'Perfilado de aisladores'], items: [] }] : []),
     { id: 'reclamos', titulo: 'Reclamos', items: [
       ...(puede('mapa') ? [['mapa', 'Mapa de reclamos']] : []),
       ...(puede('peligrosa') ? [{ sub: 'poda', titulo: 'Poda peligrosa', items: [['peligrosa', 'Vanos peligrosos']] }] : []),
@@ -217,6 +219,7 @@ function vistaSupervisor(seccion, id = '') {
   if (seccion === 'flujo') return supFlujo();
   if (seccion === 'ubicacion') return supUbicacion();
   if (seccion === 'clima') return supClima();
+  if (seccion === 'perfilado') return supPerfilado(id);
   if (seccion === 'vehiculos') return supVehiculos(id);
   if (seccion === 'avance') return supAvance();
   if (seccion === 'planillas') return supPlanillas();

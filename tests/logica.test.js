@@ -561,3 +561,26 @@ test('en qué línea está hoy cada cuadrilla', () => {
     l('4', 'C', '2026-12-18', '08:00'), l('5', 'A / Z', '2026-12-22', '10:00', '2026-12-22'), l('6', '', '2026-12-22', '08:00')] });
   assert.deepEqual(r.map(c => [c.n, c.abierta, c.lic.map(x => x.num).join()]), [['B', true, '1'], ['A', false, '5,3'], ['Z', false, '5']]);
 });
+
+describe('Perfilado de aisladores', () => {
+  test('columnas por lado, en orden y solo las que tienen lecturas', () => {
+    const reg = { ladoA: 'LADO A', ladoB: 'Malvinas', lect: { A_F2_EXT: [1, null], A_F1_EXT: [2, 3], B_F3_INT: [null, 4], B_F1_EXT: [null, null] } };
+    const l = L.ladosPerfilado(reg);
+    assert.deepEqual(l.map(x => [x.lado, x.nombre, x.cols.map(c => c.key).join()]), [['A', '', 'A_F1_EXT,A_F2_EXT'], ['B', 'Malvinas', 'B_F3_INT']]);
+    assert.equal(l[1].cols[0].nombre, 'F3 int');
+    assert.deepEqual(L.ladosPerfilado({}), []);
+  });
+  test('resumen: cantidad de lecturas, mínimo y máximo', () => {
+    assert.deepEqual(L.resumenPerfilado({ lect: { A: [1, null, 4.5], B: [0.5] } }), { lecturas: 3, minimo: 0.5, maximo: 4.5 });
+    assert.deepEqual(L.resumenPerfilado({ lect: {} }), { lecturas: 0, minimo: null, maximo: null });
+  });
+  test('fecha y hora', () => {
+    assert.equal(L.fechaHoraAR(new Date(2026, 8, 29, 9, 7).toISOString()), '29/09/2026 09:07');
+    assert.equal(L.fechaHoraAR(''), '');
+  });
+  test('permiso de resultados del perfilado: oculto salvo para el administrador o quien lo tenga habilitado', () => {
+    assert.equal(L.puedeVer({}, 'perfilado', false), false);
+    assert.equal(L.puedeVer({ permisos: { habilitados: ['perfilado'] } }, 'perfilado', false), true);
+    assert.equal(L.puedeVer({}, 'perfilado', true), true);
+  });
+});

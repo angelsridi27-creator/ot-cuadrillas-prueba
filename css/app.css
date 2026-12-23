@@ -1199,3 +1199,18 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
   .cl-der { order: 5; padding-bottom: 24px; }
   .clima-lineas .leaflet-bottom.leaflet-right { bottom: 6px; right: 6px; }
 }
+
+/* Perfilado de aisladores (1.52.0) */
+.perf-detalle > td { background: var(--sup-2) !important; padding: 14px 12px; }
+.fila-sel td { background: var(--hover); }
+.perf-det { display: flex; flex-direction: column; gap: 12px; }
+.perf-datos { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+.perf-obs { margin: 0; font-size: 14px; white-space: pre-line; }
+.perf-lados { display: flex; flex-wrap: wrap; gap: 18px; }
+.perf-lado { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.perf-lado h3 { margin: 0; font-size: 15px; }
+.perf-tabla td, .perf-tabla th { padding: 6px 10px; }
+.perf-punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 5px; vertical-align: middle; }
+.perf-graf { width: 100%; max-width: 520px; height: auto; background: var(--sup); border: 1px solid var(--linea); border-radius: 12px; }
+.perf-graf text { font-size: 10px; fill: var(--gris); }
+.perf-graf .perf-grilla { stroke: var(--linea); stroke-width: 1; }

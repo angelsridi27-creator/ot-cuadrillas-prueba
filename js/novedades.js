@@ -4,6 +4,10 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.52.0', fecha: '2026-12-23', nombre: 'Resultados del perfilado de aisladores', cambios: [
+    { para: 'admin', txt: 'Sección nueva "Perfilado de aisladores": el último perfilado de cada piquete que llega de la app de perfilado, por línea. Tocando un piquete se ven sus lecturas por lado y fase y las curvas.' },
+    { para: 'admin', txt: 'Permisos → Otros: "Resultados del perfilado de aisladores". Por defecto nadie la ve salvo el administrador; se habilita por persona.' }
+  ] },
   { version: '1.51.0', fecha: '2026-12-23', nombre: 'Calendario de recordatorios', cambios: [
     { para: 'admin', txt: 'Sección nueva "Calendario": tus recordatorios por mes. Tocando un día se ve lo que tiene y se agrega uno nuevo.' },
     { para: 'admin', txt: 'Los recordatorios se pueden repetir cada semana o cada mes: al marcarlos como hechos pasan solos a la próxima fecha.' },

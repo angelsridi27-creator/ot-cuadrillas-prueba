@@ -1079,7 +1079,7 @@ a.fl-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ub-si { border-top-color: #16855F; }
 
 /* Clima sobre las líneas: mapa oscuro con los paneles encima (en el celular, uno abajo del otro) */
-.clima-lineas { position: relative; height: calc(100dvh - 170px); min-height: 620px; border-radius: 16px; overflow: hidden; background: #0E1B18; color: #FFFFFF; color-scheme: dark; }
+.clima-lineas { position: relative; height: calc(100dvh - 165px); min-height: 520px; border-radius: 16px; overflow: hidden; background: #0E1B18; color: #FFFFFF; color-scheme: dark; }
 .clima-lineas button { font: inherit; color: inherit; cursor: pointer; }
 .clima-lineas button:focus-visible, .clima-lineas input:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 .cl-espera { margin: 0; padding: 40px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: #FFFFFF; }

@@ -1,15 +1,12 @@
-// Informe del perfilado de aisladores: una hoja A4 por piquete, con el valor de cada plato (aislador)
-// y un gráfico por fase, para que las curvas no queden encimadas. Las lecturas no tienen unidad.
+// Planilla del perfilado de aisladores: una hoja A4 por piquete con recuadros (datos, lecturas de cada plato,
+// un gráfico por fase, observaciones y firmas), pensada para imprimir y archivar. Las lecturas no tienen unidad.
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { limpiar } from './pdf.js';
 import { ladosPerfilado, resumenPerfilado, escalaPerfilado, tipoCadena, conComa, fechaHoraAR, compararPiquetes, PERFILADO_FASES } from './logica.js';
 
-const W = 595, H = 842, M = 36, CW = W - 2 * M;
+const W = 595, H = 842, M = 34, CW = W - 2 * M;
 const hex = h => { const n = parseInt(h.slice(1), 16); return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
-const TINTA = hex('#0F1A16'), SUAVE = hex('#53625C'), LINEA = hex('#D3DCD8'), FUERTE = hex('#86948E'), CAB = hex('#EEF2F0'), VERDE = hex('#0B5D44'), ROJO = hex('#B3261E'), BLANCO = rgb(1, 1, 1);
-const COLOR = { F1: hex('#1F5FA8'), F2: hex('#C2570C'), F3: hex('#16855F') };
-// Fondo de cada valor: de blanco a verde medio, siempre legible con texto oscuro (también impreso en blanco y negro)
-const tono = t => rgb(1 - t * .47, 1 - t * .22, 1 - t * .34);
+const TINTA = hex('#0F1A16'), SUAVE = hex('#53625C'), LINEA = hex('#C9D3CE'), FUERTE = hex('#86948E'), CAB = hex('#EEF2F0'), VERDE = hex('#0B5D44'), ROJO = hex('#B3261E'), BLANCO = rgb(1, 1, 1);
 
 /**
  * @param {string} linea
@@ -35,10 +32,9 @@ export async function armarPdfPerfilado(linea, registros, opc = {}) {
   const generado = new Date().toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
   const hojas = doc.getPages();
   hojas.forEach((p, i) => {
-    p.drawRectangle({ x: M, y: M - 6, width: 36, height: 2, color: VERDE });
-    p.drawText(limpiar(`Generado el ${generado}${opc.autor ? ' por ' + opc.autor : ''} · Portal de Mantenimiento · CBA`), { x: M, y: M - 18, size: 7, font: f, color: SUAVE });
+    p.drawText(limpiar(`Generado el ${generado}${opc.autor ? ' por ' + opc.autor : ''} · Portal de Mantenimiento · CBA`), { x: M, y: M - 8, size: 7, font: f, color: SUAVE });
     const der = `Hoja ${i + 1} de ${hojas.length}`;
-    p.drawText(der, { x: W - M - f.widthOfTextAtSize(der, 7), y: M - 18, size: 7, font: f, color: SUAVE });
+    p.drawText(der, { x: W - M - f.widthOfTextAtSize(der, 7), y: M - 8, size: 7, font: f, color: SUAVE });
   });
   return doc.save();
 }
@@ -49,7 +45,9 @@ function hoja(doc, linea, r, max, f, fb, logo) {
   const ancho = (t, size, font = f) => font.widthOfTextAtSize(limpiar(String(t)), size);
   const centrado = (t, cx, y, size, font = f, color = TINTA) => texto(t, cx - ancho(t, size, font) / 2, y, size, font, color);
   const derecha = (t, xd, y, size, font = f, color = TINTA) => texto(t, xd - ancho(t, size, font), y, size, font, color);
-  const linea_ = (x1, y1, x2, y2, color = LINEA, thickness = .6) => page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, color, thickness });
+  const raya = (x1, y1, x2, y2, thickness = .7, color = TINTA) => page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, color, thickness });
+  const caja = (x, yArriba, w, h, op = {}) => page.drawRectangle({ x, y: yArriba - h, width: w, height: h, borderColor: TINTA, borderWidth: 1, ...op });
+  const entra = (t, w, size, font) => { let o = String(t); while (ancho(o, size, font) > w && o.length > 4) o = o.slice(0, -2).trimEnd() + '…'; return o; };
   const envolver = (t, size, font, w) => {
     const out = [];
     limpiar(String(t)).split('\n').forEach(parr => {
@@ -59,170 +57,161 @@ function hoja(doc, linea, r, max, f, fb, logo) {
     });
     return out;
   };
+  const SEP = 7, BARRA = 17, PAD = 9;
+  /** Recuadro numerado, como en la planilla en papel. Devuelve dónde empieza el contenido. */
+  const seccion = (titulo, yArriba, alto) => {
+    page.drawRectangle({ x: M, y: yArriba - BARRA, width: CW, height: BARRA, color: CAB });
+    texto(titulo, M + PAD, yArriba - 12, 9, fb);
+    raya(M, yArriba - BARRA, M + CW, yArriba - BARRA);
+    caja(M, yArriba, CW, alto);
+    return yArriba - BARRA;
+  };
 
   // ---- Encabezado ----
   let y = H - M;
-  if (logo) page.drawImage(logo, { x: M, y: y - 28, width: 90, height: 28 });
-  const xt = logo ? M + 104 : M;
-  texto('Perfilado de aisladores', xt, y - 12, 14, fb);
-  texto('Departamento Redes de Alta Tensión', xt, y - 25, 8.5, f, SUAVE);
-  derecha('Piquete ' + r.piquete, W - M, y - 18, 20, fb, VERDE);
-  y -= 38;
-  linea_(M, y, W - M, y, VERDE, 1.4);
-  y -= 16;
-  envolver(linea, 11, fb, CW).forEach(l => { texto(l, M, y, 11, fb); y -= 14; });
+  const AC = 112, HC = 50;
+  caja(M, y, CW, HC);
+  raya(M + AC, y, M + AC, y - HC); raya(M + CW - AC, y, M + CW - AC, y - HC);
+  if (logo) page.drawImage(logo, { x: M + 12, y: y - 39, width: 88, height: 27.5 });
+  else centrado('EPEC', M + AC / 2, y - 31, 16, fb, VERDE);
+  centrado('Planilla de perfilado de aisladores', W / 2, y - 22, 13.5, fb);
+  centrado('Departamento Redes de Alta Tensión', W / 2, y - 36, 9);
+  centrado('Piquete', M + CW - AC / 2, y - 15, 8.5);
+  const pq = String(r.piquete); let tp = 22; while (ancho(pq, tp, fb) > AC - 12 && tp > 9) tp--;
+  centrado(pq, M + CW - AC / 2, y - 38, tp, fb);
+  y -= HC + SEP;
 
-  // ---- Datos del perfilado ----
+  // ---- 1. Datos ----
   const gps = typeof r.lat === 'number' && typeof r.lng === 'number';
-  const datos = [['Fecha', fechaHoraAR(r.fecha)], ['Cadena', tipoCadena(r.tipo)], ['Aisladores por cadena', r.cant], ['Perfilador', r.perfilador],
-    ['División', r.division], ['Jefe de cuadrilla', r.responsable], ['Cargó', r.usuario === 'migracion' ? '' : r.usuario], ['Ubicación', gps ? `${r.lat}, ${r.lng}` : '']].filter(d => d[1]);
-  y -= 6;
-  const porFila = datos.length === 5 ? 5 : 4;
-  datos.forEach(([k, v], i) => {
-    const x = M + (i % porFila) * (CW / porFila);
-    if (i && i % porFila === 0) y -= 26;
-    texto(k, x, y, 7.5, f, SUAVE);
-    texto(envolver(v, 9, fb, 400)[0], x, y - 11, 9, fb);
+  const col = (CW - PAD * 2) / 4;
+  const filasDatos = [
+    [['Línea', linea, 3], ['Fecha y hora', fechaHoraAR(r.fecha), 1]],
+    [['Tipo de cadena', tipoCadena(r.tipo), 1], ['Platos por cadena', r.cant || '', 1], ['Perfilador', r.perfilador, 1], ['Cargó', r.usuario === 'migracion' ? '' : r.usuario, 1]],
+    [['División', r.division, 1], ['Jefe de cuadrilla', r.responsable, 1], ['Ubicación', gps ? `${r.lat}, ${r.lng}` : '', 2]]
+  ];
+  const altoDatos = BARRA + 8 + filasDatos.length * 26;
+  let yy = seccion('1. Datos', y, altoDatos) - 13;
+  filasDatos.forEach(fila => {
+    let x = M + PAD;
+    fila.forEach(([k, v, n]) => {
+      const w = col * Number(n) - 10;
+      texto(k, x, yy, 7.5, f, SUAVE);
+      if (v) texto(entra(v, w, 9.5, fb), x, yy - 11, 9.5, fb);
+      else raya(x, yy - 13, x + Math.min(w, 110), yy - 13, .5, FUERTE);   // sin dato: una línea para completarlo a mano
+      x += col * Number(n);
+    });
+    yy -= 26;
   });
-  y -= 28;
+  y -= altoDatos + SEP;
 
+  // ---- 2. Lecturas ----
   const lados = ladosPerfilado(r);
+  const unico = r.modo === 'SS';
+  const conInt = lados.some(l => l.cols.some(c => c.cara === 'INT'));
+  const cant = r.cant || Math.max(1, ...lados.flatMap(l => l.cols.map(c => r.lect[c.key].length)));
+  const nombreLado = l => (unico ? 'Cadena' : 'Lado ' + l.lado + (l.nombre ? ': ' + l.nombre : ''));
+  const fila = cant > 10 ? 12.5 : 15;
+  if (lados.length) {
+    const altoLect = BARRA + 21 + 14 + cant * fila + 10;
+    const y2 = seccion('2. Lecturas del perfilador (sin unidad; el plato 1 es el más cercano al conductor)', y, altoLect);
+    const gap = 15, wT = (CW - PAD * 2 - gap * (lados.length - 1)) / lados.length;
+    lados.forEach((l, i) => tabla(l, M + PAD + i * (wT + gap), y2 - 14, wT));
+    y -= altoLect + SEP;
+  } else {
+    const y2 = seccion('2. Lecturas del perfilador', y, BARRA + 34);
+    texto('Este piquete no tiene lecturas cargadas.', M + PAD, y2 - 20, 10, fb, SUAVE);
+    y -= BARRA + 34 + SEP;
+  }
+
+  // ---- 4 y firmas: se reservan antes, para que los gráficos usen lo que queda ----
   const obs = String(r.obs || '').trim();
-  const lineasObs = obs ? envolver(obs, 8.5, f, CW - 16) : [];
-  const altoObs = lineasObs.length ? lineasObs.length * 11 + 26 : 0;
-  if (!lados.length) {
-    page.drawRectangle({ x: M, y: y - 40, width: CW, height: 40, color: CAB });
-    centrado('Este piquete no tiene lecturas cargadas.', W / 2, y - 24, 10, fb, SUAVE);
-    y -= 56;
-  } else y = tabla(y) - 14;
+  let to = 9, lineasObs = obs ? envolver(obs, to, f, CW - PAD * 2) : [];
+  if (lineasObs.length > 8) { to = 7.5; lineasObs = envolver(obs, to, f, CW - PAD * 2); }
+  const altoObs = Math.max(BARRA + 34, BARRA + 12 + lineasObs.length * (to + 2.5));
+  const yFirmas = M + 30;
 
-  // ---- Observaciones ----
-  if (lineasObs.length) {
-    page.drawRectangle({ x: M, y: y - altoObs + 8, width: CW, height: altoObs - 8, color: CAB });
-    texto('Observaciones', M + 8, y - 12, 8, fb, SUAVE);
-    lineasObs.forEach((l, i) => texto(l, M + 8, y - 24 - i * 11, 8.5));
-    y -= altoObs + 6;
-  }
-  if (lados.length) graficos(y);
-
-  /** Valores de cada aislador: una fila por plato, de la cruceta (arriba) al conductor (abajo). */
-  function tabla(y0) {
-    const cols = lados.flatMap(l => l.cols.map(c => ({ ...c, lado: l.lado })));
-    const cant = r.cant || Math.max(...cols.map(c => r.lect[c.key].length));
-    const conInt = cols.some(c => c.cara === 'INT');
-    const unico = r.modo === 'SS';
-    const a0 = 74, sep = lados.length > 1 ? 8 : 0, aw = Math.min(96, (CW - a0 - sep) / cols.length), fila = cant > 10 ? 14 : 16.5;
-    let yy = y0;
-    texto('Valor de cada plato', M, yy - 4, 11, fb);
-    derecha('Lecturas del perfilador, sin unidad', M + CW, yy - 4, 8, f, SUAVE);
-    yy -= 12;
-    const xDe = i => M + a0 + i * aw + (cols[i].lado === 'B' && lados.length > 1 ? sep : 0);
-    const xFin = xDe(cols.length - 1) + aw;
-    // Lados
-    if (!unico) {
-      let i = 0;
-      lados.forEach(l => {
-        const x = xDe(i), w = l.cols.length * aw;
-        page.drawRectangle({ x, y: yy - 16, width: w, height: 16, color: VERDE });
-        let t = 'Lado ' + l.lado + (l.nombre ? ' · ' + l.nombre : '');
-        while (ancho(t, 8.5, fb) > w - 6 && t.length > 6) t = t.slice(0, -2).trimEnd() + '…';
-        centrado(t, x + w / 2, yy - 11, 8.5, fb, BLANCO);
-        i += l.cols.length;
-      });
-      yy -= 16;
-    }
-    page.drawRectangle({ x: M, y: yy - 16, width: xFin - M, height: 16, color: CAB });
-    texto('Aislador N°', M + 6, yy - 11, 8, fb, SUAVE);
-    cols.forEach((c, i) => {
-      const t = (conInt && aw < 60 ? 'F' : 'Fase ') + c.fase.slice(1) + (conInt ? (c.cara === 'EXT' ? ' ext' : ' int') : '');
-      centrado(t, xDe(i) + aw / 2, yy - 11, 8, fb, COLOR[c.fase]);
-    });
-    yy -= 16;
-    const base = fila / 2 + 3;
-    for (let n = cant; n >= 1; n--) {
-      texto(String(n), M + 6, yy - base, 9, fb);
-      if (n === cant) texto('cruceta', M + 24, yy - base, 7, f, SUAVE);
-      if (n === 1) texto('conductor', M + 24, yy - base, 7, f, SUAVE);
-      cols.forEach((c, i) => {
-        const v = r.lect[c.key][n - 1], hay = typeof v === 'number', x = xDe(i);
-        if (hay && v > 0) page.drawRectangle({ x: x + .7, y: yy - fila + .7, width: aw - 1.4, height: fila - 1.4, color: tono(Math.min(1, v / max)) });
-        if (v === 0) page.drawRectangle({ x: x + 1.3, y: yy - fila + 1.3, width: aw - 2.6, height: fila - 2.6, borderColor: ROJO, borderWidth: 1.2, color: BLANCO });
-        centrado(hay ? conComa(v) : '—', x + aw / 2, yy - base, 9.5, hay ? fb : f, v === 0 ? ROJO : hay ? TINTA : SUAVE);
-      });
-      yy -= fila;
-      linea_(M, yy, M + a0 - 4, yy);
-    }
-    linea_(M, yy, xFin, yy, FUERTE, .8);
-    ['Mínima', 'Máxima'].forEach(t => {
-      const fn = t === 'Mínima' ? Math.min : Math.max;
-      texto(t, M + 6, yy - 10, 8, f, SUAVE);
-      cols.forEach((c, i) => { const vs = r.lect[c.key].filter(v => typeof v === 'number'); centrado(conComa(fn(...vs)), xDe(i) + aw / 2, yy - 10, 8.5, f, SUAVE); });
-      yy -= 13;
-    });
-    return yy;
-  }
-
-  /** Un gráfico por fase en cada lado, todos con la misma escala. Con un solo lado, además las fases juntas. */
-  function graficos(y0) {
-    const conInt = lados.some(l => l.cols.some(c => c.cara === 'INT'));
-    texto('Gráficos', M, y0 - 8, 11, fb);
+  // ---- 3. Gráficos ----
+  if (lados.length) {
+    const libre = y - (yFirmas + 32) - SEP - altoObs - BARRA - 12 - (conInt ? 11 : 0);
+    const altoG = Math.max(62, Math.min(lados.length > 1 ? 145 : 235, libre / lados.length));
+    const altoGr = BARRA + 10 + (conInt ? 11 : 0) + altoG * lados.length;
+    let y3 = seccion('3. Gráficos', y, altoGr) - 5;
     if (conInt) {
-      const x = M + CW - 150;
-      linea_(x, y0 - 5, x + 20, y0 - 5, SUAVE, 1.4); texto('Cara externa', x + 24, y0 - 8, 8, f, SUAVE);
-      page.drawLine({ start: { x: x + 82, y: y0 - 5 }, end: { x: x + 102, y: y0 - 5 }, color: SUAVE, thickness: 1.4, dashArray: [4, 3] }); texto('Cara interna', x + 106, y0 - 8, 8, f, SUAVE);
+      raya(M + PAD, y3 - 6, M + PAD + 22, y3 - 6, 1.4); texto('Cara externa', M + PAD + 27, y3 - 9, 7.5, f, SUAVE);
+      page.drawLine({ start: { x: M + PAD + 90, y: y3 - 6 }, end: { x: M + PAD + 112, y: y3 - 6 }, color: TINTA, thickness: 1.2, dashArray: [3, 2.5] }); texto('Cara interna', M + PAD + 117, y3 - 9, 7.5, f, SUAVE);
+      y3 -= 11;
     }
-    let yy = y0 - 18;
-    const juntas = lados.length === 1 && new Set(lados[0].cols.map(c => c.fase)).size > 1;
-    const filas = lados.length + (juntas ? 1 : 0);
-    const alto = Math.min(225, (yy - M - 8) / filas - 6);
     lados.forEach(l => {
-      const fases = PERFILADO_FASES.filter(x => l.cols.some(c => c.fase === x)), gap = 12, w = (CW - gap * 2) / 3;
-      const lado = r.modo === 'SS' ? '' : 'Lado ' + l.lado + (l.nombre ? ' · ' + l.nombre : '') + ' · ';
-      fases.forEach((fa, i) => grafico(M + i * (w + gap), yy - alto, w, alto, lado + 'Fase ' + fa.slice(1), l.cols.filter(c => c.fase === fa), COLOR[fa]));
-      yy -= alto + 6;
+      const g = 11, w = (CW - PAD * 2 - g * 2) / 3;
+      PERFILADO_FASES.filter(x => l.cols.some(c => c.fase === x)).forEach((fa, i) =>
+        grafico(M + PAD + i * (w + g), y3 - altoG, w, altoG, unico ? 'Fase ' + fa.slice(1) : `Lado ${l.lado}, fase ${fa.slice(1)}`, l.cols.filter(c => c.fase === fa)));
+      y3 -= altoG;
     });
-    if (juntas) grafico(M, yy - alto, CW, alto, 'Las fases juntas', lados[0].cols, TINTA, true);
+    y -= altoGr + SEP;
   }
 
-  function grafico(x, y1, w, h, titulo, cols, color, leyenda = false) {
-    let t = titulo;
-    while (ancho(t, 8.5, fb) > w - 4 && t.length > 8) t = t.slice(0, -2).trimEnd() + '…';
-    texto(t, x, y1 + h - 11, 8.5, fb, color);
-    if (leyenda) {
-      let xl = x + w;
-      [...new Set(cols.map(c => c.fase))].reverse().forEach(fa => { const n = 'Fase ' + fa.slice(1); xl -= ancho(n, 8) ; texto(n, xl, y1 + h - 11, 8); xl -= 11; marca(fa, xl + 3, y1 + h - 8); xl -= 10; });
+  // ---- 4. Observaciones (ocupa el lugar que sobra: también sirve para escribir a mano) ----
+  const y4 = seccion(`${lados.length ? 4 : 3}. Observaciones`, y, Math.max(altoObs, y - (yFirmas + 32)));
+  lineasObs.forEach((l, i) => texto(l, M + PAD, y4 - 12 - i * (to + 2.5), to));
+
+  // ---- Firmas ----
+  const wF = (CW - 42) / 3;
+  ['Perfiló', 'Revisó', 'Aprobó'].forEach((t, i) => {
+    const x = M + i * (wF + 21);
+    raya(x, yFirmas, x + wF, yFirmas);
+    texto(t + ': firma y aclaración', x, yFirmas - 10, 7.5, f, SUAVE);
+  });
+
+  /** Una tabla por lado: un renglón por plato, de la cruceta (arriba) al conductor (abajo). */
+  function tabla(l, x, yT, w) {
+    const w0 = Math.max(38, w * (l.cols.length > 3 ? .15 : .25)), wc = (w - w0) / l.cols.length;
+    texto(entra(nombreLado(l), w, 9.5, fb), x, yT, 9.5, fb);
+    let yf = yT - 7;
+    const alto = 14 + cant * fila, arriba = yf;
+    centrado(l.cols.length > 3 ? 'Plato' : 'Plato N°', x + w0 / 2, yf - 10, 8, fb);
+    l.cols.forEach((c, i) => centrado((wc < 48 && conInt ? 'F' : 'Fase ') + c.fase.slice(1) + (conInt ? (c.cara === 'EXT' ? ' ext' : ' int') : ''), x + w0 + wc * (i + .5), yf - 10, 8, fb));
+    yf -= 14;
+    for (let n = cant; n >= 1; n--) {
+      raya(x, yf, x + w, yf);
+      const base = yf - fila / 2 - 3.3;
+      centrado(String(n), x + w0 / 2, base, 9, fb);
+      l.cols.forEach((c, i) => {
+        const v = r.lect[c.key][n - 1], hay = typeof v === 'number', cx = x + w0 + wc * (i + .5);
+        if (v === 0) page.drawRectangle({ x: cx - wc / 2 + 1.6, y: yf - fila + 1.6, width: wc - 3.2, height: fila - 3.2, borderColor: ROJO, borderWidth: 1.2 });
+        centrado(hay ? conComa(v) : '—', cx, base, 9.5, v === 0 ? fb : f, v === 0 ? ROJO : hay ? TINTA : SUAVE);
+      });
+      yf -= fila;
     }
-    const izq = x + 18, der = x + w - 2, aba = y1 + 26, arr = y1 + h - 29, aire = 9;
-    const cant = r.cant || Math.max(...cols.map(c => r.lect[c.key].length));
+    caja(x, arriba, w, alto, { borderWidth: .8 });
+    for (let i = 0; i < l.cols.length; i++) raya(x + w0 + wc * i, arriba, x + w0 + wc * i, arriba - alto);
+  }
+
+  /** Gráfico de una fase, en negro para que se lea igual impreso o fotocopiado. */
+  function grafico(x, y1, w, h, titulo, cols) {
+    texto(titulo, x, y1 + h - 11, 8.5, fb);
+    const izq = x + 15, der = x + w - 2, aba = y1 + 16, arr = y1 + h - (h > 80 ? 30 : 23), aire = 9;
     const X = n => izq + aire + (cant <= 1 ? (der - izq) / 2 - aire : (n - 1) * (der - izq - aire * 2) / (cant - 1));
     const Y = v => aba + (v / max) * (arr - aba);
-    for (let i = 0; i <= 4; i++) {
-      const v = max * i / 4;
-      linea_(izq, Y(v), der, Y(v), i ? LINEA : FUERTE, .5);
+    const pasos = arr - aba < 34 ? 2 : 4;   // con poco alto, menos divisiones
+    for (let i = 0; i <= pasos; i++) {
+      const v = max * i / pasos;
+      raya(izq, Y(v), der, Y(v), .5, i ? LINEA : FUERTE);
       derecha(conComa(Math.round(v * 1000) / 1000), izq - 4, Y(v) - 2.5, 7, f, SUAVE);
     }
     for (let n = 1; n <= cant; n++) centrado(String(n), X(n), aba - 10, 7, f, SUAVE);
-    centrado('Aislador N° (1 = junto al conductor)', (izq + der) / 2, aba - 20, 6.5, f, SUAVE);
     cols.forEach(c => {
-      const corre = leyenda ? (Number(c.fase.slice(1)) - 2) * 3 : 0;
+      const interna = c.cara === 'INT', pts = [];
       let antes = null;
-      const pts = [];
       r.lect[c.key].slice(0, cant).forEach((v, i) => {
         if (typeof v !== 'number') { antes = null; return; }   // sin lectura: la curva se corta
-        const p = { x: X(i + 1) + corre, y: Y(v), v, arriba: false };
-        if (antes) page.drawLine({ start: antes, end: p, color: COLOR[c.fase], thickness: 1.5, ...(c.cara === 'INT' ? { dashArray: [4, 3] } : {}) });
+        const p = { x: X(i + 1), y: Y(v), v };
+        if (antes) page.drawLine({ start: antes, end: p, color: TINTA, thickness: interna ? 1.1 : 1.5, ...(interna ? { dashArray: [3, 2.5] } : {}) });
         antes = p; pts.push(p);
       });
-      pts.forEach(p => marca(c.fase, p.x, p.y, p.v === 0 ? ROJO : undefined));
+      // Externa: punto lleno. Interna: punto vacío.
+      pts.forEach(p => page.drawCircle({ x: p.x, y: p.y, size: 2.3, color: p.v === 0 ? ROJO : interna ? BLANCO : TINTA, borderColor: p.v === 0 ? ROJO : TINTA, borderWidth: interna ? .9 : 0 }));
       // El valor sobre cada punto, cuando hay una sola curva y entra
-      if (cols.length === 1 && cant <= 10) pts.forEach(p => centrado(conComa(p.v), p.x - (p.v === 0 ? 6 : 0), p.y + (p.v === 0 ? 3 : 5.5), 7, fb, p.v === 0 ? ROJO : TINTA));
+      if (cols.length === 1 && cant <= 10) pts.forEach(p => centrado(conComa(p.v), p.x + (p.v === 0 ? 7 : 0), p.y + (p.v === 0 ? 1.5 : 5), 7.5, fb, p.v === 0 ? ROJO : TINTA));
     });
-  }
-
-  /** Círculo, cuadrado o triángulo según la fase (se distinguen también en blanco y negro). */
-  function marca(fase, x, y, color = COLOR[fase]) {
-    if (fase === 'F1') page.drawCircle({ x, y, size: 2.4, color });
-    else if (fase === 'F2') page.drawRectangle({ x: x - 2.2, y: y - 2.2, width: 4.4, height: 4.4, color });
-    else page.drawSvgPath('M0 -3 L2.9 2.2 L-2.9 2.2 Z', { x, y, color, borderWidth: 0 });
   }
 }

@@ -4,6 +4,9 @@
 import { compararVersion } from './logica.js';
 
 export const NOVEDADES = [
+  { version: '1.56.0', fecha: '2026-12-23', nombre: 'Informe del perfilado como planilla', cambios: [
+    { para: 'admin', txt: 'El informe PDF del perfilado pasa a ser una planilla con recuadros: datos, lecturas de cada plato, un gráfico por fase, observaciones y lugar para las firmas (perfiló, revisó, aprobó). Sigue siendo una hoja por piquete.' }
+  ] },
   { version: '1.55.0', fecha: '2026-12-23', nombre: 'Informe PDF del perfilado', cambios: [
     { para: 'admin', txt: 'Perfilado de aisladores: informe PDF nuevo, con una hoja por piquete. Trae el valor de cada plato, la mínima y la máxima, las observaciones y un gráfico por fase. Se baja de toda la línea o de un solo piquete.' }
   ] },
